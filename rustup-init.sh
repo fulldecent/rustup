@@ -51,18 +51,8 @@ Options:
           Disable confirmation prompt
       --default-host <DEFAULT_HOST>
           Choose a default host tuple
-      --default-toolchain <DEFAULT_TOOLCHAIN>
-          Choose a default toolchain to install. Use 'none' to not install any toolchains at all
       --profile <PROFILE>
           [default: default] [possible values: minimal, default, complete]
-  -c, --component <COMPONENT>
-          Comma-separated list of component names to also install
-  -t, --target <TARGET>
-          Comma-separated list of target names to also install
-      --no-update-default-toolchain
-          Don't update any existing default toolchain after install
-      --no-modify-path
-          Don't configure the PATH environment variable
   -h, --help
           Print help
   -V, --version

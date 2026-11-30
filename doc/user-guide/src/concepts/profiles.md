@@ -20,7 +20,7 @@ available at this time are `minimal`, `default`, and `complete`:
   install the needed additional components manually, either by using `rustup
 component add` or by using `-c` when installing the toolchain.
 
-To change the profile `rustup install` uses by default, you can use the
+To change the profile `rustup toolchain install` uses by default, you can use the
 `rustup set profile` command.
 For example, to select the minimal profile you can use:
 
@@ -31,7 +31,7 @@ rustup set profile minimal
 You can also directly select the profile used when installing a toolchain with:
 
 ```console
-rustup install --profile <name>
+rustup toolchain install --profile <name>
 ```
 
 It's also possible to choose the default profile when installing `rustup` for

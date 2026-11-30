@@ -25,10 +25,8 @@ Some examples:
 
 ```console
 $ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --help
-$ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --no-modify-path
-$ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain nightly
-$ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain none
-$ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --profile minimal --default-toolchain nightly
+$ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --profile minimal
+$ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-host x86_64-unknown-linux-gnu
 ```
 
 ## Using a package manager
@@ -45,7 +43,8 @@ After installing rustup with your favorite package manager, there are usually tw
 - If your package manager has made the `rustup` command available,
   install a toolchain and name it in `rust-toolchain.toml`, or pass an
   in-line toolchain on a rustup command. Some packages also install shims
-  such as `rustc` and `cargo`. A shim is not recommended.
+  such as `rustc` and `cargo`. A shim is possible. Run programs with the
+  `rustup` command.
 
   ```sh
   $ rustup toolchain install stable
@@ -95,7 +94,7 @@ $ brew install rustup
 
 This Homebrew formula does not put `rustc` or `cargo` on `$PATH`
 (see [homebrew-core#177582](https://github.com/Homebrew/homebrew-core/pull/177582)).
-Invoke `$(brew --prefix rustup)/bin/rustup`. A shim is not recommended.
+Invoke `$(brew --prefix rustup)/bin/rustup`. A shim is possible. Run programs with the `rustup` command.
 
 [^not-rust]:
     This is not to be confused with the `rust` package,

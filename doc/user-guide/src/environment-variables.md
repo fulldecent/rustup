@@ -29,10 +29,6 @@
   single-threaded IO for troubleshooting, or an arbitrary number to override
   automatic detection.
 
-- `RUSTUP_TRACE_DIR` _unstable_ (default: no tracing). Enables tracing and
-  determines the directory that traces will be written too. Traces are of the
-  form PID.trace. Traces can be read by the Catapult project [tracing viewer].
-
 - `RUSTUP_TERM_COLOR` (default: `auto`). Controls whether colored output is used in the terminal.
   Set to `auto` to use colors only in tty streams, to `always` to always enable colors,
   or to `never` to disable colors.
@@ -53,12 +49,8 @@
   toolchain when it is absent. Set this value to `0` to disable automatic
   installation.
 
-- `RUSTUP_HARDLINK_PROXIES` _unstable_. Ignored. The installer does not create shims.
-
-- `RUSTUP_TERM_PROGRESS_WHEN` (default: `auto`). Controls whether progress bars are shown or not.
-  Set to `always` to always enable progress bars, and to `never` to disable them.
-
-- `RUSTUP_TERM_WIDTH` (default: none). Allows to override the terminal width for progress bars.
+- `RUSTUP_TERM_PROGRESS_WHEN` (default: `auto`). Controls whether download status lines are shown.
+  Set to `always` to always print them, and to `never` to hide them.
 
 - `RUSTUP_DOWNLOAD_TIMEOUT` _unstable_ (default: 180). Allows to override the default
   timeout (in seconds) for downloading components.
@@ -70,5 +62,3 @@
 
 [directive syntax]: https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives
 [dc]: https://docs.docker.com/storage/storagedriver/overlayfs-driver/#modifying-files-or-directories
-[tracing viewer]: https://github.com/catapult-project/catapult/blob/master/tracing/README.md
-[rustup issue tracker]: https://github.com/rust-lang/rustup/issues

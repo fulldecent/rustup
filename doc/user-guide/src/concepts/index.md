@@ -6,7 +6,7 @@
 one toolchain in this order:
 
 1. An in-line specification on that command, such as
-   `rustup +nightly run cargo build` or `rustup run nightly cargo build`.
+   `rustup +nightly run cargo build`.
 2. The nearest `rust-toolchain.toml`, walking from the current directory
    toward the filesystem root.
 
@@ -14,13 +14,16 @@ If neither is present, the command exits with an error.
 
 `rustup run` installs a missing channel from that selection and puts the
 toolchain's binaries and libraries on the child process path. With no
-toolchain argument, as in `rustup run cargo build`, the file walk above
+`+toolchain` argument, as in `rustup run cargo build`, the file walk above
 supplies the toolchain.
 
-The installer copies only the `rustup` binary. Invoking that binary under
-another name, such as [`rustc`] or [`cargo`], makes a [shim][proxies]. The
-same two rules apply. A shim is not recommended. The installer does not
-create one, and these instructions do not ask you to put one on `PATH`.
+The installer copies only the `rustup` binary. Run a program with
+`rustup +toolchain run`.
+
+The same binary can be started under another name, such as [`rustc`] or
+[`cargo`]. That name is a [shim][proxies]. A shim is possible. These
+instructions run programs with the `rustup` command. The installer does not
+create a shim.
 
 This is similar to Ruby's [rbenv], Python's [pyenv], or Node's [nvm].
 
@@ -58,8 +61,8 @@ This is similar to Ruby's [rbenv], Python's [pyenv], or Node's [nvm].
 
 - **shim** --- The rustup binary invoked under the name of a Rust tool, such as
   `rustc` or `cargo`. It forwards that command to the selected toolchain. A
-  shim is not recommended. See the [Proxies] chapter for the names rustup
-  recognizes.
+  shim is possible. Run programs with the `rustup` command. See the [Proxies]
+  chapter for the names rustup recognizes.
 
 [`clippy`]: https://github.com/rust-lang/rust-clippy
 [components]: components.md

@@ -51,7 +51,7 @@ Now Rust nightly is installed, but not activated. To test it out you can run a
 command from the nightly toolchain like
 
 ```console
-$ rustup run nightly rustc --version
+$ rustup +nightly run rustc --version
 rustc 1.9.0-nightly (02310fd31 2016-03-19)
 ```
 
@@ -62,8 +62,9 @@ To use nightly for a project, name it in `rust-toolchain.toml`:
 channel = "nightly"
 ```
 
-`cargo` and `rustc` in that directory then run the nightly compiler. Elsewhere,
-pass `+nightly`.
+`rustup run cargo ...` and `rustup run rustc ...` in that directory use the
+nightly compiler. Elsewhere, name the toolchain on the rustup command, as in
+`rustup +nightly run cargo build`.
 
 With nightly installed any time you run `rustup update`, the nightly channel
 will be updated in addition to stable:

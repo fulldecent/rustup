@@ -1,4 +1,4 @@
-<svg width="751px" height="506px" xmlns="http://www.w3.org/2000/svg">
+<svg width="740px" height="470px" xmlns="http://www.w3.org/2000/svg">
   <style>
     .fg { fill: #AAAAAA }
     .bg { fill: #000000 }
@@ -30,7 +30,7 @@
 </tspan>
     <tspan x="10px" y="100px"><tspan class="fg-bright-green bold">Arguments:</tspan>
 </tspan>
-    <tspan x="10px" y="118px"><tspan>  </tspan><tspan class="fg-cyan">&lt;ARGS&gt;...</tspan><tspan>  Toolchain name and command, or a command resolved from rust-toolchain.toml</tspan>
+    <tspan x="10px" y="118px"><tspan>  </tspan><tspan class="fg-cyan">&lt;ARGS&gt;...</tspan><tspan>  Program to run, and its arguments</tspan>
 </tspan>
     <tspan x="10px" y="136px">
 </tspan>
@@ -50,29 +50,25 @@
 </tspan>
     <tspan x="10px" y="280px">
 </tspan>
-    <tspan x="10px" y="298px"><tspan>  The first argument is a toolchain when it is a channel name, an</tspan>
+    <tspan x="10px" y="298px"><tspan>  The toolchain is the +toolchain argument on this command, if one</tspan>
 </tspan>
-    <tspan x="10px" y="316px"><tspan>  absolute path, or the name of an installed custom toolchain. That</tspan>
+    <tspan x="10px" y="316px"><tspan>  was given. Otherwise it is the nearest rust-toolchain.toml, found</tspan>
 </tspan>
-    <tspan x="10px" y="334px"><tspan>  toolchain is installed when it is missing. Otherwise every argument</tspan>
+    <tspan x="10px" y="334px"><tspan>  by walking from the current directory toward the filesystem root.</tspan>
 </tspan>
-    <tspan x="10px" y="352px"><tspan>  is the command, and the toolchain is resolved the same way as</tspan>
+    <tspan x="10px" y="352px"><tspan>  If neither is present, the command exits with an error. A missing</tspan>
 </tspan>
-    <tspan x="10px" y="370px"><tspan>  `rustup show`: a +toolchain argument, then rust-toolchain.toml, and</tspan>
+    <tspan x="10px" y="370px"><tspan>  channel from that selection is installed.</tspan>
 </tspan>
-    <tspan x="10px" y="388px"><tspan>  an error when neither is present. A toolchain resolved from the</tspan>
+    <tspan x="10px" y="388px">
 </tspan>
-    <tspan x="10px" y="406px"><tspan>  file is installed when it is missing.</tspan>
+    <tspan x="10px" y="406px"><tspan>    </tspan><tspan class="fg-bright-cyan bold">$ rustup +nightly run cargo build</tspan>
 </tspan>
     <tspan x="10px" y="424px">
 </tspan>
-    <tspan x="10px" y="442px"><tspan>    </tspan><tspan class="fg-bright-cyan bold">$ rustup run nightly cargo build</tspan>
+    <tspan x="10px" y="442px"><tspan>    </tspan><tspan class="fg-bright-cyan bold">$ rustup run cargo build</tspan>
 </tspan>
     <tspan x="10px" y="460px">
-</tspan>
-    <tspan x="10px" y="478px"><tspan>    </tspan><tspan class="fg-bright-cyan bold">$ rustup run cargo build</tspan>
-</tspan>
-    <tspan x="10px" y="496px">
 </tspan>
   </text>
 

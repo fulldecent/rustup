@@ -23,16 +23,8 @@ jobs: # skip-all
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install rustup stable
+      - name: Install the Rust compiler
         run: rustup toolchain install stable --profile minimal
-      - name: Install OpenSSL
-        if: ${{ contains(matrix.os, 'windows') }}
-        run: |
-          Get-Command openssl
-          openssl version
-          echo "OPENSSL_LIB_DIR=C:/Program Files/OpenSSL/lib/VC/x64/MD" >> $env:GITHUB_ENV
-          echo "OPENSSL_DIR=C:/Program Files/OpenSSL/" >> $env:GITHUB_ENV
-          echo "OPENSSL_INCLUDE_DIR=C:/Program Files/OpenSSL/include" >> $env:GITHUB_ENV
       - name: Install NASM
         # Building `aws-lc-rs` for Windows MSVC depends on `NASM`.
         # See: https://aws.github.io/aws-lc-rs/requirements/windows.html

@@ -1,5 +1,6 @@
 use anstyle::Style;
-use clap_cargo::style::{HEADER, LITERAL, PLACEHOLDER};
+
+use super::style::{HEADER, LITERAL, PLACEHOLDER};
 
 pub(crate) fn rustup_help() -> String {
     format!(
@@ -9,9 +10,6 @@ pub(crate) fn rustup_help() -> String {
   beta, and nightly compilers and keep them updated. It makes
   cross-compiling simpler with binary builds of the standard library
   for common platforms.
-
-  If you are new to Rust consider running `rustup doc --book` to
-  learn Rust.
 
 {HEADER}Common commands:{HEADER:#}
 
@@ -63,13 +61,6 @@ pub(crate) fn update_help() -> String {
   toolchain, the same as `rustup toolchain install`.
 
 {TOOLCHAIN_INSTALL_HINT}"
-    )
-}
-
-pub(crate) fn install_help() -> String {
-    format!(
-        r"{HEADER}Discussion:{HEADER:#}
-  The 'install' command is an alias for 'rustup toolchain install'."
     )
 }
 
@@ -159,15 +150,13 @@ pub(crate) fn run_help() -> String {
   library path set. The command may be any program, not just rustc
   or cargo.
 
-  The first argument is a toolchain when it is a channel name, an
-  absolute path, or the name of an installed custom toolchain. That
-  toolchain is installed when it is missing. Otherwise every argument
-  is the command, and the toolchain is resolved the same way as
-  `rustup show`: a +toolchain argument, then rust-toolchain.toml, and
-  an error when neither is present. A toolchain resolved from the
-  file is installed when it is missing.
+  The toolchain is the +toolchain argument on this command, if one
+  was given. Otherwise it is the nearest rust-toolchain.toml, found
+  by walking from the current directory toward the filesystem root.
+  If neither is present, the command exits with an error. A missing
+  channel from that selection is installed.
 
-    {LITERAL}$ rustup run nightly cargo build{LITERAL:#}
+    {LITERAL}$ rustup +nightly run cargo build{LITERAL:#}
 
     {LITERAL}$ rustup run cargo build{LITERAL:#}"
     )
@@ -179,21 +168,6 @@ pub(crate) fn check_help() -> String {
   {LITERAL}0{LITERAL:#}   Everything is up to date.
   {LITERAL}100{LITERAL:#} At least one update is available.
   {LITERAL}1{LITERAL:#}   An error occurred."
-    )
-}
-
-pub(crate) fn doc_help() -> String {
-    format!(
-        r"{HEADER}Discussion:{HEADER:#}
-  Opens the documentation for the currently active toolchain with
-  the default browser.
-
-  By default, it opens the documentation index. Use the various
-  flags to open specific pieces of documentation.
-
-  If your browser is sandboxed (e.g. installed via Snap or Flatpak) it
-  may be unable to open `file://` URLs under `~/.rustup`. Pass `--serve`
-  to serve the documentation over a local HTTP server instead."
     )
 }
 
@@ -335,13 +309,6 @@ pub(crate) fn resolvable_toolchain_arg_help() -> &'static str {
                                        '1.8.0', or a custom toolchain name. For more information see `rustup \
                                        help toolchain`"
 }
-pub(crate) fn topic_arg_help() -> &'static str {
-    "Topic such as 'core', 'fn', 'usize', 'eprintln!', \
-                                   'core::arch', 'alloc::format!', 'std::fs', \
-                                   'std::fs::read_dir', 'std::io::Bytes', \
-                                   'std::iter::Sum', 'std::io::error::Result' etc..."
-}
-
 const SUBHEADER: Style = Style::new().bold();
 
 const TOOLCHAIN_INSTALL_HINT: &str =

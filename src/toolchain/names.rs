@@ -1,12 +1,8 @@
 //! Overview of toolchain modeling.
 //!
 //! From the user (including config files, toolchain files and manifests) we get
-//! a String. Strings are convertible into `MaybeChannelToolchainName`,
-//! `PartialToolchainName`, and `PartialToolchainNameOrPath`.
-//!
-//! `MaybeChannelToolchainName` represents a toolchain passed to rustup-init:
-//! 'none' to select no toolchain to install, and otherwise a partial toolchain
-//! description - channel and optional target tuple and optional date.
+//! a String. Strings are convertible into `PartialToolchainName` and
+//! `PartialToolchainNameOrPath`.
 //!
 //! `PartialToolchainName` represents a toolchain name from a user. Either a
 //! partial toolchain description or a single path component that is not 'none'.
@@ -29,7 +25,7 @@
 //!
 //! CustomToolchainName can be used to link toolchains to local paths on disk.
 //!
-//! ToolchainPath can be obtained from rustup toolchain files.
+//! ToolchainPath can be obtained from an absolute `+toolchain` argument.
 //!
 //! State from toolchains on disk can be loaded in an InstalledToolchain struct
 //! and passed around and queried. The details on that are still vague :).
@@ -77,38 +73,9 @@ pub enum InvalidName {
     DashPrefix(String),
 }
 
-/// An alias for a toolchain name.
+/// A toolchain name parsed from a `+toolchain` argument or a toolchain file.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum ToolchainAlias {
-    /// The word `default`. Resolution rejects it, so it is not a custom toolchain name.
-    Default,
-}
-
-impl FromStr for ToolchainAlias {
-    type Err = InvalidName;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "default" => Ok(Self::Default),
-            _ => Err(InvalidName::ToolchainName(value.into())),
-        }
-    }
-}
-
-impl Display for ToolchainAlias {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Default => write!(f, "default"),
-        }
-    }
-}
-
-/// A wrapper for types that can be overridden by an alias.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Override<T> {
-    Aliased(ToolchainAlias),
-    Explicit(T),
-}
+pub struct Override<T>(T);
 
 impl<T: FromStr> FromStr for Override<T>
 where
@@ -117,36 +84,19 @@ where
     type Err = InvalidName;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        if let Ok(alias) = ToolchainAlias::from_str(value) {
-            return Ok(Self::Aliased(alias));
-        }
-        match T::from_str(value) {
-            Ok(t) => Ok(Self::Explicit(t)),
-            Err(e) => Err(e.into()),
-        }
+        T::from_str(value).map(Self).map_err(Into::into)
     }
 }
 
 impl<T: Display> Display for Override<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Aliased(a) => write!(f, "{a}"),
-            Self::Explicit(t) => write!(f, "{t}"),
-        }
+        write!(f, "{}", self.0)
     }
 }
 
-impl<T> Override<T>
-where
-    T: From<PartialToolchainName>,
-{
-    pub(crate) fn resolve(self, _cfg: &Cfg<'_>) -> anyhow::Result<T> {
-        match self {
-            Self::Aliased(ToolchainAlias::Default) => {
-                anyhow::bail!("'default' is not a toolchain name");
-            }
-            Self::Explicit(value) => Ok(value),
-        }
+impl<T> Override<T> {
+    pub(crate) fn resolve(self) -> T {
+        self.0
     }
 }
 
@@ -196,37 +146,6 @@ impl Display for PartialToolchainName {
         match self {
             Self::Custom(c) => write!(f, "{c}"),
             Self::Channel(o) => write!(f, "{o}"),
-        }
-    }
-}
-
-/// PartialToolchainName + none, for overriding default-has-a-value
-/// situations in the CLI with an official toolchain name or none
-#[derive(Debug, Clone)]
-pub(crate) enum MaybeChannelToolchainName {
-    None,
-    Some(PartialChannelToolchainName),
-}
-
-impl FromStr for MaybeChannelToolchainName {
-    type Err = InvalidName;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        Ok(match validate_name(value)? {
-            "none" => Self::None,
-            candidate => Self::Some(
-                PartialChannelToolchainName::from_str(candidate)
-                    .map_err(|_| InvalidName::OfficialName(candidate.into()))?,
-            ),
-        })
-    }
-}
-
-impl Display for MaybeChannelToolchainName {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::None => write!(f, "none"),
-            Self::Some(t) => write!(f, "{t}"),
         }
     }
 }

@@ -1,7 +1,7 @@
 # Proxies
 
 A shim is the `rustup` binary invoked under the name of a Rust tool.
-A shim is not recommended. The installer does not create these names.
+A shim is possible. Run programs with the `rustup` command. The installer does not create these names.
 
 These are the names `rustup` recognizes:
 

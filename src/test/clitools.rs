@@ -317,13 +317,6 @@ impl Config {
                 .join("tests/mock/signing-key.pub.asc"),
         );
 
-        // The unix fallback settings file may be present in the test environment, so override
-        // the path to the settings file with a non-existing path to avoid interference
-        cmd.env(
-            "RUSTUP_OVERRIDE_UNIX_FALLBACK_SETTINGS",
-            "/bogus-config-file.toml",
-        );
-
         // Clear current recursion count to avoid messing up related logic
         cmd.env("RUST_RECURSION_COUNT", "");
 

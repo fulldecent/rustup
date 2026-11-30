@@ -2,25 +2,13 @@
 
 [![Build Status][actions-default-branch]][actions-default-branch-status]
 
-_Rustup_ installs [The Rust Programming Language][rustlang] from the official
-release channels, enabling you to easily switch between stable, beta,
-and nightly compilers and keep them updated. It makes cross-compiling
-simpler with binary builds of the standard library for common platforms.
-And it runs on all platforms Rust supports, including Windows.
-
-[rustlang]: https://www.rust-lang.org
+Rustup installs Rust from the official release channels. A command runs a
+toolchain when that command names one, with `+toolchain` or with
+`rust-toolchain.toml`.
 
 ## Documentation
 
-See [**The Rustup book**](https://rust-lang.github.io/rustup/) for
-documentation on installing and using Rustup.
-
-The latest documentation for the main branch can be found
-under [devel](https://rust-lang.github.io/rustup/devel/).
-
-## Contributing
-
-See [**The Rustup dev guide**](https://rust-lang.github.io/rustup/dev-guide) for information on contributing to Rustup.
+The user guide is in `doc/user-guide`. The developer guide is in `doc/dev-guide`.
 
 ## License
 

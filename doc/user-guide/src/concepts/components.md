@@ -37,9 +37,7 @@ toolchains. The following is an overview of the different components:
   `rust-std` component for each target that `rustc` supports, such as
   `rust-std-x86_64-pc-windows-msvc`. See the [Cross-compilation] chapter for
   more detail.
-- `rust-docs` --- This is a local copy of the [Rust documentation]. Use the
-  `rustup doc` command to open the documentation in a web browser. Run `rustup
-doc --help` for more options.
+- `rust-docs` --- This is a local copy of the [Rust documentation].
 - `rust-analyzer` --- [rust-analyzer] is a language server that provides support
   for editors and IDEs.
 - `clippy` --- [Clippy] is a lint tool that provides extra checks for common

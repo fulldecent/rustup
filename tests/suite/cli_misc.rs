@@ -1,8 +1,6 @@
 //! Test cases of the rustup command that do not depend on the
 //! dist server, mostly derived from multirust/test-v2.sh
 
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt as _;
 use std::{
     env::{self, consts::EXE_SUFFIX},
     fs,
@@ -348,7 +346,7 @@ async fn custom_toolchain_cargo_fallback_run() {
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "run", "mytoolchain", "cargo", "--version"])
+        .expect(["rustup", "+mytoolchain", "run", "cargo", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.1.0 (hash-stable-1.1.0)
@@ -358,7 +356,7 @@ async fn custom_toolchain_cargo_fallback_run() {
 
     cx.config.expect(["rustup", "update", "beta"]).await.is_ok();
     cx.config
-        .expect(["rustup", "run", "mytoolchain", "cargo", "--version"])
+        .expect(["rustup", "+mytoolchain", "run", "cargo", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.2.0 (hash-beta-1.2.0)
@@ -371,7 +369,7 @@ async fn custom_toolchain_cargo_fallback_run() {
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "run", "mytoolchain", "cargo", "--version"])
+        .expect(["rustup", "+mytoolchain", "run", "cargo", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.3.0 (hash-nightly-2)
@@ -384,9 +382,9 @@ async fn custom_toolchain_cargo_fallback_run() {
 async fn rustup_run_searches_path() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     #[cfg(windows)]
-    let hello_cmd = &["rustup", "run", "nightly", "cmd", "/C", "echo hello"];
+    let hello_cmd = &["rustup", "+nightly", "run", "cmd", "/C", "echo hello"];
     #[cfg(not(windows))]
-    let hello_cmd = &["rustup", "run", "nightly", "sh", "-c", "echo hello"];
+    let hello_cmd = &["rustup", "+nightly", "run", "sh", "-c", "echo hello"];
 
     cx.config
         .expect(["rustup", "toolchain", "install", "nightly"])
@@ -490,7 +488,7 @@ async fn rustup_failed_path_search() {
 
     cx.config.pin("custom");
 
-    let broken = &["rustup", "run", "custom", "fake_proxy"];
+    let broken = &["rustup", "+custom", "run", "fake_proxy"];
     cx.config
         .expect(broken)
         .await
@@ -538,7 +536,7 @@ async fn rustup_failed_path_search_toolchain() {
 
     cx.config.pin("custom-2");
 
-    let broken = &["rustup", "run", "custom-1", "cargo-miri"];
+    let broken = &["rustup", "+custom-1", "run", "cargo-miri"];
     cx.config
         .expect(broken)
         .await
@@ -550,7 +548,7 @@ help: if you built this toolchain from source, and used `rustup toolchain link`,
 "#]])
         .is_err();
 
-    let broken = &["rustup", "run", "custom-2", "cargo-miri"];
+    let broken = &["rustup", "+custom-2", "run", "cargo-miri"];
     cx.config
         .expect(broken)
         .await
@@ -569,11 +567,11 @@ help: if you built this toolchain from source, and used `rustup toolchain link`,
 async fn rustup_run_installs_when_missing() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "install", "stable"])
+        .expect(["rustup", "toolchain", "install", "stable"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "run", "nightly", "rustc", "--version"])
+        .expect(["rustup", "+nightly", "run", "rustc", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.3.0 (hash-nightly-2)
@@ -586,11 +584,11 @@ async fn rustup_run_installs_when_missing() {
 async fn rustup_run_install() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "install", "stable"])
+        .expect(["rustup", "toolchain", "install", "stable"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "run", "nightly", "cargo", "--version"])
+        .expect(["rustup", "+nightly", "run", "cargo", "--version"])
         .await
         .is_ok();
     cx.config
@@ -637,7 +635,7 @@ async fn proxies_pass_empty_args() {
         .is_ok();
     cx.config.pin("nightly");
     cx.config
-        .expect(["rustup", "run", "nightly", "rustc", "--empty-arg-test", ""])
+        .expect(["rustup", "+nightly", "run", "rustc", "--empty-arg-test", ""])
         .await
         .is_ok();
 }
@@ -700,7 +698,7 @@ async fn run_rls_when_not_installed() {
         .await
         .with_stderr(snapbox::str![[r#"
 error: 'rls[EXE]' is not installed for the toolchain 'stable-[HOST_TUPLE]'.
-help: run `rustup component add --toolchain stable-[HOST_TUPLE] rls` to install it
+help: run `rustup +stable-[HOST_TUPLE] component add rls` to install it
 
 "#]])
         .is_err();
@@ -723,7 +721,7 @@ async fn run_rls_when_not_installed_for_nightly() {
         .await
         .with_stderr(snapbox::str![[r#"
 error: 'rls[EXE]' is not installed for the toolchain 'nightly-[HOST_TUPLE]'.
-help: run `rustup component add --toolchain nightly-[HOST_TUPLE] rls` to install it
+help: run `rustup +nightly-[HOST_TUPLE] component add rls` to install it
 
 "#]])
         .is_err();
@@ -1365,7 +1363,7 @@ async fn which() {
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "which", "--toolchain=custom-2", "rustc"])
+        .expect(["rustup", "+custom-2", "which", "rustc"])
         .await
         .with_stdout(snapbox::str![[r#"
 [..]/toolchains/custom-2/bin/rustc[EXE]
@@ -1394,7 +1392,7 @@ async fn which_asking_uninstalled_toolchain() {
         .is_ok();
     cx.config
         .expect_with_env(
-            ["rustup", "which", "--toolchain=nightly", "rustc"],
+            ["rustup", "+nightly", "which", "rustc"],
             [("RUSTUP_AUTO_INSTALL", "1")],
         )
         .await
@@ -1433,11 +1431,11 @@ error: 'rustfmt' is not installed for the toolchain 'custom-1'.
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "which", "--toolchain=custom-2", "rustfmt"])
+        .expect(["rustup", "+custom-2", "which", "rustfmt"])
         .await
         .with_stderr(snapbox::str![[r#"
 [..]'rustfmt' is not installed for the toolchain 'custom-2'.
-[..]`rustup component add --toolchain custom-2 rustfmt`[..]
+[..]`rustup +custom-2 component add rustfmt`[..]
 
 "#]])
         .is_err();
@@ -1558,7 +1556,7 @@ custom-1 [..]/custom-1
 async fn uninstall_self_smart_guess() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "uninstall", "self"])
+        .expect(["rustup", "toolchain", "uninstall", "self"])
         .await
         .is_ok()
         .with_stderr(snapbox::str![[r#"
@@ -1698,128 +1696,24 @@ async fn rust_analyzer_proxy_uses_hosted_over_external() {
 }
 
 #[tokio::test]
-async fn rust_analyzer_proxy_uses_external_without_hosted() {
+async fn rust_analyzer_proxy_missing_component_asks_to_add_it() {
     let cx = CliTestContext::new(Scenario::RustAnalyzer).await;
     cx.config.expect(RUST_ANALYZER_SETUP_CMD).await.is_ok();
     cx.config.pin("stable");
-
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
-    let extern_dir = tempdir.path();
-    let extern_path = &extern_dir.join("rust-analyzer");
-    let real_path = cx
-        .config
-        .expect(["rust-analyzer", "--echo-current-exe"])
-        .await;
-    let real_path = Path::new(real_path.output.stderr.trim());
-    fs::copy(real_path, extern_path).unwrap();
-    // Copy `.version` and `.version-hash` files as well so that the `--version` probe works. This
-    // is needed for rustup to detect valid external `rust-analyzer` fallbacks.
-    for suffix in [".version", ".version-hash"] {
-        fs::copy(
-            format!("{}{suffix}", real_path.display()),
-            format!("{}{suffix}", extern_path.display()),
-        )
-        .unwrap();
-    }
     cx.config
         .expect(["rustup", "component", "remove", "rust-analyzer"])
         .await
         .is_ok();
 
     cx.config
-        .expect_with_env(
-            ["rust-analyzer", "--echo-current-exe"],
-            [("PATH", &*extern_dir.display().to_string())],
-        )
+        .expect(["rust-analyzer", "--version"])
         .await
-        .extend_redactions([("[EXTERN_PATH]", extern_path)])
         .with_stderr(snapbox::str![[r#"
-info: `rust-analyzer` is unavailable for the active toolchain
-info: falling back to "[EXTERN_PATH]"
-[EXTERN_PATH]
+error: 'rust-analyzer[EXE]' is not installed for the toolchain 'stable-[HOST_TUPLE]'.
+help: run `rustup +stable-[HOST_TUPLE] component add rust-analyzer` to install it
 
 "#]])
-        .is_ok();
-}
-
-#[cfg(unix)]
-#[tokio::test]
-async fn rust_analyzer_proxy_skips_external_redirecting_to_rustup() {
-    let cx = CliTestContext::new(Scenario::RustAnalyzer).await;
-    cx.config.expect(RUST_ANALYZER_SETUP_CMD).await.is_ok();
-    cx.config.pin("stable");
-
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
-
-    // Creates the "good" external fallback under `extern_path` by copying from the `rust-analyzer`
-    // mock binary under `real_path`.
-    let extern_dir = tempdir.path();
-    let extern_path = &extern_dir.join("rust-analyzer");
-    let real_path = cx
-        .config
-        .expect(["rust-analyzer", "--echo-current-exe"])
-        .await;
-    let real_path = Path::new(real_path.output.stderr.trim());
-    fs::copy(real_path, extern_path).unwrap();
-    // Copy `.version` and `.version-hash` files as well so that the `--version` probe works. This
-    // is needed for rustup to detect valid external `rust-analyzer` fallbacks.
-    for suffix in [".version", ".version-hash"] {
-        fs::copy(
-            format!("{}{suffix}", real_path.display()),
-            format!("{}{suffix}", extern_path.display()),
-        )
-        .unwrap();
-    }
-    cx.config
-        .expect(["rustup", "component", "remove", "rust-analyzer"])
-        .await
-        .is_ok();
-
-    // Creates the "bad" external fallback under `bad_extern_dir`, which is itself a shell script
-    // that calls the rustup proxy, causing infinite recursion if used.
-    let bad_extern_dir = extern_dir.join("bad");
-    fs::create_dir_all(&bad_extern_dir).unwrap();
-    let bad_extern_path = &bad_extern_dir.join("rust-analyzer");
-    fs::write(
-        bad_extern_path,
-        r#"#!/bin/sh
-exec "$RUSTUP_TEST_RUST_ANALYZER_PROXY" "$@"
-"#,
-    )
-    .unwrap();
-    let mut permissions = fs::metadata(bad_extern_path).unwrap().permissions();
-    permissions.set_mode(0o755);
-    fs::set_permissions(bad_extern_path, permissions).unwrap();
-
-    // When setting up the env override, we put the bad fallback before the good one.
-    let proxy_path = cx.config.exedir.join(format!("rust-analyzer{EXE_SUFFIX}"));
-    let env_override = &[
-        (
-            "PATH",
-            &*env::join_paths([&bad_extern_dir, extern_dir])
-                .unwrap()
-                .display()
-                .to_string(),
-        ),
-        (
-            "RUSTUP_TEST_RUST_ANALYZER_PROXY",
-            &*proxy_path.display().to_string(),
-        ),
-    ];
-
-    // If rustup is able to detect that the bad fallback is redirecting to itself, it should skip it
-    // and use the good fallback instead.
-    cx.config
-        .expect_with_env(["rust-analyzer", "--echo-current-exe"], env_override)
-        .await
-        .extend_redactions([("[EXTERN_PATH]", extern_path)])
-        .is_ok()
-        .with_stderr(snapbox::str![[r#"
-info: `rust-analyzer` is unavailable for the active toolchain
-info: falling back to "[EXTERN_PATH]"
-[EXTERN_PATH]
-
-"#]]);
+        .is_err();
 }
 
 const RUST_ANALYZER_SETUP_CMD: &[&str] = &[
@@ -1859,12 +1753,12 @@ async fn warn_auto_install_on_rustup() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup", "+stable", "doc", "--path"],
+            ["rustup", "+stable", "run", "rustc", "--version"],
             [("RUSTUP_AUTO_INSTALL", "1")],
         )
         .await
         .with_stdout(snapbox::str![[r#"
-[..]/toolchains/stable-[HOST_TUPLE]/share/doc/rust/html/index.html
+1.1.0 (hash-stable-1.1.0)
 
 "#]])
         .with_stderr(snapbox::str![[r#"

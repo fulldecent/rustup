@@ -41,20 +41,11 @@ impl InstallLock {
     /// Proxy names such as `cargo` and `rustc` are not created. Names that are
     /// already the same file as the installed rustup are removed first, so a
     /// reinstall does not leave those names running the previous executable.
-    pub(super) fn install_bins(
-        &self,
-        bin_path: &Path,
-        force_hard_links: bool,
-    ) -> anyhow::Result<()> {
-        self.install_bins_from(&utils::current_exe()?, bin_path, force_hard_links)
+    pub(super) fn install_bins(&self, bin_path: &Path) -> anyhow::Result<()> {
+        self.install_bins_from(&utils::current_exe()?, bin_path)
     }
 
-    fn install_bins_from(
-        &self,
-        this_exe_path: &Path,
-        bin_path: &Path,
-        force_hard_links: bool,
-    ) -> anyhow::Result<()> {
+    fn install_bins_from(&self, this_exe_path: &Path, bin_path: &Path) -> anyhow::Result<()> {
         let rustup_path = bin_path.join(format!("rustup{EXE_SUFFIX}"));
         utils::ensure_dir_exists("bin", bin_path)?;
 
@@ -79,7 +70,6 @@ impl InstallLock {
                 .context("failed to sync the pending rustup binary")?;
         }
 
-        let _ = force_hard_links;
         // Identify proxies while they still share the installed rustup file.
         // Publishing the new binary replaces that directory entry, and the old
         // names would otherwise keep the previous executable.
@@ -150,7 +140,11 @@ mod tests {
         let contender = OpenOptions::new()
             .read(true)
             .write(true)
-            .open(stage_root(&process.process).unwrap().join(INSTALL_LOCK_FILE))
+            .open(
+                stage_root(&process.process)
+                    .unwrap()
+                    .join(INSTALL_LOCK_FILE),
+            )
             .unwrap();
 
         assert!(matches!(
@@ -174,7 +168,6 @@ mod tests {
             .install_bins_from(
                 &root.path().join("missing-updater"),
                 rustup.parent().unwrap(),
-                false,
             )
             .unwrap_err();
 
@@ -225,7 +218,7 @@ mod tests {
 
         InstallLock::lock(&process.process)
             .unwrap()
-            .install_bins_from(&source, &bin, false)
+            .install_bins_from(&source, &bin)
             .unwrap();
 
         assert_eq!(fs::read_to_string(&rustup).unwrap(), "new rustup");

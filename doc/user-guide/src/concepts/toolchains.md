@@ -74,7 +74,7 @@ $ rustup toolchain link my-toolchain ~/rust/build/x86_64-unknown-linux-gnu/stage
 
 Name `my-toolchain` in `rust-toolchain.toml`, or pass `+my-toolchain`. Create a
 `rustup` toolchain for each of your `rust-lang/rust` workspaces and test them
-easily with `rustup run my-toolchain rustc`.
+easily with `rustup +my-toolchain run rustc`.
 
 Because the `rust-lang/rust` tree does not include Cargo, _when `cargo` is
 invoked for a custom toolchain and it is not available, `rustup` will attempt

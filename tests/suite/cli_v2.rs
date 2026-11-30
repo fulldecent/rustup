@@ -343,7 +343,7 @@ async fn remove_toolchain_default() {
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "remove", "nightly"])
+        .expect(["rustup", "toolchain", "uninstall", "nightly"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -382,7 +382,7 @@ async fn remove_toolchain_active() {
         .is_ok();
     cx.config.pin("stable");
     cx.config
-        .expect(["rustup", "toolchain", "remove", "stable"])
+        .expect(["rustup", "toolchain", "uninstall", "stable"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -412,7 +412,7 @@ async fn remove_toolchain_ignore_trailing_slash() {
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "remove", "dev/"])
+        .expect(["rustup", "toolchain", "uninstall", "dev/"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -500,11 +500,7 @@ help: run 'rustup toolchain install stable' to download the latest stable releas
             .is_ok();
     }
 
-    for add in &["add", "update", "install"] {
-        for rm in &["remove", "uninstall"] {
-            go(add, rm).await;
-        }
-    }
+    go("install", "uninstall").await;
 }
 
 #[tokio::test]
@@ -523,7 +519,7 @@ async fn remove_override_toolchain_err_handling() {
         .is_ok();
     cx.config.pin("beta");
     cx.config
-        .expect(["rustup", "toolchain", "remove", "beta"])
+        .expect(["rustup", "toolchain", "uninstall", "beta"])
         .await
         .is_ok();
     cx.config
@@ -1006,7 +1002,7 @@ async fn run_command() {
         .is_ok();
     cx.config.pin("beta");
     cx.config
-        .expect(["rustup", "run", "nightly", "rustc", "--version"])
+        .expect(["rustup", "+nightly", "run", "rustc", "--version"])
         .await
         .is_ok()
         .with_stdout(snapbox::str![[r#"
@@ -1025,7 +1021,7 @@ async fn remove_toolchain_then_add_again() {
         .is_ok();
     cx.config.pin("beta");
     cx.config
-        .expect(["rustup", "toolchain", "remove", "beta"])
+        .expect(["rustup", "toolchain", "uninstall", "beta"])
         .await
         .is_ok();
     cx.config.expect(["rustup", "update", "beta"]).await.is_ok();
@@ -1107,7 +1103,7 @@ async fn list_targets_no_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup", "target", "list", "--toolchain=nightly"],
+            ["rustup", "+nightly", "target", "list"],
             [("RUSTUP_AUTO_INSTALL", "0")],
         )
         .await
@@ -1165,7 +1161,7 @@ async fn list_targets_v1_toolchain() {
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "target", "list", "--toolchain=nightly"])
+        .expect(["rustup", "+nightly", "target", "list"])
         .await
         .with_stderr(snapbox::str![[r#"
 error: toolchain 'nightly-[HOST_TUPLE]' does not support components (v1 manifest)
@@ -1421,13 +1417,7 @@ async fn add_target_no_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            [
-                "rustup",
-                "target",
-                "add",
-                CROSS_ARCH1,
-                "--toolchain=nightly",
-            ],
+            ["rustup", "+nightly", "target", "add", CROSS_ARCH1],
             [("RUSTUP_AUTO_INSTALL", "0")],
         )
         .await
@@ -1489,13 +1479,7 @@ async fn add_target_v1_toolchain() {
         .await
         .is_ok();
     cx.config
-        .expect([
-            "rustup",
-            "target",
-            "add",
-            CROSS_ARCH1,
-            "--toolchain=nightly",
-        ])
+        .expect(["rustup", "+nightly", "target", "add", CROSS_ARCH1])
         .await
         .with_stderr(snapbox::str![[r#"
 error: toolchain 'nightly-[HOST_TUPLE]' does not support components (v1 manifest)
@@ -1659,13 +1643,7 @@ async fn remove_target_not_installed_with_suggestion() {
         .is_ok();
     cx.config.pin("stable");
     cx.config
-        .expect([
-            "rustup",
-            "target",
-            "add",
-            CROSS_ARCH1,
-            "--toolchain=nightly",
-        ])
+        .expect(["rustup", "+nightly", "target", "add", CROSS_ARCH1])
         .await
         .is_ok();
     cx.config
@@ -1728,13 +1706,7 @@ async fn remove_component_not_installed_with_suggestion() {
         .is_ok();
     cx.config.pin("stable");
     cx.config
-        .expect([
-            "rustup",
-            "component",
-            "add",
-            "rust-analysis",
-            "--toolchain=nightly",
-        ])
+        .expect(["rustup", "+nightly", "component", "add", "rust-analysis"])
         .await
         .is_ok();
     cx.config
@@ -1779,13 +1751,7 @@ async fn remove_target_no_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            [
-                "rustup",
-                "target",
-                "remove",
-                CROSS_ARCH1,
-                "--toolchain=nightly",
-            ],
+            ["rustup", "+nightly", "target", "remove", CROSS_ARCH1],
             [("RUSTUP_AUTO_INSTALL", "0")],
         )
         .await
@@ -1825,13 +1791,7 @@ async fn remove_target_v1_toolchain() {
         .is_ok();
     cx.config.pin("nightly");
     cx.config
-        .expect([
-            "rustup",
-            "target",
-            "remove",
-            CROSS_ARCH1,
-            "--toolchain=nightly",
-        ])
+        .expect(["rustup", "+nightly", "target", "remove", CROSS_ARCH1])
         .await
         .with_stderr(snapbox::str![[r#"
 error: toolchain 'nightly-[HOST_TUPLE]' does not support components (v1 manifest)
@@ -1954,7 +1914,7 @@ async fn remove_target_missing_update_hash() {
     fs::remove_file(cx.config.rustupdir.join("update-hashes").join(file_name)).unwrap();
 
     cx.config
-        .expect(["rustup", "toolchain", "remove", "nightly"])
+        .expect(["rustup", "toolchain", "uninstall", "nightly"])
         .await
         .is_ok();
 }
@@ -2026,7 +1986,7 @@ async fn add_missing_component() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     make_component_unavailable(&cx.config, "rls-preview", this_host_tuple());
     cx.config
-        .expect(["rustup", "toolchain", "add", "nightly"])
+        .expect(["rustup", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config.pin("nightly");
@@ -2054,20 +2014,20 @@ async fn add_toolchain_with_missing_component() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     make_component_unavailable(&cx.config, "rust-std", this_host_tuple());
     cx.config
-        .expect(["rustup", "toolchain", "add", "nightly"])
+        .expect(["rustup", "toolchain", "install", "nightly"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
 error: component 'rust-std' for target '[HOST_TUPLE]' is unavailable for download for channel 'nightly-[HOST_TUPLE]'
 note: sometimes not all components are available in any given nightly
 help: if you don't need these components, you could try a minimal installation with:
-help:     rustup toolchain add nightly-[HOST_TUPLE] --profile minimal
+help:     rustup toolchain install nightly-[HOST_TUPLE] --profile minimal
 help: if you require these components, please install and use the latest successfully built version,
 help: which you can find at <https://rust-lang.github.io/rustup-components-history>
 help: after determining the correct date, install it with a command such as:
 help:     rustup toolchain install nightly-2018-12-27
 help: then you can use the toolchain with commands such as:
-help:     rustup run nightly-2018-12-27 cargo build
+help:     rustup +nightly-2018-12-27 run cargo build
 
 "#]])
         .is_err();
@@ -2080,20 +2040,20 @@ async fn add_toolchain_with_missing_components() {
         make_component_unavailable(&cx.config, comp, this_host_tuple());
     }
     cx.config
-        .expect(["rustup", "toolchain", "add", "nightly"])
+        .expect(["rustup", "toolchain", "install", "nightly"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
 error: some components are unavailable for download for channel 'nightly-[HOST_TUPLE]': 'cargo' for target '[HOST_TUPLE]', 'rust-std' for target '[HOST_TUPLE]'
 note: sometimes not all components are available in any given nightly
 help: if you don't need these components, you could try a minimal installation with:
-help:     rustup toolchain add nightly-[HOST_TUPLE] --profile minimal
+help:     rustup toolchain install nightly-[HOST_TUPLE] --profile minimal
 help: if you require these components, please install and use the latest successfully built version,
 help: which you can find at <https://rust-lang.github.io/rustup-components-history>
 help: after determining the correct date, install it with a command such as:
 help:     rustup toolchain install nightly-2018-12-27
 help: then you can use the toolchain with commands such as:
-help:     rustup run nightly-2018-12-27 cargo build
+help:     rustup +nightly-2018-12-27 run cargo build
 
 "#]])
         .is_err();
@@ -2161,14 +2121,7 @@ async fn update_unavailable_force() {
         .await
         .is_ok();
     cx.config
-        .expect([
-            "rustup",
-            "component",
-            "add",
-            "rls",
-            "--toolchain",
-            "nightly",
-        ])
+        .expect(["rustup", "+nightly", "component", "add", "rls"])
         .await
         .is_ok();
     make_component_unavailable(&cx.config, "rls-preview", trip);
@@ -2559,7 +2512,7 @@ async fn run_with_install_flag_against_unavailable_component() {
     let trip = this_host_tuple();
     make_component_unavailable(&cx.config, "rust-std", trip);
     cx.config
-        .expect(["rustup", "run", "nightly", "rustc", "--version"])
+        .expect(["rustup", "+nightly", "run", "rustc", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.3.0 (hash-nightly-2)

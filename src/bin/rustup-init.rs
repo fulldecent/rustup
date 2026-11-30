@@ -16,10 +16,6 @@
 use std::process::ExitCode;
 
 use anyhow::{Context, anyhow};
-// Public macros require availability of the internal symbols
-use rs_tracing::{
-    close_trace_file, close_trace_file_internal, open_trace_file, trace_to_file_internal,
-};
 #[cfg(windows)]
 use rustup::cli::self_update;
 use rustup::{
@@ -44,8 +40,6 @@ fn main() -> anyhow::Result<ExitCode> {
         .unwrap();
 
     let result = runtime.block_on(async {
-        #[cfg(feature = "otel")]
-        let _telemetry_guard = log::set_global_telemetry();
         tracing_log::LogTracer::init()?;
         let (subscriber, console_filter) = log::tracing_subscriber(&process);
         tracing::subscriber::set_global_default(subscriber)?;
@@ -61,23 +55,8 @@ fn main() -> anyhow::Result<ExitCode> {
     }
 }
 
-#[tracing::instrument(level = "trace", skip_all)]
-async fn run_rustup(
-    process: &Process,
-    console_filter: Handle<EnvFilter, Registry>,
-) -> anyhow::Result<utils::ExitCode> {
-    if let Ok(dir) = process.var("RUSTUP_TRACE_DIR") {
-        open_trace_file!(dir)?;
-    }
-    let result = run_rustup_inner(process, console_filter).await;
-    if process.var("RUSTUP_TRACE_DIR").is_ok() {
-        close_trace_file!();
-    }
-    result
-}
-
 #[tracing::instrument(level = "trace", err(level = "trace"), skip_all)]
-async fn run_rustup_inner(
+async fn run_rustup(
     process: &Process,
     console_filter: Handle<EnvFilter, Registry>,
 ) -> anyhow::Result<utils::ExitCode> {

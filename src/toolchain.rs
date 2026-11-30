@@ -1,20 +1,19 @@
 use std::{
-    env::{self, consts::EXE_SUFFIX},
+    env::consts::EXE_SUFFIX,
     ffi::{OsStr, OsString},
     fmt::Debug,
     fs,
-    io::{BufRead, BufReader},
+    io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Child, Command, ExitStatus, Stdio},
     str::FromStr,
-    time::Duration,
+    sync::mpsc,
+    thread,
+    time::{Duration, Instant},
 };
 
-use anyhow::{Context, anyhow, bail};
-use same_file::is_same_file;
+use anyhow::{anyhow, bail};
 use tracing::info;
-use url::Url;
-use wait_timeout::ChildExt;
 
 use crate::{
     RustupError,
@@ -34,10 +33,37 @@ pub(crate) use channels::ChannelToolchain;
 
 mod names;
 pub(crate) use names::{
-    CustomToolchainName, MaybeChannelToolchainName, Override,
-    PartialToolchainName, PartialToolchainNameOrPath, ToolchainName, ToolchainNameExt,
-    ToolchainNameOrPath, ToolchainPath,
+    CustomToolchainName, Override, PartialToolchainName, PartialToolchainNameOrPath, ToolchainName,
+    ToolchainNameExt, ToolchainNameOrPath, ToolchainPath,
 };
+
+/// Wait until `child` exits, or kill it after `timeout`.
+///
+/// `Ok(None)` means the wait timed out. If this thread cannot hear back from
+/// the waiter, the child is left running and the result is also `Ok(None)`.
+fn wait_for_child(mut child: Child, timeout: Duration) -> io::Result<Option<ExitStatus>> {
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let start = Instant::now();
+        let outcome = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break Ok(Some(status)),
+                Ok(None) if start.elapsed() >= timeout => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break Ok(None);
+                }
+                Ok(None) => thread::sleep(Duration::from_millis(50)),
+                Err(error) => break Err(error),
+            }
+        };
+        let _ = tx.send(outcome);
+    });
+    match rx.recv_timeout(timeout + Duration::from_secs(2)) {
+        Ok(outcome) => outcome,
+        Err(_) => Ok(None),
+    }
+}
 
 /// A toolchain installed on the local disk
 #[derive(Clone, Debug)]
@@ -220,20 +246,19 @@ impl<'a> Toolchain<'a> {
                 let mut line1 = None;
                 if let Ok(mut child) = cmd.spawn() {
                     let timeout = Duration::new(10, 0);
-                    match child.wait_timeout(timeout) {
+                    let stdout = child.stdout.take();
+                    match wait_for_child(child, timeout) {
                         Ok(Some(status)) if status.success() => {
-                            let out = child
-                                .stdout
-                                .expect("Child::stdout requested but not present");
-                            let mut line = String::new();
-                            if BufReader::new(out).read_line(&mut line).is_ok() {
-                                let lineend = line.trim_end_matches(&['\r', '\n'][..]).len();
-                                line.truncate(lineend);
-                                line1 = Some(line);
+                            if let Some(out) = stdout {
+                                let mut line = String::new();
+                                if BufReader::new(out).read_line(&mut line).is_ok() {
+                                    let lineend = line.trim_end_matches(&['\r', '\n'][..]).len();
+                                    line.truncate(lineend);
+                                    line1 = Some(line);
+                                }
                             }
                         }
                         Ok(None) => {
-                            let _ = child.kill();
                             return String::from("(timeout reading rustc version)");
                         }
                         Ok(Some(_)) | Err(_) => {}
@@ -253,19 +278,10 @@ impl<'a> Toolchain<'a> {
     pub(crate) fn command(&self, binary: &str) -> anyhow::Result<Command> {
         // Should push the cargo fallback into a custom toolchain type? And then
         // perhaps a trait that create command layers on?
-        if let "cargo" | "cargo.exe" = binary {
-            if let Some(cmd) = self.maybe_do_cargo_fallback()? {
-                info!("`cargo` is unavailable for the active toolchain");
-                info!(
-                    r#"falling back to "{}""#,
-                    Path::new(cmd.get_program()).display()
-                );
-                return Ok(cmd);
-            }
-        } else if let "rust-analyzer" | "rust-analyzer.exe" = binary
-            && let Some(cmd) = self.maybe_do_rust_analyzer_fallback(binary)?
+        if let "cargo" | "cargo.exe" = binary
+            && let Some(cmd) = self.maybe_do_cargo_fallback()?
         {
-            info!("`rust-analyzer` is unavailable for the active toolchain");
+            info!("`cargo` is unavailable for the active toolchain");
             info!(
                 r#"falling back to "{}""#,
                 Path::new(cmd.get_program()).display()
@@ -308,75 +324,6 @@ impl<'a> Toolchain<'a> {
         Ok(None)
     }
 
-    /// Tries to find `rust-analyzer` on the PATH when the active toolchain does
-    /// not have `rust-analyzer` installed.
-    ///
-    /// This happens from time to time often because the user wants to use a
-    /// more recent build of RA than the one shipped with rustup, or because
-    /// rustup isn't shipping RA on their host platform at all.
-    ///
-    /// See the following issues for more context:
-    /// - <https://github.com/rust-lang/rustup/issues/3299>
-    /// - <https://github.com/rust-lang/rustup/issues/3846>
-    fn maybe_do_rust_analyzer_fallback(&self, binary: &str) -> anyhow::Result<Option<Command>> {
-        if self.binary_file("rust-analyzer").exists() {
-            return Ok(None);
-        }
-
-        let proc = self.cfg.process;
-        let Some(path) = proc.var_os("PATH") else {
-            return Ok(None);
-        };
-
-        let me = env::current_exe()?;
-
-        // Try to find the first `rust-analyzer` under the `$PATH` that:
-        // - Is an existing file.
-        // - Is not the same file as `me`, i.e. not a rustup proxy.
-        // - Can be executed with `--version` while `RUST_RECURSION_COUNT` is set to
-        //   `RUST_RECURSION_COUNT_MAX + 1`, i.e. doesn't redirect to rustup.
-        for mut p in env::split_paths(&path) {
-            p.push(binary);
-            let is_external_ra = p.is_file()
-                // We report `true` on `is_same_file()` error to prevent an invalid `p`
-                // from becoming the candidate.
-                && !is_same_file(&me, &p).unwrap_or(true);
-            if !is_external_ra {
-                continue;
-            }
-
-            let mut ra = Command::new(&p);
-            self.set_env(&mut ra);
-            ra.arg("--version")
-                .env(
-                    "RUST_RECURSION_COUNT",
-                    (env_var::RUST_RECURSION_COUNT_MAX + 1).to_string(),
-                )
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .stdin(Stdio::null());
-
-            let Ok(mut child) = ra.spawn() else {
-                continue;
-            };
-            match child.wait_timeout(Duration::from_secs(10)) {
-                Ok(Some(s)) if s.success() => (),
-                Ok(Some(_)) | Err(_) => continue,
-                Ok(None) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    continue;
-                }
-            };
-
-            let mut ra = Command::new(p);
-            self.set_env(&mut ra);
-            return Ok(Some(ra));
-        }
-        Ok(None)
-    }
-
-    #[cfg_attr(feature="otel", tracing::instrument(err, fields(binary, recursion = self.cfg.process.var("RUST_RECURSION_COUNT").ok())))]
     fn create_command<T: AsRef<OsStr> + Debug>(&self, binary: T) -> Result<Command, anyhow::Error> {
         // Create the path to this binary within the current toolchain sysroot
         let binary = if let Some(binary_str) = binary.as_ref().to_str() {
@@ -439,39 +386,6 @@ impl<'a> Toolchain<'a> {
             cmd.env("CARGO", &bin_path);
         }
         Ok(cmd)
-    }
-
-    #[cfg(not(windows))]
-    pub(crate) fn man_path(&self) -> PathBuf {
-        let mut buf = PathBuf::from(&self.path);
-        buf.extend(["share", "man"]);
-        buf
-    }
-
-    pub fn doc_path(&self, relative: impl AsRef<Path>) -> PathBuf {
-        let relative = relative.as_ref();
-        if relative.is_absolute() {
-            return relative.to_owned();
-        }
-
-        let mut doc_dir = self.path.clone();
-        doc_dir.extend(["share", "doc", "rust", "html"]);
-        doc_dir.push(relative);
-
-        doc_dir
-    }
-
-    pub fn open_docs(
-        &self,
-        relative: impl AsRef<Path>,
-        fragment: Option<&str>,
-    ) -> anyhow::Result<()> {
-        let relative = relative.as_ref();
-        let mut doc_url = Url::from_file_path(self.doc_path(relative))
-            .ok()
-            .with_context(|| anyhow!("invalid doc file absolute path `{}`", relative.display()))?;
-        doc_url.set_fragment(fragment);
-        utils::open_browser(doc_url.to_string())
     }
 
     /// Remove the toolchain from disk

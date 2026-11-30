@@ -2,7 +2,6 @@
 
 use std::{
     env,
-    ffi::OsStr,
     fs::{self, File},
     io::{self, BufReader, Write},
     ops::{BitAnd, BitAndAssign},
@@ -325,8 +324,14 @@ pub(crate) fn read_dir(name: &'static str, path: &Path) -> anyhow::Result<fs::Re
     })
 }
 
-pub(crate) fn open_browser(path: impl AsRef<OsStr>) -> anyhow::Result<()> {
-    opener::open_browser(path).context("couldn't open browser")
+pub(crate) fn hex_encode(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push(char::from(HEX[(byte >> 4) as usize]));
+        out.push(char::from(HEX[(byte & 0xf) as usize]));
+    }
+    out
 }
 
 #[cfg(not(windows))]

@@ -36,9 +36,9 @@ jobs: # skip-all
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using ./rustup-init.sh
+      - name: Install the Rust compiler
         run: |
-          sh ./rustup-init.sh --default-toolchain=stable --profile=minimal -c=clippy -y
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain=stable --profile=minimal -c=clippy -y
       - name: Compute cache key inputs
         id: cargo-target-cache
         env:

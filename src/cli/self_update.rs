@@ -36,7 +36,6 @@ use std::{
 use anyhow::{Context, anyhow};
 use clap::ValueEnum;
 use itertools::Itertools;
-use serde::{Deserialize, Serialize};
 use tracing::{error, info, trace, warn};
 
 use crate::{
@@ -49,7 +48,7 @@ use crate::{
     dist::{Profile, TargetTuple},
     process::Process,
     settings::SettingsFile,
-    toolchain::{MaybeChannelToolchainName, PartialToolchainName, Toolchain},
+    toolchain::{PartialToolchainName, Toolchain},
     utils::{self, ExitCode},
 };
 
@@ -71,22 +70,17 @@ pub use windows::{RUSTUP_REGISTRY_TEST_ID, RegistryValueId, USER_PATH, get_path}
 #[cfg(windows)]
 use windows::{add_uninstall_registry_entry, remove_uninstall_registry_entry};
 
-pub(crate) struct InstallOpts<'a> {
+pub(crate) struct InstallOpts {
     pub default_host_tuple: Option<String>,
-    pub default_toolchain: Option<MaybeChannelToolchainName>,
     pub profile: Profile,
-    pub no_modify_path: bool,
-    pub no_update_toolchain: bool,
-    pub components: &'a [&'a str],
-    pub targets: &'a [&'a str],
 }
 
-impl InstallOpts<'_> {
+impl InstallOpts {
     /// Copies the running binary to the cargo bin directory.
     ///
     /// Profile and the default host triple are recorded for later
-    /// `rustup toolchain install` commands. Toolchain names, components,
-    /// targets, and PATH flags are accepted and ignored.
+    /// `rustup toolchain install` commands. The installer does not download
+    /// a toolchain or edit PATH.
     pub(crate) async fn install(
         mut self,
         current_dir: PathBuf,
@@ -99,22 +93,11 @@ impl InstallOpts<'_> {
 
         self.validate(process).map_err(|e| {
             anyhow!(
-                "Pre-checks for host and toolchain failed: {e:#}\n\
-            If you are unsure of suitable values, the 'stable' toolchain is the default.\n\
+                "Pre-checks for the host failed: {e:#}\n\
             Valid host tuples look something like: {}",
                 TargetTuple::from_host_or_build(process)
             )
         })?;
-
-        // Toolchain, component, target, and PATH flags stay on the command
-        // line so existing invocations still parse. They do not change install.
-        let _ = (
-            &self.default_toolchain,
-            self.components,
-            self.targets,
-            self.no_modify_path,
-            self.no_update_toolchain,
-        );
 
         if process
             .var_os("RUSTUP_INIT_SKIP_EXISTENCE_CHECKS")
@@ -200,7 +183,7 @@ impl InstallOpts<'_> {
         process: &Process,
     ) -> anyhow::Result<()> {
         let cargo_bin = process.cargo_home()?.join("bin");
-        install_bins(process, &cargo_bin, force_hard_links(process))?;
+        install_bins(process, &cargo_bin)?;
 
         #[cfg(windows)]
         add_uninstall_registry_entry(process)?;
@@ -267,12 +250,8 @@ impl InstallOpts<'_> {
             .as_ref()
             .map(TargetTuple::new)
             .unwrap_or_else(|| TargetTuple::from_host_or_build(process));
-        let partial_channel = match &self.default_toolchain {
-            None | Some(MaybeChannelToolchainName::None) => {
-                PartialToolchainName::from_str("stable")?
-            }
-            Some(MaybeChannelToolchainName::Some(s)) => s.into(),
-        };
+        // Completing `stable` rejects a host tuple that cannot name a toolchain.
+        let partial_channel = PartialToolchainName::from_str("stable")?;
         let resolved = partial_channel.complete(&host_tuple)?;
         trace!("Successfully resolved installation toolchain as: {resolved}");
         Ok(())
@@ -293,16 +272,6 @@ impl InstallOpts<'_> {
         )
     }
 }
-
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum SelfUpdateMode {
-    #[default]
-    Enable,
-    Disable,
-    CheckOnly,
-}
-
 
 /// Displays an installation path with a platform-specific home abbreviation.
 struct HomeDisplay<'a> {
@@ -346,12 +315,11 @@ fn check_existence_of_settings_file(process: &Process) -> anyhow::Result<()> {
     if !utils::path_exists(&settings_file.path) {
         return Ok(());
     }
-    let settings_toolchain = settings_file.with(|s| Ok(s.default_toolchain.clone()))?;
-    // If there is already a non-empty `settings.toml` file (e.g., not a fresh install),
-    // then we warn the user that there was an already configured default toolchain.
-    if settings_toolchain.is_none()
-        && settings_file.with(|s| Ok(s.default_host_tuple.is_none()))?
-    {
+    // Warn when this directory already records a host or a profile.
+    // Removed keys such as `default_toolchain` are ignored.
+    let configured =
+        settings_file.with(|s| Ok(s.default_host_tuple.is_some() || s.profile.is_some()))?;
+    if !configured {
         return Ok(());
     }
     warn!("it looks like you have an existing rustup settings file at:");
@@ -362,7 +330,7 @@ fn check_existence_of_settings_file(process: &Process) -> anyhow::Result<()> {
 fn pre_install_msg(process: &Process) -> anyhow::Result<String> {
     let cargo_home = process.cargo_home()?;
     let rustup_bin = cargo_home.join("bin").join(format!("rustup{EXE_SUFFIX}"));
-    let rustup_home = home::rustup_home()?;
+    let rustup_home = process.rustup_home()?;
     Ok(format!(
         pre_install_msg!(),
         cargo_home = cargo_home.display(),
@@ -417,15 +385,8 @@ fn warn_if_default_linker_missing(process: &Process) {
     }
 }
 
-fn install_bins(process: &Process, bin_path: &Path, force_hard_links: bool) -> anyhow::Result<()> {
-    InstallLock::lock(process)?.install_bins(bin_path, force_hard_links)
-}
-
-fn force_hard_links(process: &Process) -> bool {
-    // HACK: On Windows CI machines, some Docker setups don't like symlinks, so we force hard
-    // links in this case.
-    // See: <https://github.com/rust-lang/rustup/issues/4291>
-    (cfg!(windows) && process.is_ci()) || process.var_os("RUSTUP_FORCE_HARDLINK_PROXIES").is_some()
+fn install_bins(process: &Process, bin_path: &Path) -> anyhow::Result<()> {
+    InstallLock::lock(process)?.install_bins(bin_path)
 }
 
 /// Uninstall process:
@@ -435,11 +396,7 @@ fn force_hard_links(process: &Process) -> bool {
 /// 4. Remove the rustup binary, and proxy names that are the same file.
 /// 5. Try to remove $CARGO_HOME/bin directory if it's empty.
 /// 6. Try to remove $CARGO_HOME directory if it's empty.
-pub(crate) fn uninstall(
-    no_prompt: bool,
-    no_modify_path: bool,
-    cfg: &Cfg<'_>,
-) -> anyhow::Result<ExitCode> {
+pub(crate) fn uninstall(no_prompt: bool, cfg: &Cfg<'_>) -> anyhow::Result<ExitCode> {
     if cfg!(feature = "no-self-update") {
         error!("self-uninstall is disabled for this build of rustup");
         error!("you should probably use your system package manager to uninstall rustup");
@@ -471,20 +428,20 @@ pub(crate) fn uninstall(
     info!("removing rustup home");
 
     // Delete RUSTUP_HOME
-    let rustup_dir = home::rustup_home()?;
+    let rustup_dir = process.rustup_home()?;
     if rustup_dir.exists() {
         utils::remove_dir("rustup_home", &rustup_dir)?;
     }
 
     // Delete rustup.
     #[cfg(unix)]
-    clean_cargo_home(no_modify_path, process, &cargo_home)?;
+    clean_cargo_home(process, &cargo_home)?;
     // NOTE: On windows, this is tricky because this is *probably*
     // the running executable and on Windows can't be unlinked until
     // the process exits.
     // see: windows::{complete_windows_uninstall,spawn_uninstall_gc}
     #[cfg(windows)]
-    windows::spawn_uninstall_gc(no_modify_path, &cargo_home)?;
+    windows::spawn_uninstall_gc(&cargo_home)?;
 
     info!("rustup is uninstalled");
 
@@ -495,11 +452,7 @@ pub(crate) fn uninstall(
 /// This removes non-`bin` entries in `$CARGO_HOME`, removes rustup tool links and executable from
 /// `$CARGO_HOME/bin`, then removes `$CARGO_HOME/bin` and `$CARGO_HOME` only if they are empty.
 /// Nonempty directories are left in place.
-fn clean_cargo_home(
-    no_modify_path: bool,
-    process: &Process,
-    cargo_home: &Path,
-) -> anyhow::Result<()> {
+fn clean_cargo_home(process: &Process, cargo_home: &Path) -> anyhow::Result<()> {
     let cargo_bin = cargo_home.join("bin");
 
     info!("removing cargo home");
@@ -545,7 +498,7 @@ fn clean_cargo_home(
             });
         }
         Ok(()) => {
-            let _ = no_modify_path;
+            #[cfg(not(windows))]
             let _ = process;
         }
     }
@@ -567,7 +520,6 @@ fn clean_cargo_home(
 
     Ok(())
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -630,7 +582,7 @@ mod tests {
         vars.env("CARGO_HOME", cargo_home.to_string_lossy().to_string());
         vars.env("RUSTUP_HOME", rustup_home);
         let tp = TestProcess::with_vars(vars);
-        super::install_bins(&tp.process, &cargo_home.join("bin"), false).unwrap();
+        super::install_bins(&tp.process, &cargo_home.join("bin")).unwrap();
         assert!(cargo_home.exists());
     }
 }

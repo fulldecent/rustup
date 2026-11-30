@@ -48,19 +48,16 @@ fn test_error(name: &str, args: &[&str]) {
 }
 
 #[test]
-#[cfg(not(windows))] // On windows, we don't have the `man` command
 fn rustup_help_cmd() {
     test_help("rustup_help_cmd", &["help"]);
 }
 
 #[test]
-#[cfg(not(windows))] // On windows, we don't have the `man` command
 fn rustup_help_flag() {
     test_help("rustup_help_flag", &["--help"]);
 }
 
 #[test]
-#[cfg(not(windows))] // On windows, we don't have the `man` command
 fn rustup_only_options() {
     test_error("rustup_only_options", &["-q"]);
 }
@@ -70,7 +67,7 @@ async fn rustup_check_updates_none() {
     let name = "rustup_check_updates_none";
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "toolchain", "add", "stable", "beta", "nightly"])
+        .expect(["rustup", "toolchain", "install", "stable", "beta", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -92,7 +89,7 @@ async fn rustup_check_updates_some() {
     {
         let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
         cx.config
-            .expect(["rustup", "toolchain", "add", "stable", "beta", "nightly"])
+            .expect(["rustup", "toolchain", "install", "stable", "beta", "nightly"])
             .await
             .is_ok();
     }
@@ -176,18 +173,6 @@ fn rustup_component_cmd_remove_cmd_help_flag() {
 }
 
 #[test]
-fn rustup_doc_cmd_help_flag() {
-    test_help("rustup_doc_cmd_help_flag", &["doc", "--help"]);
-}
-
-#[test]
-#[cfg(not(target_os = "windows"))] // On windows, we don't have man command
-fn rustup_man_cmd_help_flag() {
-    test_help("rustup_man_cmd_help_flag", &["man", "--help"]);
-}
-
-
-#[test]
 fn rustup_run_cmd_help_flag() {
     test_help("rustup_run_cmd_help_flag", &["run", "--help"]);
 }
@@ -202,14 +187,6 @@ fn rustup_self_cmd_uninstall_cmd_help_flag() {
     test_help(
         "rustup_self_cmd_uninstall_cmd_help_flag",
         &["self", "uninstall", "--help"],
-    );
-}
-
-#[test]
-fn rustup_self_cmd_upgrade_data_cmd_help_flag() {
-    test_help(
-        "rustup_self_cmd_upgrade_data_cmd_help_flag",
-        &["self", "upgrade-data", "--help"],
     );
 }
 
@@ -395,11 +372,6 @@ fn rustup_toolchain_cmd_pin_cmd_help_flag() {
     );
 }
 
-#[test]
-fn rustup_up_cmd_help_flag() {
-    test_help("rustup_up_cmd_help_flag", &["up", "--help"]);
-}
-
 #[tokio::test]
 async fn rustup_update_no_change() {
     let name = "rustup_update_no_change";
@@ -430,7 +402,7 @@ async fn rustup_update_updated() {
     {
         let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
         cx.config
-            .expect(["rustup", "toolchain", "add", "stable"])
+            .expect(["rustup", "toolchain", "install", "stable"])
             .await
             .is_ok();
     }
@@ -453,11 +425,6 @@ async fn rustup_update_updated() {
 #[test]
 fn rustup_update_cmd_help_flag() {
     test_help("rustup_update_cmd_help_flag", &["update", "--help"]);
-}
-
-#[test]
-fn rustup_upgrade_cmd_help_flag() {
-    test_help("rustup_upgrade_cmd_help_flag", &["upgrade", "--help"]);
 }
 
 #[test]

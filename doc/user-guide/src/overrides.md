@@ -2,7 +2,7 @@
 
 A rustup command selects a [toolchain] in this order:
 
-1. An in-line specification on that command, such as `rustup +nightly run cargo build` or `rustup run nightly cargo build`. See [toolchain override shorthand].
+1. An in-line specification on that command, such as `rustup +nightly run cargo build`. See [toolchain override shorthand].
 2. The nearest [`rust-toolchain.toml`] file.
 
 `rust-toolchain.toml` is discovered by walking from the current
@@ -21,18 +21,19 @@ An in-line toolchain on a rustup command looks like this:
 
 ```console
 rustup +beta run cargo test
-rustup run beta cargo test
 ```
 
-The rustup binary can also be invoked under another name, such as `cargo` or
-`rustc`. A leading `+toolchain` argument is recognized there too:
+`rustup run cargo test` uses the toolchain named in `rust-toolchain.toml`.
+
+An absolute toolchain directory uses the same form:
 
 ```console
-cargo +beta test
+rustup +/path/to/toolchain run cargo build
 ```
 
-That name is a shim. A shim is not recommended. The installer does not create
-shims, and these instructions do not ask you to put a shim on `PATH`.
+The same binary can be started under another name, such as `cargo` or
+`rustc`. That name is a shim. A shim is possible. These instructions run
+programs with the `rustup` command. The installer does not create a shim.
 
 ## The toolchain file
 
@@ -55,8 +56,7 @@ targets = [ "wasm32-unknown-unknown", "thumbv2-none-eabi" ]
 profile = "minimal"
 ```
 
-The `[toolchain]` section is mandatory, and at least one property must be
-specified. `channel` and `path` are mutually exclusive.
+The `[toolchain]` section is mandatory, and `channel` must be set.
 
 A plain-text `rust-toolchain` file is not read. The only file pin is
 `rust-toolchain.toml`.
@@ -84,16 +84,8 @@ string in the following form:
 
 [toolchain]: concepts/toolchains.md
 
-#### path
-
-The `path` setting allows a custom toolchain to be used. The value is an
-absolute path string.
-
-Since a `path` directive directly names a local toolchain, other options
-like `components`, `targets`, and `profile` have no effect.
-
-`channel` and `path` are mutually exclusive, since a `path` already
-points to a specific toolchain.
+A local build is linked under a name, and that name is the `channel` value.
+See [custom toolchains](concepts/toolchains.md#custom-toolchains).
 
 #### profile
 

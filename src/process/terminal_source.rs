@@ -1,13 +1,8 @@
-use std::{
-    io::{self, Write},
-    num::NonZero,
-};
+use std::io::{self, Write};
 
 #[cfg(feature = "test")]
 use anstream::StripStream;
 use anstream::{AutoStream, ColorChoice};
-use console::Term;
-use indicatif::TermLike;
 use tracing_subscriber::fmt::MakeWriter;
 
 use super::Process;
@@ -19,7 +14,6 @@ pub struct ColorableTerminal {
     inner: TerminalInner,
     is_a_tty: bool,
     color_choice: ColorChoice,
-    width: Option<NonZero<u16>>,
 }
 
 impl ColorableTerminal {
@@ -65,15 +59,10 @@ impl ColorableTerminal {
             #[cfg(feature = "test")]
             StreamSelector::TestWriter(w) => TerminalInner::TestWriter(StripStream::new(w)),
         };
-        let width = process
-            .var("RUSTUP_TERM_WIDTH")
-            .ok()
-            .and_then(|s| s.parse::<NonZero<u16>>().ok());
         Self {
             inner,
             is_a_tty,
             color_choice: choice,
-            width,
         }
     }
 
@@ -104,78 +93,6 @@ impl ColorableTerminal {
 
     pub fn color_choice(&self) -> ColorChoice {
         self.color_choice
-    }
-}
-
-impl TermLike for ColorableTerminal {
-    fn width(&self) -> u16 {
-        match self.width {
-            Some(n) => n.get(),
-            None => Term::stdout().size().1,
-        }
-    }
-
-    fn move_cursor_up(&self, n: usize) -> io::Result<()> {
-        // As the ProgressBar may try to move the cursor up by 0 lines,
-        // we need to handle that case to avoid writing an escape sequence
-        // that would mess up the terminal.
-        if n == 0 {
-            return Ok(());
-        }
-        let mut t = self.lock();
-        write!(t, "\x1b[{n}A")?;
-        t.flush()
-    }
-
-    fn move_cursor_down(&self, n: usize) -> io::Result<()> {
-        if n == 0 {
-            return Ok(());
-        }
-        let mut t = self.lock();
-        write!(t, "\x1b[{n}B")?;
-        t.flush()
-    }
-
-    fn move_cursor_right(&self, n: usize) -> io::Result<()> {
-        if n == 0 {
-            return Ok(());
-        }
-        let mut t = self.lock();
-        write!(t, "\x1b[{n}C")?;
-        t.flush()
-    }
-
-    fn move_cursor_left(&self, n: usize) -> io::Result<()> {
-        if n == 0 {
-            return Ok(());
-        }
-        let mut t = self.lock();
-        write!(t, "\x1b[{n}D")?;
-        t.flush()
-    }
-
-    fn write_line(&self, line: &str) -> io::Result<()> {
-        let mut t = self.lock();
-        t.write_all(line.as_bytes())?;
-        t.write_all(b"\n")?;
-        t.flush()
-    }
-
-    fn write_str(&self, s: &str) -> io::Result<()> {
-        let mut t = self.lock();
-        t.write_all(s.as_bytes())?;
-        t.flush()
-    }
-
-    fn clear_line(&self) -> io::Result<()> {
-        let mut t = self.lock();
-        t.write_all(b"\r\x1b[2K")?;
-        t.flush()
-    }
-
-    fn flush(&self) -> io::Result<()> {
-        let mut t = self.lock();
-        t.flush()
     }
 }
 

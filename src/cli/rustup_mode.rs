@@ -6,7 +6,6 @@ use std::{
     process::ExitStatus,
     str::FromStr,
     sync::Arc,
-    time::Duration,
 };
 
 use anstream::ColorChoice;
@@ -16,10 +15,8 @@ use clap::{
     Args, CommandFactory, Parser, Subcommand, ValueEnum,
     builder::{PossibleValue, ValueHint},
 };
-use clap_cargo::style::{ERROR, GOOD, TRANSIENT, WARN};
 use clap_complete::Shell;
 use futures_util::stream::StreamExt;
-use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 use serde::Serialize;
 use tokio::sync::Semaphore;
 use tracing::{info, warn};
@@ -28,17 +25,17 @@ use tracing_subscriber::{EnvFilter, Registry, reload::Handle};
 use crate::{
     cli::{
         common::{self, PackageUpdate, report_error, update_console_filter},
-        completions, docs,
+        completions,
         help::{
-            check_help, completions_help, doc_help, install_help, official_toolchain_arg_help,
-            resolvable_toolchain_arg_help, run_help, rustup_help, show_active_toolchain_help,
-            show_help, toolchain_help, toolchain_install_help, toolchain_link_help, topic_arg_help,
-            update_help,
+            check_help, completions_help, official_toolchain_arg_help, resolvable_toolchain_arg_help,
+            run_help, rustup_help, show_active_toolchain_help, show_help, toolchain_help,
+            toolchain_install_help, toolchain_link_help, update_help,
         },
+        style::{self, ERROR, GOOD, WARN},
         self_update,
     },
     command, component_for_bin,
-    config::{ActiveSource, Cfg, OverrideFile, no_toolchain_error},
+    config::{ActiveSource, Cfg, EnsureInstalled, OverrideFile, no_toolchain_error},
     dist::{
         DistOptions, PartialChannelToolchainName, Profile, Switch, TargetTuple,
         download::DownloadCfg,
@@ -50,6 +47,7 @@ use crate::{
     toolchain::{
         ChannelToolchain, CustomToolchainName, Override, PartialToolchainName,
         PartialToolchainNameOrPath, Toolchain, ToolchainNameExt, ToolchainNameOrPath,
+        ToolchainPath,
     },
     utils::{self, ExitCode},
 };
@@ -80,7 +78,7 @@ fn handle_epipe(res: anyhow::Result<ExitCode>) -> anyhow::Result<ExitCode> {
     version = common::version(),
     before_help = format!("rustup {}", common::version()),
     after_help = rustup_help(),
-    styles = clap_cargo::style::CLAP_STYLING,
+    styles = style::CLAP_STYLING,
 )]
 pub(super) struct Rustup {
     /// Set log level to 'DEBUG' if 'RUSTUP_LOG' is unset
@@ -123,20 +121,6 @@ fn plus_toolchain_value_parser(
 #[derive(Debug, Subcommand)]
 #[command(name = "rustup", bin_name = "rustup[EXE]")]
 enum RustupSubcmd {
-    /// Install or update the given toolchains, or by default the active toolchain
-    #[command(after_help = install_help(), aliases = ["add"])]
-    Install {
-        #[command(flatten)]
-        opts: UpdateOpts,
-    },
-
-    /// Uninstall the given toolchains
-    #[command(aliases = ["remove", "rm", "delete", "del"])]
-    Uninstall {
-        #[command(flatten)]
-        opts: UninstallOpts,
-    },
-
     /// Dump information about the build
     #[command(hide = true)]
     DumpTestament,
@@ -155,10 +139,7 @@ enum RustupSubcmd {
     },
 
     /// Update Rust toolchains
-    #[command(
-        after_help = update_help(),
-        aliases = ["upgrade", "up"],
-    )]
+    #[command(after_help = update_help())]
     Update {
         /// Toolchain name, such as 'stable', 'nightly', or '1.8.0'. For more information see `rustup help toolchain`
         #[arg(num_args = 1.., value_parser = update_toolchain_value_parser)]
@@ -200,52 +181,13 @@ enum RustupSubcmd {
     /// Run a command under a toolchain
     #[command(after_help = run_help(), trailing_var_arg = true)]
     Run {
-        /// Toolchain name and command, or a command resolved from rust-toolchain.toml
+        /// Program to run, and its arguments
         #[arg(required = true, num_args = 1.., trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
 
     /// Display which binary will be run for a given command
-    Which {
-        command: String,
-
-        #[arg(long, help = resolvable_toolchain_arg_help())]
-        toolchain: Option<PartialToolchainName>,
-    },
-
-    /// Open the documentation for the current toolchain
-    #[command(
-        alias = "docs",
-        after_help = doc_help(),
-    )]
-    Doc {
-        /// Only print the path to the documentation
-        #[arg(long)]
-        path: bool,
-
-        /// Serve the documentation over a local HTTP server instead of
-        /// opening it directly as a `file://` URL
-        #[arg(long, conflicts_with = "path")]
-        serve: bool,
-
-        #[arg(long, help = official_toolchain_arg_help())]
-        toolchain: Option<PartialChannelToolchainName>,
-
-        #[arg(help = topic_arg_help())]
-        topic: Option<String>,
-
-        #[command(flatten)]
-        page: docs::DocPage,
-    },
-
-    /// View the man page for a given command
-    #[cfg(not(windows))]
-    Man {
-        command: String,
-
-        #[arg(long, help = official_toolchain_arg_help())]
-        toolchain: Option<PartialChannelToolchainName>,
-    },
+    Which { command: String },
 
     /// Modify the rustup installation
     Self_ {
@@ -276,11 +218,9 @@ fn update_toolchain_value_parser(s: &str) -> anyhow::Result<PartialChannelToolch
 impl RustupSubcmd {
     fn allow_auto_install(&self) -> bool {
         match self {
-            // These subcommands execute or rely on the active toolchain, so auto-installing it when
-            // missing may be reasonable depending on the user's decision.
-            #[cfg(not(windows))]
-            Self::Man { .. } => true,
-            Self::Doc { .. } | Self::Run { .. } => true,
+            // `run` executes the active toolchain, so auto-installing it when missing may be
+            // reasonable depending on the user's decision.
+            Self::Run { .. } => true,
 
             // These subcommands don't require the active toolchain, so auto-installing it should be
             // disabled to avoid surprises.
@@ -288,13 +228,11 @@ impl RustupSubcmd {
             | Self::Completions { .. }
             | Self::Component { .. }
             | Self::DumpTestament
-            | Self::Install { .. }
             | Self::Self_ { .. }
             | Self::Set { .. }
             | Self::Show { .. }
             | Self::Target { .. }
             | Self::Toolchain { .. }
-            | Self::Uninstall { .. }
             | Self::Update { .. }
             | Self::Which { .. } => false,
         }
@@ -310,19 +248,13 @@ impl RustupSubcmd {
             // the command has completed.
             Self::Check { .. }
             | Self::Component { .. }
-            | Self::Doc { .. }
-            | Self::Install { .. }
             | Self::Run { .. }
             | Self::Set { .. }
             | Self::Show { .. }
             | Self::Target { .. }
             | Self::Toolchain { .. }
-            | Self::Uninstall { .. }
             | Self::Update { .. }
             | Self::Which { .. } => true,
-
-            #[cfg(not(windows))]
-            Self::Man { .. } => true,
         }
     }
 }
@@ -340,7 +272,7 @@ enum ShowSubcmd {
     /// Display the computed value of RUSTUP_HOME
     Home,
 
-    /// Show the default profile used for the `rustup install` command
+    /// Show the default profile used for the `rustup toolchain install` command
     Profile,
 }
 
@@ -363,14 +295,13 @@ enum ToolchainSubcmd {
     },
 
     /// Install or update the given toolchains, or by default the active toolchain
-    #[command(aliases = ["update", "up", "add"], after_help = toolchain_install_help())]
+    #[command(after_help = toolchain_install_help())]
     Install {
         #[command(flatten)]
         opts: UpdateOpts,
     },
 
     /// Uninstall the given toolchains
-    #[command(aliases = ["remove", "rm", "delete", "del"])]
     Uninstall {
         #[command(flatten)]
         opts: UninstallOpts,
@@ -455,12 +386,6 @@ struct UninstallOpts {
 enum TargetSubcmd {
     /// List installed and available targets
     List {
-        #[arg(
-            long,
-            help = official_toolchain_arg_help(),
-        )]
-        toolchain: Option<PartialChannelToolchainName>,
-
         /// List only installed targets
         #[arg(long)]
         installed: bool,
@@ -476,9 +401,6 @@ enum TargetSubcmd {
         /// List of targets to install; "all" installs all available targets
         #[arg(required = true, num_args = 1..)]
         target: Vec<String>,
-
-        #[arg(long, help = official_toolchain_arg_help())]
-        toolchain: Option<PartialChannelToolchainName>,
     },
 
     /// Remove a target from a Rust toolchain
@@ -487,9 +409,6 @@ enum TargetSubcmd {
         /// List of targets to uninstall
         #[arg(required = true, num_args = 1..)]
         target: Vec<TargetTuple>,
-
-        #[arg(long, help = official_toolchain_arg_help())]
-        toolchain: Option<PartialChannelToolchainName>,
     },
 }
 
@@ -498,9 +417,6 @@ enum TargetSubcmd {
 enum ComponentSubcmd {
     /// List installed and available components
     List {
-        #[arg(long, help = official_toolchain_arg_help())]
-        toolchain: Option<PartialChannelToolchainName>,
-
         /// List only installed components
         #[arg(long)]
         installed: bool,
@@ -515,9 +431,6 @@ enum ComponentSubcmd {
         #[arg(required = true, num_args = 1..)]
         component: Vec<String>,
 
-        #[arg(long, help = official_toolchain_arg_help())]
-        toolchain: Option<PartialChannelToolchainName>,
-
         #[arg(long)]
         target: Option<String>,
     },
@@ -527,9 +440,6 @@ enum ComponentSubcmd {
     Remove {
         #[arg(required = true, num_args = 1..)]
         component: Vec<String>,
-
-        #[arg(long, help = official_toolchain_arg_help())]
-        toolchain: Option<PartialChannelToolchainName>,
 
         #[arg(long)]
         target: Option<String>,
@@ -548,14 +458,7 @@ enum SelfSubcmd {
         /// Disable confirmation prompt
         #[arg(short = 'y', long = "yes")]
         no_prompt: bool,
-
-        /// Do not clean up the `PATH` environment variable
-        #[arg(long)]
-        no_modify_path: bool,
     },
-
-    /// Upgrade the internal data format
-    UpgradeData,
 }
 
 #[derive(Debug, Subcommand)]
@@ -637,16 +540,10 @@ pub async fn main(
 
     let should_warn = subcmd.should_warn_empty_setup();
 
-    let should_notify = !matches.quiet
-        && !matches!(
-            subcmd,
-            RustupSubcmd::Update { .. } | RustupSubcmd::Install { .. }
-        );
+    let should_notify = !matches.quiet && !matches!(subcmd, RustupSubcmd::Update { .. });
 
     let exit_code = match subcmd {
         RustupSubcmd::DumpTestament => common::dump_testament(process),
-        RustupSubcmd::Install { opts } => update(cfg, opts, true).await,
-        RustupSubcmd::Uninstall { opts } => toolchain_remove(cfg, opts).await,
         RustupSubcmd::Show { subcmd } => handle_epipe(match subcmd {
             None => show(cfg),
             Some(ShowSubcmd::ActiveToolchain { verbose }) => {
@@ -693,50 +590,27 @@ pub async fn main(
         },
         RustupSubcmd::Check => check_updates(cfg).await,
         RustupSubcmd::Target { subcmd } => match subcmd {
-            TargetSubcmd::List {
-                toolchain,
-                installed,
-                quiet,
-            } => handle_epipe(target_list(cfg, toolchain, installed, quiet).await),
-            TargetSubcmd::Add { target, toolchain } => target_add(cfg, target, toolchain).await,
-            TargetSubcmd::Remove { target, toolchain } => {
-                target_remove(cfg, target, toolchain).await
+            TargetSubcmd::List { installed, quiet } => {
+                handle_epipe(target_list(cfg, installed, quiet).await)
             }
+            TargetSubcmd::Add { target } => target_add(cfg, target).await,
+            TargetSubcmd::Remove { target } => target_remove(cfg, target).await,
         },
         RustupSubcmd::Component { subcmd } => match subcmd {
-            ComponentSubcmd::List {
-                toolchain,
-                installed,
-                quiet,
-            } => handle_epipe(component_list(cfg, toolchain, installed, quiet).await),
-            ComponentSubcmd::Add {
-                component,
-                toolchain,
-                target,
-            } => component_add(cfg, component, toolchain, target).await,
-            ComponentSubcmd::Remove {
-                component,
-                toolchain,
-                target,
-            } => component_remove(cfg, component, toolchain, target).await,
+            ComponentSubcmd::List { installed, quiet } => {
+                handle_epipe(component_list(cfg, installed, quiet).await)
+            }
+            ComponentSubcmd::Add { component, target } => {
+                component_add(cfg, component, target).await
+            }
+            ComponentSubcmd::Remove { component, target } => {
+                component_remove(cfg, component, target).await
+            }
         },
         RustupSubcmd::Run { args } => run(cfg, args).await.map(ExitCode::from),
-        RustupSubcmd::Which { command, toolchain } => which(cfg, &command, toolchain).await,
-        RustupSubcmd::Doc {
-            path,
-            serve,
-            toolchain,
-            topic,
-            page,
-        } => docs::doc(cfg, path, serve, toolchain, topic.as_deref(), &page).await,
-        #[cfg(not(windows))]
-        RustupSubcmd::Man { command, toolchain } => docs::man(cfg, &command, toolchain).await,
+        RustupSubcmd::Which { command } => which(cfg, &command).await,
         RustupSubcmd::Self_ { subcmd } => match subcmd {
-            SelfSubcmd::Uninstall {
-                no_prompt,
-                no_modify_path,
-            } => self_update::uninstall(no_prompt, no_modify_path, cfg),
-            SelfSubcmd::UpgradeData => cfg.upgrade_data().map(|_| ExitCode::SUCCESS),
+            SelfSubcmd::Uninstall { no_prompt } => self_update::uninstall(no_prompt, cfg),
         },
         RustupSubcmd::Set { subcmd } => match subcmd {
             SetSubcmd::DefaultHost { host_tuple } => cfg
@@ -784,8 +658,8 @@ async fn check_updates(cfg: &Cfg<'_>) -> anyhow::Result<ExitCode> {
         Some(_) | None => channels_len,
     };
 
-    let (bold, transient, error, good, warn) = if use_colors {
-        (Style::new().bold(), TRANSIENT, ERROR, GOOD, WARN)
+    let (bold, error, good, warn) = if use_colors {
+        (Style::new().bold(), ERROR, GOOD, WARN)
     } else {
         Default::default()
     };
@@ -793,79 +667,51 @@ async fn check_updates(cfg: &Cfg<'_>) -> anyhow::Result<ExitCode> {
     // Ensure that `.buffered()` is never called with 0 as this will cause a hang.
     // See: https://github.com/rust-lang/futures-rs/pull/1194#discussion_r209501774
     if channels_len > 0 {
-        let multi_progress_bars =
-            MultiProgress::with_draw_target(cfg.process.progress_draw_target());
-        // Help avoid flickering by moving the cursor instead of clearing the line.
-        multi_progress_bars.set_move_cursor(true);
         let semaphore = Arc::new(Semaphore::new(concurrent_downloads));
-        let channels = tokio_stream::iter(channels).map(|distributable| {
-            let msg = format!("{bold}{} - {bold:#}", distributable.desc());
-            let status = "Checking...";
-            let template = format!(
-                "{{msg}}{transient}{status}{transient:#} {transient}{{spinner}}{transient:#}"
-            );
-            let pb = multi_progress_bars.add(ProgressBar::new(1));
-            pb.set_style(
-                ProgressStyle::with_template(template.as_str())
-                    .unwrap()
-                    .tick_chars(r"|/-\ "),
-            );
-            pb.set_message(msg.clone());
-            pb.enable_steady_tick(Duration::from_millis(100));
-
-            let sem = semaphore.clone();
-            async move {
-                let _permit = sem.acquire().await.unwrap();
-                let current_version = distributable.show_version()?;
-                let dist_version = match distributable.fetch_dist_manifest().await? {
-                    Some(ManifestWithHash { manifest, .. }) => {
-                        Some(manifest.get_rust_version()?.to_string())
-                    }
-                    None => None,
-                };
-                let mut update_a = false;
-
-                let template = match (current_version, dist_version) {
-                    (None, None) => {
-                        let status = "cannot identify installed or update versions";
-                        format!("{msg}{error}{status}{error:#}")
-                    }
-                    (Some(cv), None) => {
-                        let status = "up to date";
-                        format!("{msg}{good}{status}{good:#}: {cv}")
-                    }
-                    (Some(cv), Some(dv)) => {
-                        let status = "update available";
-                        update_a = true;
-                        format!("{msg}{warn}{status}{warn:#}: {cv} -> {dv}")
-                    }
-                    (None, Some(dv)) => {
-                        let status = "update available";
-                        update_a = true;
-                        format!("{msg}{warn}{status}{warn:#}: (unknown version) -> {dv}")
-                    }
-                };
-                pb.set_style(ProgressStyle::with_template(template.as_str()).unwrap());
-                pb.finish();
-                Ok::<(bool, String), Error>((update_a, template))
-            }
-        });
-
-        // If we are running in a TTY, we can use `buffer_unordered` since
-        // displaying the output in the correct order is already handled by
-        // `indicatif`.
-        let has_progress_bars = !multi_progress_bars.is_hidden();
-        let channels = if has_progress_bars {
-            channels
-                .buffer_unordered(channels_len)
-                .collect::<Vec<_>>()
-                .await
-        } else {
-            channels
-                .buffered(concurrent_downloads)
-                .collect::<Vec<_>>()
-                .await
-        };
+        let channels = tokio_stream::iter(channels)
+            .map(|distributable| {
+                let bold = bold;
+                let error = error;
+                let good = good;
+                let warn = warn;
+                let sem = semaphore.clone();
+                async move {
+                    let _permit = sem.acquire().await.unwrap();
+                    let msg = format!("{bold}{} - {bold:#}", distributable.desc());
+                    let current_version = distributable.show_version()?;
+                    let dist_version = match distributable.fetch_dist_manifest().await? {
+                        Some(ManifestWithHash { manifest, .. }) => {
+                            Some(manifest.get_rust_version()?.to_string())
+                        }
+                        None => None,
+                    };
+                    let mut update_a = false;
+                    let message = match (current_version, dist_version) {
+                        (None, None) => {
+                            let status = "cannot identify installed or update versions";
+                            format!("{msg}{error}{status}{error:#}")
+                        }
+                        (Some(cv), None) => {
+                            let status = "up to date";
+                            format!("{msg}{good}{status}{good:#}: {cv}")
+                        }
+                        (Some(cv), Some(dv)) => {
+                            let status = "update available";
+                            update_a = true;
+                            format!("{msg}{warn}{status}{warn:#}: {cv} -> {dv}")
+                        }
+                        (None, Some(dv)) => {
+                            let status = "update available";
+                            update_a = true;
+                            format!("{msg}{warn}{status}{warn:#}: (unknown version) -> {dv}")
+                        }
+                    };
+                    Ok::<(bool, String), Error>((update_a, message))
+                }
+            })
+            .buffered(concurrent_downloads)
+            .collect::<Vec<_>>()
+            .await;
 
         let t = cfg.process.stdout();
         for result in channels {
@@ -873,16 +719,7 @@ async fn check_updates(cfg: &Cfg<'_>) -> anyhow::Result<ExitCode> {
             if update_a {
                 update_available = true;
             }
-            if !has_progress_bars {
-                writeln!(t.lock(), "{message}")?;
-            }
-        }
-        if has_progress_bars {
-            // HACK: Add a final newline to avoid possible display issues with `indicatif` in
-            // certain terminal emulators. Currently, `indicatif` puts a series of spaces at the end
-            // of the line, forcing any output after the progress bar to be on a second line. This
-            // might not be desirable in all cases.
-            writeln!(t.lock())?;
+            writeln!(t.lock(), "{message}")?;
         }
     }
 
@@ -953,11 +790,7 @@ async fn update(
             };
 
             writeln!(cfg.process.stdout().lock())?;
-            common::show_channel_update(
-                cfg,
-                PackageUpdate::Toolchain(desc.clone()),
-                Ok(status),
-            )?;
+            common::show_channel_update(cfg, PackageUpdate::Toolchain(desc.clone()), Ok(status))?;
         }
     } else if ensure_active_toolchain {
         let (toolchain, source) = cfg.ensure_active_toolchain(force_non_host, true).await?;
@@ -974,82 +807,85 @@ async fn update(
     Ok(exit_code)
 }
 
-fn split_run_args(
-    cfg: &Cfg<'_>,
-    args: &[String],
-) -> anyhow::Result<(Option<PartialToolchainNameOrPath>, Vec<String>)> {
+fn split_run_args(cfg: &Cfg<'_>, args: &[String]) -> anyhow::Result<Vec<String>> {
     let Some((first, rest)) = args.split_first() else {
         bail!("rustup run requires a command");
     };
 
-    // A leading +name, -name, or path is an explicit toolchain argument.
-    // An uninstalled custom name is the command, so `rustup run cargo build`
-    // resolves from rust-toolchain.toml instead of looking up a toolchain
-    // called cargo.
-    if first.starts_with(['+', '-']) || first.contains(['/', '\\']) {
-        let toolchain = PartialToolchainNameOrPath::from_str(first)?;
-        if rest.is_empty() {
-            bail!("rustup run requires a command");
-        }
-        return Ok((Some(toolchain), rest.to_vec()));
-    }
-
-    if let Ok(parsed) = PartialToolchainNameOrPath::from_str(first) {
-        let explicit = match parsed {
-            PartialToolchainNameOrPath::Path(_) => true,
-            PartialToolchainNameOrPath::Named(PartialToolchainName::Channel(_)) => true,
-            PartialToolchainNameOrPath::Named(PartialToolchainName::Custom(ref custom)) => {
-                ToolchainNameOrPath::from(custom.clone())
-                    .path(cfg)
-                    .symlink_metadata()
-                    .is_ok()
-            }
+    // A channel, an installed custom toolchain, a leading +name, or an
+    // absolute toolchain directory is the +toolchain argument. An uninstalled
+    // custom name is the program, so `rustup run cargo build` resolves from
+    // rust-toolchain.toml.
+    if let Some(name) = toolchain_argument_name(cfg, first) {
+        let command = if rest.is_empty() {
+            "<command>".to_string()
+        } else {
+            rest.join(" ")
         };
-        if explicit {
-            if rest.is_empty() {
-                bail!("rustup run requires a command");
-            }
-            return Ok((
-                Some(PartialToolchainNameOrPath::from_str(first)?),
-                rest.to_vec(),
-            ));
+        bail!(
+            "the toolchain is a +toolchain argument before the subcommand\n\
+             help: rustup +{name} run {command}"
+        );
+    }
+
+    Ok(args.to_vec())
+}
+
+/// The toolchain name to place before `run`, when `first` is that name.
+fn toolchain_argument_name(cfg: &Cfg<'_>, first: &str) -> Option<String> {
+    if let Some(name) = first.strip_prefix('+')
+        && !name.is_empty()
+    {
+        let shown = PartialToolchainNameOrPath::from_str(name)
+            .map(|parsed| parsed.to_string())
+            .unwrap_or_else(|_| name.to_string());
+        return Some(shown);
+    }
+
+    if let Ok(parsed) = PartialToolchainName::from_str(first) {
+        let reject = match &parsed {
+            PartialToolchainName::Channel(_) => true,
+            PartialToolchainName::Custom(custom) => ToolchainNameOrPath::from(custom.clone())
+                .path(cfg)
+                .symlink_metadata()
+                .is_ok(),
+        };
+        if reject {
+            return Some(parsed.to_string());
         }
     }
 
-    Ok((None, args.to_vec()))
+    ToolchainPath::try_from(Path::new(first))
+        .ok()
+        .map(|path| path.to_string())
 }
 
 async fn run(cfg: &Cfg<'_>, args: Vec<String>) -> anyhow::Result<ExitStatus> {
-    let (toolchain, command) = split_run_args(cfg, &args)?;
-    let toolchain = match toolchain {
-        Some(toolchain) => {
-            let toolchain = toolchain.complete(&cfg.default_host_tuple()?)?;
-            Toolchain::from_local(toolchain, true, cfg).await?.inner
-        }
-        None => {
-            let (name, source) = cfg.ensure_active_toolchain(false, false).await?;
-            name.warn_auto_install(cfg.process);
-            Toolchain::with_source(cfg, name.inner, &source)?
-        }
+    let command = split_run_args(cfg, &args)?;
+    // A +toolchain argument installs a missing channel and skips components
+    // that are not in the manifest. A rust-toolchain.toml file keeps its
+    // component list and uses the normal install.
+    let toolchain = if let Some(override_name) = cfg.toolchain_override.clone() {
+        let name = override_name
+            .resolve()
+            .complete(&cfg.default_host_tuple()?)?;
+        let EnsureInstalled {
+            inner: toolchain,
+            status,
+        } = Toolchain::from_local(name, true, cfg).await?;
+        EnsureInstalled::new(toolchain.name().clone(), status).warn_auto_install(cfg.process);
+        toolchain
+    } else {
+        let (name, source) = cfg.ensure_active_toolchain(false, false).await?;
+        name.warn_auto_install(cfg.process);
+        Toolchain::with_source(cfg, name.inner, &source)?
     };
     let cmd = toolchain.command(&command[0])?;
     command::run_command_for_dir(cmd, &command[0], &command[1..])
 }
 
-async fn which(
-    cfg: &Cfg<'_>,
-    binary: &str,
-    toolchain: Option<PartialToolchainName>,
-) -> anyhow::Result<ExitCode> {
-    let (toolchain, _) = cfg
-        .local_toolchain(match toolchain {
-            Some(name) => Some((
-                name.complete(&cfg.default_host_tuple()?)?.into(),
-                ActiveSource::CommandLine, // From --toolchain option
-            )),
-            None => None,
-        })
-        .await?;
+async fn which(cfg: &Cfg<'_>, binary: &str) -> anyhow::Result<ExitCode> {
+    let (toolchain, source) = cfg.local_toolchain(None).await?;
 
     let binary_path = toolchain.binary_file(binary);
     if utils::is_file(&binary_path) {
@@ -1064,13 +900,15 @@ async fn which(
         ));
     };
 
-    let selector = match cfg.active_toolchain() {
-        Ok(Some((t, _))) if &t == toolchain_name => String::new(),
-        _ => format!("--toolchain {} ", toolchain.name()),
+    // A `+toolchain` argument has to be repeated on the suggested command.
+    // A rust-toolchain.toml file is already the active toolchain.
+    let selector = match source {
+        ActiveSource::CommandLine => format!("+{} ", toolchain.name()),
+        ActiveSource::ToolchainFile(_) => String::new(),
     };
 
     Err(anyhow!(
-        "'{binary}' is not installed for the toolchain '{toolchain_name}'.\nhelp: run `rustup component add {selector}{component_name}` to install it"
+        "'{binary}' is not installed for the toolchain '{toolchain_name}'.\nhelp: run `rustup {selector}component add {component_name}` to install it"
     ))
 }
 
@@ -1116,18 +954,11 @@ fn show_rustup_home(cfg: &Cfg<'_>) -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-async fn target_list(
-    cfg: &Cfg<'_>,
-    toolchain: Option<PartialChannelToolchainName>,
-    installed_only: bool,
-    quiet: bool,
-) -> anyhow::Result<ExitCode> {
-    let toolchain = toolchain.map(|desc| (desc, ActiveSource::CommandLine));
-
+async fn target_list(cfg: &Cfg<'_>, installed_only: bool, quiet: bool) -> anyhow::Result<ExitCode> {
     // If a toolchain is Distributable, we can assume it has a manifest and thus print all possible targets and the installed ones.
     // However, if it is a custom toolchain, we can only print the installed targets.
     // NB: this decision is made based on the absence of a manifest in custom toolchains.
-    if let Ok(distributable) = ChannelToolchain::from_partial(toolchain.clone(), cfg).await {
+    if let Ok(distributable) = ChannelToolchain::from_partial(None, cfg).await {
         common::list_items(
             distributable.components()?.into_iter().filter_map(|c| {
                 if c.component.short_name() == "rust-std" && c.available {
@@ -1141,7 +972,7 @@ async fn target_list(
             cfg.process,
         )
     } else {
-        let toolchain = cfg.toolchain_from_partial(toolchain).await?.0;
+        let toolchain = cfg.toolchain_from_partial(None).await?.0;
         common::list_items(
             toolchain.installed_targets()?.iter().map(|s| (s, true)),
             installed_only,
@@ -1151,21 +982,13 @@ async fn target_list(
     }
 }
 
-async fn target_add(
-    cfg: &Cfg<'_>,
-    targets: Vec<String>,
-    toolchain: Option<PartialChannelToolchainName>,
-) -> anyhow::Result<ExitCode> {
+async fn target_add(cfg: &Cfg<'_>, targets: Vec<String>) -> anyhow::Result<ExitCode> {
     // XXX: long term move this error to cli ? the normal .into doesn't work
     // because Result here is the wrong sort and expression type ascription
     // isn't a feature yet.
     // list_components *and* add_components would both be inappropriate for
     // custom toolchains.
-    let distributable = ChannelToolchain::from_partial(
-        toolchain.map(|desc| (desc, ActiveSource::CommandLine)),
-        cfg,
-    )
-    .await?;
+    let distributable = ChannelToolchain::from_partial(None, cfg).await?;
 
     let all = targets.iter().any(|it| it == "all");
     if all && targets.len() != 1 {
@@ -1197,16 +1020,8 @@ async fn target_add(
     Ok(ExitCode::SUCCESS)
 }
 
-async fn target_remove(
-    cfg: &Cfg<'_>,
-    targets: Vec<TargetTuple>,
-    toolchain: Option<PartialChannelToolchainName>,
-) -> anyhow::Result<ExitCode> {
-    let distributable = ChannelToolchain::from_partial(
-        toolchain.map(|desc| (desc, ActiveSource::CommandLine)),
-        cfg,
-    )
-    .await?;
+async fn target_remove(cfg: &Cfg<'_>, targets: Vec<TargetTuple>) -> anyhow::Result<ExitCode> {
+    let distributable = ChannelToolchain::from_partial(None, cfg).await?;
 
     if targets.contains(&cfg.default_host_tuple()?) {
         warn!(
@@ -1228,14 +1043,11 @@ async fn target_remove(
 
 async fn component_list(
     cfg: &Cfg<'_>,
-    toolchain: Option<PartialChannelToolchainName>,
     installed_only: bool,
     quiet: bool,
 ) -> anyhow::Result<ExitCode> {
-    let toolchain = toolchain.map(|desc| (desc, ActiveSource::CommandLine));
-
     // downcasting required because the toolchain files can name any toolchain
-    if let Ok(distributable) = ChannelToolchain::from_partial(toolchain.clone(), cfg).await {
+    if let Ok(distributable) = ChannelToolchain::from_partial(None, cfg).await {
         common::list_items(
             distributable
                 .components()?
@@ -1246,7 +1058,7 @@ async fn component_list(
             cfg.process,
         )
     } else {
-        let toolchain = cfg.toolchain_from_partial(toolchain).await?.0;
+        let toolchain = cfg.toolchain_from_partial(None).await?.0;
         common::list_items(
             toolchain
                 .installed_components()?
@@ -1262,14 +1074,9 @@ async fn component_list(
 async fn component_add(
     cfg: &Cfg<'_>,
     components: Vec<String>,
-    toolchain: Option<PartialChannelToolchainName>,
     target: Option<String>,
 ) -> anyhow::Result<ExitCode> {
-    let distributable = ChannelToolchain::from_partial(
-        toolchain.map(|desc| (desc, ActiveSource::CommandLine)),
-        cfg,
-    )
-    .await?;
+    let distributable = ChannelToolchain::from_partial(None, cfg).await?;
 
     let target = get_target(target, &distributable);
 
@@ -1293,11 +1100,9 @@ fn get_target(target: Option<String>, distributable: &ChannelToolchain<'_>) -> O
 async fn component_remove(
     cfg: &Cfg<'_>,
     components: Vec<String>,
-    toolchain: Option<PartialChannelToolchainName>,
     target: Option<String>,
 ) -> anyhow::Result<ExitCode> {
-    let toolchain = toolchain.map(|desc| (desc, ActiveSource::CommandLine));
-    let distributable = ChannelToolchain::from_partial(toolchain, cfg).await?;
+    let distributable = ChannelToolchain::from_partial(None, cfg).await?;
     let target = get_target(target, &distributable);
 
     distributable
@@ -1384,7 +1189,7 @@ fn pin_active_toolchain(qualified: bool, cfg: &Cfg<'_>) -> anyhow::Result<ExitCo
         r#override.qualify(&default_host);
     }
 
-    let r#override = OverrideFile::from(r#override);
+    let r#override = OverrideFile::from_override(r#override)?;
 
     let rel_path = "rust-toolchain.toml";
     let path = cfg.process.current_dir()?.join(rel_path);
@@ -1405,7 +1210,7 @@ fn pin_active_toolchain(qualified: bool, cfg: &Cfg<'_>) -> anyhow::Result<ExitCo
         "override file",
         &path,
         &format!(
-            "# Check the docs at https://rust-lang.github.io/rustup/overrides.html#the-toolchain-file\n\n{toml_buf}",
+            "# rust-toolchain.toml. The channel key is required.\n# The file layout is in doc/user-guide/src/overrides.md.\n\n{toml_buf}",
         ),
     )?;
     Ok(ExitCode::SUCCESS)

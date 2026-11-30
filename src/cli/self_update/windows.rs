@@ -1,7 +1,7 @@
 use std::{
     borrow::Cow,
     env::{consts::EXE_SUFFIX, split_paths},
-    ffi::{OsStr, OsString},
+    ffi::OsString,
     fmt,
     fs::OpenOptions,
     io::{self, Write},
@@ -24,9 +24,7 @@ use windows_registry::Value;
 use windows_registry::{CURRENT_USER, HSTRING, Key};
 use windows_result::WIN32_ERROR;
 use windows_sys::Win32::{
-    Foundation::{
-        DuplicateHandle, ERROR_FILE_NOT_FOUND, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
-    },
+    Foundation::{DuplicateHandle, ERROR_FILE_NOT_FOUND, INVALID_HANDLE_VALUE, WAIT_OBJECT_0},
     Storage::FileSystem::{
         FILE_FLAG_DELETE_ON_CLOSE, FILE_SHARE_DELETE, FILE_SHARE_READ, SYNCHRONIZE,
     },
@@ -116,7 +114,7 @@ pub(super) async fn maybe_install_msvc(
     term: &mut ColorableTerminal,
     no_prompt: bool,
     quiet: bool,
-    opts: &InstallOpts<'_>,
+    opts: &InstallOpts,
     process: &Process,
 ) -> anyhow::Result<()> {
     let Some(plan) = msvc_check(opts, process) else {
@@ -204,7 +202,7 @@ pub(crate) enum VsInstallPlan {
 
 // Provide guidance about setting up MSVC if it doesn't appear to be
 // installed
-pub(crate) fn msvc_check(opts: &InstallOpts<'_>, process: &Process) -> Option<VsInstallPlan> {
+pub(crate) fn msvc_check(opts: &InstallOpts, process: &Process) -> Option<VsInstallPlan> {
     // Test suite skips this since it's env dependent
     if process.var("RUSTUP_INIT_SKIP_MSVC_CHECK").is_ok() {
         return None;
@@ -282,7 +280,7 @@ pub(crate) enum ContinueInstall {
 /// Returns `Ok(ContinueInstall::No)` if installing Visual Studio was successful
 /// but the rustup install should not be continued at this time.
 pub(crate) async fn try_install_msvc(
-    opts: &InstallOpts<'_>,
+    opts: &InstallOpts,
     process: &Process,
 ) -> anyhow::Result<ContinueInstall> {
     // download the installer
@@ -377,11 +375,9 @@ fn has_windows_sdk_libs(process: &Process) -> bool {
 #[tracing::instrument(level = "trace")]
 pub fn complete_windows_uninstall(process: &Process) -> anyhow::Result<utils::ExitCode> {
     let uninstall = wait_for_parent(process).and_then(|()| {
-        let no_modify_path = process.var_os(GC_MODIFY_PATH).as_deref() != Some(OsStr::new("1"));
-
         // Now that the parent has exited there are hopefully no more files open in CARGO_HOME.
         let cargo_home = process.cargo_home()?;
-        super::clean_cargo_home(no_modify_path, process, &cargo_home)
+        super::clean_cargo_home(process, &cargo_home)
     });
 
     // Now, run a *system* binary to inherit the DELETE_ON_CLOSE
@@ -605,7 +601,7 @@ pub(crate) fn remove_uninstall_registry_entry(process: &Process) -> anyhow::Resu
 //
 // .. augmented with this SO answer
 // https://stackoverflow.com/questions/10319526/understanding-a-self-deleting-program-in-c
-pub(crate) fn spawn_uninstall_gc(no_modify_path: bool, cargo_home: &Path) -> anyhow::Result<()> {
+pub(crate) fn spawn_uninstall_gc(cargo_home: &Path) -> anyhow::Result<()> {
     // The rustup.exe bin
     let rustup_path = cargo_home.join(format!("bin/rustup{EXE_SUFFIX}"));
 
@@ -615,9 +611,16 @@ pub(crate) fn spawn_uninstall_gc(no_modify_path: bool, cargo_home: &Path) -> any
         .expect("CARGO_HOME doesn't have a parent?");
 
     // Generate a unique name for the files we're about to move out
-    // of CARGO_HOME.
-    let numbah: u32 = rand::random();
-    let gc_exe = work_path.join(format!("rustup-gc-{numbah:x}.exe"));
+    // of CARGO_HOME. The empty file is overwritten by the copy below.
+    let gc_file = tempfile::Builder::new()
+        .prefix("rustup-gc-")
+        .suffix(".exe")
+        .tempfile_in(work_path)
+        .context(CliError::WindowsUninstallMadness)?;
+    let (file, gc_exe) = gc_file
+        .keep()
+        .context(CliError::WindowsUninstallMadness)?;
+    drop(file);
     // Copy rustup (probably this process's exe) to the gc exe
     utils::copy_file_symlink_to_source(&rustup_path, &gc_exe)?;
     // OpenOptions preserves the read, sharing and delete-on-close flags while
@@ -630,9 +633,7 @@ pub(crate) fn spawn_uninstall_gc(no_modify_path: bool, cargo_home: &Path) -> any
         .context(CliError::WindowsUninstallMadness)?;
 
     let mut command = Command::new(gc_exe);
-    command
-        .stdin(gc_handle)
-        .env(GC_MODIFY_PATH, if no_modify_path { "0" } else { "1" });
+    command.stdin(gc_handle);
     spawn_with_parent_handle(&mut command).context(CliError::WindowsUninstallMadness)?;
 
     // Command retains the deletion handle after spawn; keep it alive through the sleep.
@@ -647,10 +648,6 @@ pub(crate) fn spawn_uninstall_gc(no_modify_path: bool, cargo_home: &Path) -> any
 
     Ok(())
 }
-
-// The rustup-gc executable cannot accept normal function call here,
-// so we use env var here, notifying it if we need to remove $CARGO_HOME/bin from $PATH
-const GC_MODIFY_PATH: &str = "RUSTUP_GC_MODIFY_PATH";
 
 // Decimal value of the process handle inherited by GC or the self-replacer.
 // Older launchers omit it, so their helpers use PID lookup instead.
@@ -781,6 +778,4 @@ mod tests {
 
         remove_uninstall_registry_entry(&tp.process).unwrap();
     }
-
-
 }

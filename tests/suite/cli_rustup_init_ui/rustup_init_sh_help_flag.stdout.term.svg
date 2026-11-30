@@ -1,4 +1,4 @@
-<svg width="827px" height="596px" xmlns="http://www.w3.org/2000/svg">
+<svg width="740px" height="416px" xmlns="http://www.w3.org/2000/svg">
   <style>
     .fg { fill: #AAAAAA }
     .bg { fill: #000000 }
@@ -46,39 +46,19 @@
 </tspan>
     <tspan x="10px" y="280px"><tspan>          Choose a default host tuple</tspan>
 </tspan>
-    <tspan x="10px" y="298px"><tspan>      --default-toolchain &lt;DEFAULT_TOOLCHAIN&gt;</tspan>
+    <tspan x="10px" y="298px"><tspan>      --profile &lt;PROFILE&gt;</tspan>
 </tspan>
-    <tspan x="10px" y="316px"><tspan>          Choose a default toolchain to install. Use 'none' to not install any toolchains at all</tspan>
+    <tspan x="10px" y="316px"><tspan>          [default: default] [possible values: minimal, default, complete]</tspan>
 </tspan>
-    <tspan x="10px" y="334px"><tspan>      --profile &lt;PROFILE&gt;</tspan>
+    <tspan x="10px" y="334px"><tspan>  -h, --help</tspan>
 </tspan>
-    <tspan x="10px" y="352px"><tspan>          [default: default] [possible values: minimal, default, complete]</tspan>
+    <tspan x="10px" y="352px"><tspan>          Print help</tspan>
 </tspan>
-    <tspan x="10px" y="370px"><tspan>  -c, --component &lt;COMPONENT&gt;</tspan>
+    <tspan x="10px" y="370px"><tspan>  -V, --version</tspan>
 </tspan>
-    <tspan x="10px" y="388px"><tspan>          Comma-separated list of component names to also install</tspan>
+    <tspan x="10px" y="388px"><tspan>          Print version</tspan>
 </tspan>
-    <tspan x="10px" y="406px"><tspan>  -t, --target &lt;TARGET&gt;</tspan>
-</tspan>
-    <tspan x="10px" y="424px"><tspan>          Comma-separated list of target names to also install</tspan>
-</tspan>
-    <tspan x="10px" y="442px"><tspan>      --no-update-default-toolchain</tspan>
-</tspan>
-    <tspan x="10px" y="460px"><tspan>          Don't update any existing default toolchain after install</tspan>
-</tspan>
-    <tspan x="10px" y="478px"><tspan>      --no-modify-path</tspan>
-</tspan>
-    <tspan x="10px" y="496px"><tspan>          Don't configure the PATH environment variable</tspan>
-</tspan>
-    <tspan x="10px" y="514px"><tspan>  -h, --help</tspan>
-</tspan>
-    <tspan x="10px" y="532px"><tspan>          Print help</tspan>
-</tspan>
-    <tspan x="10px" y="550px"><tspan>  -V, --version</tspan>
-</tspan>
-    <tspan x="10px" y="568px"><tspan>          Print version</tspan>
-</tspan>
-    <tspan x="10px" y="586px">
+    <tspan x="10px" y="406px">
 </tspan>
   </text>
 

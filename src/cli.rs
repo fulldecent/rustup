@@ -3,13 +3,12 @@
 pub mod log;
 pub mod common;
 mod completions;
-mod docs;
 pub mod errors;
 mod help;
 mod job;
 mod markdown;
+mod style;
 pub mod proxy_mode;
 pub mod rustup_mode;
 pub mod self_update;
 pub mod setup_mode;
-mod topical_doc;

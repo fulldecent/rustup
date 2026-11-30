@@ -20,7 +20,6 @@ use std::{
 
 use anstream::ColorChoice;
 use anyhow::{Context, bail};
-use indicatif::ProgressDrawTarget;
 #[cfg(feature = "test")]
 use tracing::subscriber::DefaultGuard;
 #[cfg(feature = "test")]
@@ -225,24 +224,22 @@ impl Process {
         }
     }
 
-    pub fn progress_draw_target(&self) -> ProgressDrawTarget {
+    /// Whether download status lines should be printed.
+    ///
+    /// Tests hide them. `RUSTUP_TERM_PROGRESS_WHEN` forces them on or off.
+    /// Otherwise they follow whether stdout is a terminal.
+    pub fn show_download_status(&self) -> bool {
         match self {
             Self::OsProcess(_) => (),
             #[cfg(feature = "test")]
-            Self::TestProcess(_) => return ProgressDrawTarget::hidden(),
+            Self::TestProcess(_) => return false,
         }
 
         let term = self.stdout();
-        let term = match self.var("RUSTUP_TERM_PROGRESS_WHEN") {
-            Ok(s) if s.eq_ignore_ascii_case("always") => Some(term),
-            Ok(s) if s.eq_ignore_ascii_case("never") => None,
-            _ if term.is_a_tty() => Some(term),
-            _ => None,
-        };
-
-        match term {
-            Some(t) => ProgressDrawTarget::term_like_with_hz(Box::new(t), 20),
-            None => ProgressDrawTarget::hidden(),
+        match self.var("RUSTUP_TERM_PROGRESS_WHEN") {
+            Ok(s) if s.eq_ignore_ascii_case("always") => true,
+            Ok(s) if s.eq_ignore_ascii_case("never") => false,
+            _ => term.is_a_tty(),
         }
     }
 
@@ -356,9 +353,7 @@ impl Default for OsProcess {
 pub struct TestProcess {
     pub process: Process,
     pub console_filter: Handle<EnvFilter, Registry>,
-    // These guards are dropped _in order_ at the end of the test.
-    #[cfg(feature = "otel")]
-    _telemetry_guard: log::GlobalTelemetryGuard,
+    // Dropped at the end of the test.
     _tracing_guard: DefaultGuard,
 }
 
@@ -414,8 +409,6 @@ impl From<TestContext> for TestProcess {
         Self {
             process: inner,
             console_filter,
-            #[cfg(feature = "otel")]
-            _telemetry_guard: log::set_global_telemetry(),
             _tracing_guard: tracing_subscriber.set_default(),
         }
     }

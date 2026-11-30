@@ -1,8 +1,6 @@
 use std::fmt;
 
 use anstyle::{AnsiColor, Color, Style};
-#[cfg(feature = "otel")]
-use opentelemetry_sdk::trace::Tracer;
 use tracing::{Event, Subscriber, level_filters::LevelFilter};
 use tracing_subscriber::{
     EnvFilter, Layer, Registry,
@@ -20,20 +18,8 @@ use crate::{process::Process, utils::notify::NotificationLevel};
 pub fn tracing_subscriber(
     process: &Process,
 ) -> (impl Subscriber + use<>, reload::Handle<EnvFilter, Registry>) {
-    #[cfg(feature = "otel")]
-    let telemetry = telemetry(process);
     let (console_logger, console_filter) = console_logger(process);
-    #[cfg(feature = "otel")]
-    {
-        (
-            Registry::default().with(console_logger).with(telemetry),
-            console_filter,
-        )
-    }
-    #[cfg(not(feature = "otel"))]
-    {
-        (Registry::default().with(console_logger), console_filter)
-    }
+    (Registry::default().with(console_logger), console_filter)
 }
 
 /// A [`tracing::Subscriber`] [`Layer`][`tracing_subscriber::Layer`] that prints out the log
@@ -106,79 +92,5 @@ impl NotificationLevel {
             Self::Warn => Some(AnsiColor::Yellow.into()),
             Self::Error => Some(AnsiColor::Red.into()),
         }
-    }
-}
-
-/// A [`tracing::Subscriber`] [`Layer`][`tracing_subscriber::Layer`] that corresponds to Rustup's
-/// optional `opentelemetry` (a.k.a. `otel`) feature.
-#[cfg(feature = "otel")]
-fn telemetry<S>(process: &Process) -> impl Layer<S> + use<S>
-where
-    S: Subscriber + for<'span> LookupSpan<'span>,
-{
-    let env_filter = if let Ok(directives) = process.var("RUSTUP_LOG") {
-        EnvFilter::builder()
-            .with_default_directive(LevelFilter::TRACE.into())
-            .parse_lossy(directives)
-    } else {
-        EnvFilter::new("rustup=TRACE")
-    };
-    tracing_opentelemetry::layer()
-        .with_tracer(telemetry_default_tracer())
-        .with_filter(env_filter)
-}
-
-/// The default `opentelemetry` tracer used across Rustup.
-///
-/// # Note
-/// This function will panic if not called within the context of a [`tokio`] runtime.
-#[cfg(feature = "otel")]
-fn telemetry_default_tracer() -> Tracer {
-    use std::time::Duration;
-
-    use opentelemetry::{global, trace::TracerProvider as _};
-    use opentelemetry_otlp::WithExportConfig;
-    use opentelemetry_sdk::{
-        Resource,
-        trace::{Sampler, SdkTracerProvider},
-    };
-
-    let exporter = opentelemetry_otlp::SpanExporter::builder()
-        .with_tonic()
-        .with_timeout(Duration::from_secs(3))
-        .build()
-        .unwrap();
-
-    let provider = SdkTracerProvider::builder()
-        .with_sampler(Sampler::AlwaysOn)
-        .with_resource(Resource::builder().with_service_name("rustup").build())
-        .with_batch_exporter(exporter)
-        .build();
-
-    global::set_tracer_provider(provider.clone());
-    provider.tracer("tracing-otel-subscriber")
-}
-
-#[cfg(feature = "otel")]
-#[must_use]
-pub struct GlobalTelemetryGuard {
-    _private: (),
-}
-
-#[cfg(feature = "otel")]
-pub fn set_global_telemetry() -> GlobalTelemetryGuard {
-    opentelemetry::global::set_text_map_propagator(
-        opentelemetry_sdk::propagation::TraceContextPropagator::new(),
-    );
-    GlobalTelemetryGuard { _private: () }
-}
-
-#[cfg(feature = "otel")]
-impl Drop for GlobalTelemetryGuard {
-    fn drop(&mut self) {
-        // We're tracing, so block until all spans are exported.
-        opentelemetry::global::set_tracer_provider(
-            opentelemetry::trace::noop::NoopTracerProvider::new(),
-        );
     }
 }

@@ -46,7 +46,7 @@ async fn update_again() {
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "upgrade", "nightly"])
+        .expect(["rustup", "update", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -64,7 +64,7 @@ info: syncing channel updates for nightly-[HOST_TUPLE]
 
 "#]]);
     cx.config
-        .expect(["rustup", "upgrade", "nightly"])
+        .expect(["rustup", "update", "nightly"])
         .await
         .is_ok()
         .with_stdout(snapbox::str![[r#"
@@ -83,7 +83,7 @@ info: syncing channel updates for nightly-[HOST_TUPLE]
 async fn check_updates_none() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "toolchain", "add", "stable", "beta", "nightly"])
+        .expect(["rustup", "toolchain", "install", "stable", "beta", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -105,7 +105,7 @@ async fn check_updates_some() {
     {
         let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
         cx.config
-            .expect(["rustup", "toolchain", "add", "stable", "beta", "nightly"])
+            .expect(["rustup", "toolchain", "install", "stable", "beta", "nightly"])
             .await
             .is_ok();
     }
@@ -130,7 +130,7 @@ async fn check_updates_with_update() {
     {
         let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
         cx.config
-            .expect(["rustup", "toolchain", "add", "stable", "beta", "nightly"])
+            .expect(["rustup", "toolchain", "install", "stable", "beta", "nightly"])
             .await
             .is_ok();
         cx.config
@@ -168,8 +168,6 @@ nightly-[HOST_TUPLE] - update available: 1.2.0 (hash-nightly-1) -> 1.3.0 (hash-n
 
 "#]]);
 }
-
-
 
 #[tokio::test]
 async fn update_no_manifest() {
@@ -217,8 +215,6 @@ error: [..]invalid toolchain name: 'nightly-2016-03-1'
 ...
 "#]]);
 }
-
-
 
 #[tokio::test]
 async fn list_targets() {
@@ -398,7 +394,7 @@ error: toolchain 'bogus' is not installed
 async fn install_by_version_number() {
     let cx = CliTestContext::new(Scenario::ArchivesV2TwoVersions).await;
     cx.config
-        .expect(["rustup", "toolchain", "add", "0.100.99"])
+        .expect(["rustup", "toolchain", "install", "0.100.99"])
         .await
         .is_ok();
 }

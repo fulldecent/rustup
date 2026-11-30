@@ -7,7 +7,6 @@ use std::{
     str,
 };
 
-use rand::RngExt;
 use retry::{
     OperationResult,
     delay::{Fibonacci, jitter},
@@ -72,14 +71,6 @@ pub(crate) fn read_locked_file(path: &Path) -> io::Result<String> {
     file.read_to_string(&mut contents)?;
 
     Ok(contents)
-}
-
-pub(crate) fn random_string(length: usize) -> String {
-    const CHARSET: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789_";
-    let mut rng = rand::rng();
-    (0..length)
-        .map(|_| char::from(CHARSET[rng.random_range(..CHARSET.len())]))
-        .collect()
 }
 
 pub fn write_file(path: &Path, contents: &str) -> io::Result<()> {

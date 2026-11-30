@@ -11,7 +11,6 @@ use rustup::{
     for_host,
     test::{
         CROSS_ARCH1, CROSS_ARCH2, CliTestContext, MULTI_ARCH1, Scenario, this_host_tuple,
-        topical_doc_data,
     },
     utils::raw,
 };
@@ -21,7 +20,7 @@ use snapbox::IntoData;
 async fn update_check_no_updates() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "toolchain", "add", "stable"])
+        .expect(["rustup", "toolchain", "install", "stable"])
         .await
         .is_ok();
 
@@ -44,14 +43,14 @@ async fn update_check_with_partial_updates() {
     {
         let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
         cx.config
-            .expect(["rustup", "toolchain", "add", "stable"])
+            .expect(["rustup", "toolchain", "install", "stable"])
             .await
             .is_ok();
     }
 
     let cx = cx.with_dist_dir(Scenario::SimpleV2);
     cx.config
-        .expect(["rustup", "toolchain", "add", "beta"])
+        .expect(["rustup", "toolchain", "install", "beta"])
         .await
         .is_ok();
 
@@ -75,7 +74,7 @@ async fn rustup_stable() {
     {
         let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
         cx.config
-            .expect(["rustup", "toolchain", "add", "stable"])
+            .expect(["rustup", "toolchain", "install", "stable"])
             .await
             .is_ok();
     }
@@ -169,7 +168,7 @@ async fn rustup_all_channels() {
     {
         let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
         cx.config
-            .expect(["rustup", "toolchain", "add", "stable", "beta", "nightly"])
+            .expect(["rustup", "toolchain", "install", "stable", "beta", "nightly"])
             .await
             .is_ok();
     }
@@ -245,7 +244,7 @@ async fn rustup_some_channels_up_to_date() {
     {
         let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
         cx.config
-            .expect(["rustup", "toolchain", "add", "stable", "beta", "nightly"])
+            .expect(["rustup", "toolchain", "install", "stable", "beta", "nightly"])
             .await
             .is_ok();
     }
@@ -329,14 +328,15 @@ help: run 'rustup toolchain install stable' to download the latest stable releas
 }
 
 #[tokio::test]
-async fn plus_default_is_not_a_toolchain_name() {
+async fn plus_default_names_a_custom_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect(["rustc", "+default", "--version"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-error: 'default' is not a toolchain name
+error: toolchain 'default' is not installed
+help: maybe you have mistyped the toolchain name?
 ...
 "#]])
         .is_err();
@@ -368,7 +368,7 @@ error: rustup could not choose a version of rustup to run, because one wasn't sp
 async fn rustup_zstd() {
     let cx = CliTestContext::new(Scenario::ArchivesV2_2015_01_01).await;
     cx.config
-        .expect(["rustup", "--verbose", "toolchain", "add", "nightly"])
+        .expect(["rustup", "--verbose", "toolchain", "install", "nightly"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -513,18 +513,11 @@ async fn add_target_explicit() {
         CROSS_ARCH1
     );
     cx.config
-        .expect(["rustup", "toolchain", "add", "nightly"])
+        .expect(["rustup", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect([
-            "rustup",
-            "target",
-            "add",
-            "--toolchain",
-            "nightly",
-            CROSS_ARCH1,
-        ])
+        .expect(["rustup", "+nightly", "target", "add", CROSS_ARCH1])
         .await
         .is_ok();
     assert!(cx.config.rustupdir.has(path));
@@ -539,30 +532,16 @@ async fn remove_target_explicit() {
         CROSS_ARCH1
     );
     cx.config
-        .expect(["rustup", "toolchain", "add", "nightly"])
+        .expect(["rustup", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect([
-            "rustup",
-            "target",
-            "add",
-            "--toolchain",
-            "nightly",
-            CROSS_ARCH1,
-        ])
+        .expect(["rustup", "+nightly", "target", "add", CROSS_ARCH1])
         .await
         .is_ok();
     assert!(cx.config.rustupdir.has(&path));
     cx.config
-        .expect([
-            "rustup",
-            "target",
-            "remove",
-            "--toolchain",
-            "nightly",
-            CROSS_ARCH1,
-        ])
+        .expect(["rustup", "+nightly", "target", "remove", CROSS_ARCH1])
         .await
         .is_ok();
     assert!(!cx.config.rustupdir.has(&path));
@@ -572,11 +551,11 @@ async fn remove_target_explicit() {
 async fn list_targets_explicit() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "toolchain", "add", "nightly"])
+        .expect(["rustup", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "target", "list", "--toolchain", "nightly"])
+        .expect(["rustup", "+nightly", "target", "list"])
         .await
         .with_stdout(snapbox::str![[r#"
 ...
@@ -863,7 +842,7 @@ nightly-[HOST_TUPLE]
 async fn show_no_default() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "install", "nightly"])
+        .expect(["rustup", "toolchain", "install", "nightly"])
         .await
         .is_ok();
 
@@ -882,7 +861,7 @@ error: rustup could not choose a version of rustup to run, because one wasn't sp
 async fn show_no_default_active() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "install", "nightly"])
+        .expect(["rustup", "toolchain", "install", "nightly"])
         .await
         .is_ok();
 
@@ -1127,7 +1106,7 @@ nightly-[HOST_TUPLE]
 async fn list_no_default_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "install", "nightly"])
+        .expect(["rustup", "toolchain", "install", "nightly"])
         .await
         .is_ok();
 
@@ -1245,7 +1224,7 @@ nightly-[HOST_TUPLE]
 async fn show_toolchain_version_nested_file_override() {
     let mut cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "toolchain", "add", "stable", "beta", "nightly"])
+        .expect(["rustup", "toolchain", "install", "stable", "beta", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -1313,7 +1292,7 @@ async fn show_toolchain_override_not_installed() {
         .is_ok();
     cx.config.pin("nightly");
     cx.config
-        .expect(["rustup", "toolchain", "remove", "nightly"])
+        .expect(["rustup", "toolchain", "uninstall", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -1707,7 +1686,7 @@ async fn toolchain_install_is_like_update() {
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "run", "nightly", "rustc", "--version"])
+        .expect(["rustup", "+nightly", "run", "rustc", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.3.0 (hash-nightly-2)
@@ -1724,7 +1703,7 @@ async fn toolchain_install_is_like_update_quiet() {
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "run", "nightly", "rustc", "--version"])
+        .expect(["rustup", "+nightly", "run", "rustc", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.3.0 (hash-nightly-2)
@@ -1791,14 +1770,14 @@ async fn toolchain_install_no_change_with_no_update() {
     {
         let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
         cx.config
-            .expect(["rustup", "toolchain", "add", "stable"])
+            .expect(["rustup", "toolchain", "install", "stable"])
             .await
             .is_ok();
     }
 
     let cx = cx.with_dist_dir(Scenario::SimpleV2);
     cx.config
-        .expect(["rustup", "install", "--no-update", "stable"])
+        .expect(["rustup", "toolchain", "install", "--no-update", "stable"])
         .await
         .with_stdout(snapbox::str![[r#"
 
@@ -1814,11 +1793,11 @@ async fn toolchain_install_no_change_with_no_update() {
 async fn toolchain_update_is_like_update() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "toolchain", "update", "nightly"])
+        .expect(["rustup", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "run", "nightly", "rustc", "--version"])
+        .expect(["rustup", "+nightly", "run", "rustc", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.3.0 (hash-nightly-2)
@@ -1840,7 +1819,7 @@ async fn toolchain_uninstall_is_like_uninstall() {
     }
 
     cx.config
-        .expect(["rustup", "uninstall", "nightly"])
+        .expect(["rustup", "toolchain", "uninstall", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -1908,7 +1887,7 @@ async fn proxy_toolchain_shorthand() {
         .is_ok();
     cx.config.pin("stable");
     cx.config
-        .expect(["rustup", "toolchain", "update", "nightly"])
+        .expect(["rustup", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -2390,14 +2369,9 @@ async fn run_with_relpath_is_not_supported() {
         .join(cx.config.rustupdir.rustupdir.file_name().unwrap())
         .join("toolchains")
         .join(format!("nightly-{}", this_host_tuple()));
+    let plus = format!("+{}", toolchain_path.to_str().unwrap());
     cx.config
-        .expect([
-            "rustup",
-            "run",
-            toolchain_path.to_str().unwrap(),
-            "rustc",
-            "--version",
-        ])
+        .expect(["rustup", plus.as_str(), "run", "rustc", "--version"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -2421,7 +2395,19 @@ async fn run_with_plus_prefix_fails_with_helpful_message() {
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-error:[..] invalid toolchain name '+stable'; valid toolchain names do not start with '+'
+error: the toolchain is a +toolchain argument before the subcommand
+help: rustup +stable run cargo check
+...
+"#]])
+        .is_err();
+
+    cx.config
+        .expect(["rustup", "run", "nightly", "rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: the toolchain is a +toolchain argument before the subcommand
+help: rustup +nightly run rustc --version
 ...
 "#]])
         .is_err();
@@ -2477,6 +2463,7 @@ async fn run_with_abspath_is_supported() {
         .join(format!("nightly-{}", this_host_tuple()))
         .canonicalize()
         .unwrap();
+    let plus = format!("+{}", toolchain_path.to_str().unwrap());
     cx.config
         .expect([
             "rustup",
@@ -2485,6 +2472,16 @@ async fn run_with_abspath_is_supported() {
             "rustc",
             "--version",
         ])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: the toolchain is a +toolchain argument before the subcommand
+help: rustup +[..] run rustc --version
+...
+"#]])
+        .is_err();
+    cx.config
+        .expect(["rustup", plus.as_str(), "run", "rustc", "--version"])
         .await
         .is_ok();
 }
@@ -3175,19 +3172,19 @@ async fn override_order() {
     let file_tc = &format!("stable-2015-01-02-{host}");
     let command_tc = &format!("nightly-2015-01-01-{host}");
     cx.config
-        .expect(["rustup", "install", default_tc])
+        .expect(["rustup", "toolchain", "install", default_tc])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "install", dir_tc])
+        .expect(["rustup", "toolchain", "install", dir_tc])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "install", file_tc])
+        .expect(["rustup", "toolchain", "install", file_tc])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "install", command_tc])
+        .expect(["rustup", "toolchain", "install", command_tc])
         .await
         .is_ok();
 
@@ -3283,7 +3280,7 @@ error: no active toolchain
 async fn rustup_toolchain_source_cli() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(&["rustup", "install", "nightly"])
+        .expect(&["rustup", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -3583,111 +3580,6 @@ error: target tuple in channel name 'nightly-x86_64-unknown-linux-gnu'
         .is_err();
 }
 
-#[tokio::test]
-async fn docs_with_path() {
-    let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config
-        .expect(["rustup", "toolchain", "install", "stable"])
-        .await
-        .is_ok();
-    cx.config.pin("stable");
-    cx.config
-        .expect(&["rustup", "toolchain", "install", "nightly"])
-        .await
-        .is_ok();
-
-    cx.config
-        .expect(["rustup", "doc", "--path"])
-        .await
-        .with_stdout(snapbox::str![[r#"
-[..]/toolchains/stable-[HOST_TUPLE]/share/doc/rust/html/index.html
-
-"#]])
-        .is_ok();
-
-    cx.config
-        .expect(["rustup", "doc", "--path", "--toolchain", "nightly"])
-        .await
-        .with_stdout(snapbox::str![[r#"
-[..]/toolchains/nightly-[HOST_TUPLE]/share/doc/rust/html/index.html
-
-"#]])
-        .is_ok();
-}
-
-#[tokio::test]
-async fn docs_topical_with_path() {
-    let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config
-        .expect(["rustup", "toolchain", "install", "stable"])
-        .await
-        .is_ok();
-    cx.config.pin("stable");
-    cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
-        .await
-        .is_ok();
-
-    for (args, path) in topical_doc_data::test_cases() {
-        let mut cmd = vec!["rustup", "doc", "--path"];
-        cmd.extend(args);
-        cx.config
-            .expect(cmd)
-            .await
-            .extend_redactions([("[PATH]", path)])
-            .is_ok()
-            .with_stdout(snapbox::str![[r#"
-[..]/toolchains/stable-[HOST_TUPLE]/[PATH]
-
-"#]])
-            .with_stderr(snapbox::str![""]);
-    }
-}
-
-#[tokio::test]
-async fn docs_missing() {
-    let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config
-        .expect(["rustup", "set", "profile", "minimal"])
-        .await
-        .is_ok();
-    cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
-        .await
-        .is_ok();
-    cx.config.pin("nightly");
-    cx.config
-        .expect(["rustup", "doc"])
-        .await
-        .with_stderr(snapbox::str![[r#"
-info: `rust-docs` not installed in toolchain `nightly-[HOST_TUPLE]`
-help: run `rustup component add --toolchain nightly-[HOST_TUPLE] rust-docs` to install it
-error: unable to view documentation which is not installed
-
-"#]])
-        .is_err();
-}
-
-#[tokio::test]
-async fn docs_custom() {
-    let cx = CliTestContext::new(Scenario::None).await;
-    let path = cx.config.customdir.join("custom-1");
-    let path = path.to_string_lossy();
-    cx.config
-        .expect(["rustup", "toolchain", "link", "custom", &path])
-        .await
-        .is_ok();
-    cx.config.pin("custom");
-    cx.config
-        .expect(["rustup", "doc", "--path"])
-        .await
-        .with_stdout(snapbox::str![[r#"
-[..]/toolchains/custom/share/doc/rust/html/index.html
-
-"#]])
-        .is_ok();
-}
-
 #[cfg(unix)]
 #[tokio::test]
 async fn non_utf8_arg() {
@@ -3889,7 +3781,7 @@ error: rustup could not choose a version of rustc to run, because one wasn't spe
 }
 
 #[tokio::test]
-async fn rust_toolchain_toml_rejects_default_channel() {
+async fn rust_toolchain_toml_default_channel_is_a_custom_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect(["rustup", "toolchain", "install", "stable"])
@@ -3903,7 +3795,7 @@ async fn rust_toolchain_toml_rejects_default_channel() {
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-error: 'default' is not a toolchain name
+error: custom toolchain 'default' specified in override file '[..]/rust-toolchain.toml' is not installed
 ...
 "#]])
         .is_err();
@@ -4127,7 +4019,7 @@ async fn missing_manifest_shows_reinstall_help() {
     fs::remove_file(&manifest_path).unwrap();
 
     cx.config
-        .expect(["rustup", "component", "list", "--toolchain", "nightly"])
+        .expect(["rustup", "+nightly", "component", "list"])
         .await
         .with_stderr(snapbox::str![[r#"
 error: missing manifest in toolchain 'nightly-[HOST_TUPLE]'
@@ -4199,7 +4091,7 @@ async fn pin_env_plus_override() {
         .redact_with(toml_redactions);
 
     cx.config
-        .expect(["rustup", "install", "beta"])
+        .expect(["rustup", "toolchain", "install", "beta"])
         .await
         .is_ok();
 
@@ -4266,7 +4158,7 @@ async fn pin_existing_toolchain_toml() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
 
     cx.config
-        .expect(["rustup", "install", "stable"])
+        .expect(["rustup", "toolchain", "install", "stable"])
         .await
         .is_ok();
 

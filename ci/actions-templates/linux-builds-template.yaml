@@ -104,9 +104,9 @@ jobs: # skip-main skip-pr skip-stable
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using ./rustup-init.sh
+      - name: Install the Rust compiler
         run: |
-          sh ./rustup-init.sh --default-toolchain=none --profile=minimal -y
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain=none --profile=minimal -y
       - name: Ensure Stable is up to date
         run: |
           if rustc +stable -vV >/dev/null 2>/dev/null; then

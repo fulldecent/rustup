@@ -1,8 +1,5 @@
 # Installation
 
-Follow the instructions at <https://www.rust-lang.org/tools/install>. If that
-doesn't work for you there are [other installation methods].
-
 `rustup-init` copies the `rustup` binary to `$HOME/.cargo/bin/rustup` on
 Unix and to `%USERPROFILE%\.cargo\bin\rustup.exe` on Windows. The installer
 leaves `PATH` unchanged and does not download a toolchain.
@@ -19,8 +16,10 @@ channel = "stable"
 ```
 
 A command also accepts an in-line toolchain, such as
-`rustup run stable cargo build`. Remove the install with
+`rustup +stable run cargo build`. Remove the install with
 `rustup self uninstall`.
+
+Other ways to obtain the binary are in [other installation methods].
 
 [other installation methods]: other.md
 

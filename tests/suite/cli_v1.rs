@@ -248,7 +248,7 @@ async fn remove_toolchain() {
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "remove", "nightly"])
+        .expect(["rustup", "toolchain", "uninstall", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -284,7 +284,7 @@ async fn remove_override_toolchain_err_handling() {
         .is_ok();
     cx.config.pin("beta");
     cx.config
-        .expect(["rustup", "toolchain", "remove", "beta"])
+        .expect(["rustup", "toolchain", "uninstall", "beta"])
         .await
         .is_ok();
     cx.config
@@ -569,7 +569,6 @@ async fn change_override() {
         .is_ok();
 }
 
-
 #[tokio::test]
 async fn no_update_on_channel_when_date_has_not_changed() {
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
@@ -634,7 +633,7 @@ async fn run_command() {
         .is_ok();
     cx.config.pin("beta");
     cx.config
-        .expect(["rustup", "run", "nightly", "rustc", "--version"])
+        .expect(["rustup", "+nightly", "run", "rustc", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.3.0 (hash-nightly-2)
@@ -653,7 +652,7 @@ async fn remove_toolchain_then_add_again() {
         .is_ok();
     cx.config.pin("beta");
     cx.config
-        .expect(["rustup", "toolchain", "remove", "beta"])
+        .expect(["rustup", "toolchain", "uninstall", "beta"])
         .await
         .is_ok();
     cx.config.expect(["rustup", "update", "beta"]).await.is_ok();

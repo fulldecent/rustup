@@ -9,9 +9,6 @@ use anyhow::anyhow;
 use errors::RustupError;
 use itertools::{Itertools, chain};
 
-#[macro_use]
-extern crate rs_tracing;
-
 // A list of all binaries which Rustup will proxy.
 pub static TOOLS: &[&str] = &[
     "rustc",
@@ -59,13 +56,14 @@ fn component_for_bin(binary: &str) -> Option<&'static str> {
         "clippy-driver" => Some("clippy"),
         "cargo-miri" => Some("miri"),
         "rustfmt" | "cargo-fmt" => Some("rustfmt"),
+        "rust-analyzer" => Some("rust-analyzer"),
         _ => None,
     }
 }
 
 #[macro_use]
 pub mod cli;
-#[cfg(all(feature = "reqwest-rustls-tls", not(target_os = "android")))]
+#[cfg(not(target_os = "android"))]
 mod anchors;
 mod command;
 mod config;
@@ -74,7 +72,6 @@ pub mod dist;
 mod download;
 pub mod env_var;
 pub mod errors;
-mod fallback_settings;
 mod install;
 pub mod process;
 mod settings;

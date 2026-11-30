@@ -84,13 +84,13 @@ fn components_missing_msg(cs: &[Component], manifest: &ManifestV2, toolchain: &s
             buf,
             "{NIGHTLY_COMPONENT_NOTE}\n\
         help: if you don't need these components, you could try a minimal installation with:\n\
-        help:     rustup toolchain add {toolchain} --profile minimal\n\
+        help:     rustup toolchain install {toolchain} --profile minimal\n\
         help: if you require these components, please install and use the latest successfully built version,\n\
         help: which you can find at <https://rust-lang.github.io/rustup-components-history>\n\
         help: after determining the correct date, install it with a command such as:\n\
         help:     rustup toolchain install nightly-2018-12-27\n\
         help: then you can use the toolchain with commands such as:\n\
-        help:     rustup run nightly-2018-12-27 cargo build"
+        help:     rustup +nightly-2018-12-27 run cargo build"
         );
     } else if ["beta", "stable"].iter().any(|&p| toolchain.starts_with(p)) {
         let _ = write!(
@@ -105,8 +105,8 @@ You can find the list of removed components at
 If you are updating an existing toolchain, after determining the deprecated component(s)
 and/or target(s) in question, please remove them with:
 
-    rustup component remove --toolchain {toolchain} <COMPONENT>...
-    rustup target remove --toolchain {toolchain} <TARGET>...
+    rustup +{toolchain} component remove <COMPONENT>...
+    rustup +{toolchain} target remove <TARGET>...
 
 After that, you should be able to continue with the update as usual.",
         );

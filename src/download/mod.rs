@@ -1,31 +1,26 @@
 //! Easy file downloading
 
-#[cfg(feature = "reqwest-rustls-tls")]
-use std::sync::Arc;
-#[cfg(any(feature = "reqwest-rustls-tls", feature = "reqwest-native-tls"))]
-use std::sync::OnceLock;
 use std::{
     fs::{self, OpenOptions, remove_file},
     io::{self, Read, Seek, SeekFrom, Write},
     num::NonZero,
     path::Path,
     str::FromStr,
+    sync::{Arc, OnceLock},
     time::Duration,
 };
 
 use anyhow::{Context, anyhow};
 use reqwest::{Client, ClientBuilder, Proxy, header};
-#[cfg(feature = "reqwest-rustls-tls")]
 use rustls::crypto::aws_lc_rs;
-#[cfg(feature = "reqwest-rustls-tls")]
 use rustls_platform_verifier::Verifier;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 use tokio_stream::StreamExt;
-use tracing::{debug, warn};
+use tracing::debug;
 use url::Url;
 
-#[cfg(all(feature = "reqwest-rustls-tls", not(target_os = "android")))]
+#[cfg(not(target_os = "android"))]
 use crate::anchors::RUSTUP_TRUST_ANCHORS;
 use crate::{dist::download::DownloadStatus, errors::RustupError, process::Process};
 
@@ -34,7 +29,6 @@ mod tests;
 
 #[derive(Debug, Clone, Copy)]
 pub struct DownloadOptions {
-    tls: Tls,
     timeout: Duration,
 }
 
@@ -55,42 +49,6 @@ impl TryFrom<&Process> for DownloadOptions {
     type Error = anyhow::Error;
 
     fn try_from(process: &Process) -> Result<Self, Self::Error> {
-        let use_rustls = process.var_os("RUSTUP_USE_RUSTLS").map(|it| it != "0");
-        if use_rustls == Some(false) {
-            warn!(
-                "RUSTUP_USE_RUSTLS is set to `0`; the native-tls backend is deprecated,
-            please file an issue if the default download backend does not work for your use case"
-            );
-        }
-
-        let tls = match use_rustls {
-            // If the environment explicitly selects a TLS backend that's unavailable, error out.
-            #[cfg(not(feature = "reqwest-rustls-tls"))]
-            Some(true) => {
-                return Err(anyhow!(
-                    "RUSTUP_USE_RUSTLS is set, but this rustup distribution was not built with the reqwest-rustls-tls feature"
-                ));
-            }
-            #[cfg(not(feature = "reqwest-native-tls"))]
-            Some(false) => {
-                return Err(anyhow!(
-                    "RUSTUP_USE_RUSTLS is set to false, but this rustup distribution was not built with the reqwest-native-tls feature"
-                ));
-            }
-
-            // Prefer explicit selections before falling back to the default TLS stack.
-            #[cfg(feature = "reqwest-native-tls")]
-            Some(false) => Tls::NativeTls,
-
-            // The default fallback is `rustls`, which should be used whenever available.
-            #[cfg(feature = "reqwest-rustls-tls")]
-            _ => Tls::Rustls,
-
-            // The `rustls` feature is disabled, fall back to `native-tls` instead.
-            #[cfg(all(not(feature = "reqwest-rustls-tls"), feature = "reqwest-native-tls"))]
-            _ => Tls::NativeTls,
-        };
-
         let timeout = Duration::from_secs(match process.var("RUSTUP_DOWNLOAD_TIMEOUT") {
             Ok(s) => NonZero::from_str(&s)
                 .context(
@@ -100,7 +58,7 @@ impl TryFrom<&Process> for DownloadOptions {
             Err(_) => 180,
         });
 
-        Ok(Self { tls, timeout })
+        Ok(Self { timeout })
     }
 }
 
@@ -230,12 +188,7 @@ impl<'a> Download<'a> {
             )
         };
 
-        let client = match self.options.tls {
-            #[cfg(feature = "reqwest-rustls-tls")]
-            Tls::Rustls => rustls_client(self.options.timeout)?,
-            #[cfg(feature = "reqwest-native-tls")]
-            Tls::NativeTls => native_tls_client(self.options.timeout)?,
-        };
+        let client = rustls_client(self.options.timeout)?;
 
         // TODO: the sync callback will stall the async runtime if IO calls block, which is OS dependent. Rearrange.
         self.execute(&mut file, resume_from, client).await?;
@@ -338,9 +291,7 @@ impl<'a> Download<'a> {
 /// file on disk.
 pub(crate) fn should_keep_partial(err: &anyhow::Error) -> bool {
     match err.downcast_ref::<DownloadError>() {
-        #[cfg(any(feature = "reqwest-rustls-tls", feature = "reqwest-native-tls"))]
         Some(DownloadError::Reqwest(e)) => e.is_timeout() || e.is_connect(),
-        #[cfg(any(feature = "reqwest-rustls-tls", feature = "reqwest-native-tls"))]
         Some(DownloadError::Interrupted) => true,
         _ => false,
     }
@@ -348,24 +299,7 @@ pub(crate) fn should_keep_partial(err: &anyhow::Error) -> bool {
 
 /// User agent header value for HTTP request.
 /// See: https://github.com/rust-lang/rustup/issues/2860.
-#[cfg(feature = "reqwest-native-tls")]
-const REQWEST_DEFAULT_TLS_USER_AGENT: &str = concat!(
-    "rustup/",
-    env!("CARGO_PKG_VERSION"),
-    " (reqwest; default-tls)"
-);
-
-#[cfg(feature = "reqwest-rustls-tls")]
-const REQWEST_RUSTLS_TLS_USER_AGENT: &str =
-    concat!("rustup/", env!("CARGO_PKG_VERSION"), " (reqwest; rustls)");
-
-#[derive(Debug, Copy, Clone)]
-enum Tls {
-    #[cfg(feature = "reqwest-rustls-tls")]
-    Rustls,
-    #[cfg(feature = "reqwest-native-tls")]
-    NativeTls,
-}
+const REQWEST_USER_AGENT: &str = concat!("rustup/", env!("CARGO_PKG_VERSION"), " (reqwest; rustls)");
 
 fn client_generic() -> ClientBuilder {
     Client::builder()
@@ -377,7 +311,6 @@ fn client_generic() -> ClientBuilder {
         .proxy(Proxy::custom(|url| env_proxy::for_url(url).to_url()))
 }
 
-#[cfg(feature = "reqwest-rustls-tls")]
 fn rustls_client(timeout: Duration) -> Result<&'static Client, DownloadError> {
     // If the client is already initialized, the passed timeout is ignored.
     if let Some(client) = CLIENT_RUSTLS_TLS.get() {
@@ -403,7 +336,7 @@ fn rustls_client(timeout: Duration) -> Result<&'static Client, DownloadError> {
     let client = client_generic()
         .read_timeout(timeout)
         .use_preconfigured_tls(tls_config)
-        .user_agent(REQWEST_RUSTLS_TLS_USER_AGENT)
+        .user_agent(REQWEST_USER_AGENT)
         .build()
         .map_err(DownloadError::Reqwest)?;
 
@@ -413,30 +346,7 @@ fn rustls_client(timeout: Duration) -> Result<&'static Client, DownloadError> {
     Ok(CLIENT_RUSTLS_TLS.get().unwrap())
 }
 
-#[cfg(feature = "reqwest-rustls-tls")]
 static CLIENT_RUSTLS_TLS: OnceLock<Client> = OnceLock::new();
-
-#[cfg(feature = "reqwest-native-tls")]
-fn native_tls_client(timeout: Duration) -> Result<&'static Client, DownloadError> {
-    // If the client is already initialized, the passed timeout is ignored.
-    if let Some(client) = CLIENT_NATIVE_TLS.get() {
-        return Ok(client);
-    }
-
-    let client = client_generic()
-        .read_timeout(timeout)
-        .user_agent(REQWEST_DEFAULT_TLS_USER_AGENT)
-        .build()
-        .map_err(DownloadError::Reqwest)?;
-
-    let _ = CLIENT_NATIVE_TLS.set(client);
-    // "The cell is guaranteed to contain a value when `set` returns, though not necessarily
-    // the one provided."
-    Ok(CLIENT_NATIVE_TLS.get().unwrap())
-}
-
-#[cfg(feature = "reqwest-native-tls")]
-static CLIENT_NATIVE_TLS: OnceLock<Client> = OnceLock::new();
 
 #[derive(Debug, Error)]
 pub enum DownloadError {
@@ -448,13 +358,10 @@ pub enum DownloadError {
     Message(String),
     #[error(transparent)]
     IoError(#[from] io::Error),
-    #[cfg(any(feature = "reqwest-rustls-tls", feature = "reqwest-native-tls"))]
     #[error(transparent)]
     Reqwest(#[from] reqwest::Error),
-    #[cfg(any(feature = "reqwest-rustls-tls", feature = "reqwest-native-tls"))]
     #[error("connection interrupted by server")]
     Interrupted,
-    #[cfg(feature = "reqwest-rustls-tls")]
     #[error("failed to initialize platform verifier")]
     PlatformVerifierInit(#[source] rustls::Error),
 }

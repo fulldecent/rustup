@@ -63,7 +63,7 @@ async fn smoke_case_install_no_modify_path() {
     // before printing $toolchain installed
     run_input_with_env(
         &cx.config,
-        &["rustup-init", "--no-modify-path"],
+        &["rustup-init"],
         "\n\n",
         &[
             ("PATH", cx.config.exedir.to_str().unwrap()),
@@ -121,20 +121,8 @@ rustup is installed
 #[tokio::test]
 async fn blank_lines_around_stderr_log_output_update() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config
-        .expect(["rustup-init", "-y", "--no-modify-path"])
-        .await
-        .is_ok();
-    run_input(
-        &cx.config,
-        &[
-            "rustup-init",
-            "--no-update-default-toolchain",
-            "--no-modify-path",
-        ],
-        "\n\n",
-    )
-    .with_stdout(snapbox::str![[r#"
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    run_input(&cx.config, &["rustup-init"], "\n\n").with_stdout(snapbox::str![[r#"
 ...
 3) Cancel installation
 >
@@ -147,62 +135,46 @@ rustup is installed
 #[tokio::test]
 async fn installer_shows_default_host_tuple() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init", "--no-modify-path"], "2\n").with_stdout(snapbox::str![
-        [r#"
+    run_input(&cx.config, &["rustup-init"], "2\n").with_stdout(snapbox::str![[r#"
 ...
 Default host tuple? [[HOST_TUPLE]]
 ...
-"#]
-    ]);
+"#]]);
 }
 
 #[tokio::test]
 async fn installer_shows_default_profile() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init", "--no-modify-path"], "2\n\n\n").with_stdout(
-        snapbox::str![[r#"
+    run_input(&cx.config, &["rustup-init"], "2\n\n\n").with_stdout(snapbox::str![[r#"
 ...
 Profile (which tools and data to install)? (minimal/default/complete) [default]
+...
+"#]]);
+}
+
+#[tokio::test]
+async fn installer_shows_default_profile_when_set_in_args() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    run_input(&cx.config, &["rustup-init", "--profile=minimal"], "2\n\n\n").with_stdout(
+        snapbox::str![[r#"
+...
+Profile (which tools and data to install)? (minimal/default/complete) [minimal]
 ...
 "#]],
     );
 }
 
 #[tokio::test]
-async fn installer_shows_default_profile_when_set_in_args() {
-    let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(
-        &cx.config,
-        &["rustup-init", "--no-modify-path", "--profile=minimal"],
-        "2\n\n\n",
-    )
-    .with_stdout(snapbox::str![[r#"
-...
-Profile (which tools and data to install)? (minimal/default/complete) [minimal]
-...
-"#]]);
-}
-
-#[tokio::test]
 async fn user_says_nope() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init", "--no-modify-path"], "n\n\n").is_ok();
+    run_input(&cx.config, &["rustup-init"], "n\n\n").is_ok();
     assert!(!cx.config.cargodir.join("bin").exists());
 }
 
 #[tokio::test]
 async fn with_no_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(
-        &cx.config,
-        &[
-            "rustup-init",
-            "--no-modify-path",
-            "--default-toolchain=none",
-        ],
-        "\n\n",
-    )
-    .is_ok();
+    run_input(&cx.config, &["rustup-init"], "\n\n").is_ok();
 
     cx.config
         .expect(["rustup", "show"])
@@ -218,16 +190,7 @@ error: rustup could not choose a version of rustup to run, because one wasn't sp
 #[tokio::test]
 async fn with_no_toolchain_doesnt_hang() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(
-        &cx.config,
-        &[
-            "rustup-init",
-            "--no-modify-path",
-            "--default-toolchain=none",
-        ],
-        "\n\n",
-    )
-    .is_ok();
+    run_input(&cx.config, &["rustup-init"], "\n\n").is_ok();
 
     cx.config.expect(["rustup", "check"]).await.is_ok();
 }
@@ -235,16 +198,7 @@ async fn with_no_toolchain_doesnt_hang() {
 #[tokio::test]
 async fn with_no_toolchain_doesnt_hang_with_concurrent_downloads_override() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(
-        &cx.config,
-        &[
-            "rustup-init",
-            "--no-modify-path",
-            "--default-toolchain=none",
-        ],
-        "\n\n",
-    )
-    .is_ok();
+    run_input(&cx.config, &["rustup-init"], "\n\n").is_ok();
 
     cx.config
         .expect_with_env(["rustup", "check"], [("RUSTUP_CONCURRENT_DOWNLOADS", "2")])
@@ -253,66 +207,9 @@ async fn with_no_toolchain_doesnt_hang_with_concurrent_downloads_override() {
 }
 
 #[tokio::test]
-async fn with_non_default_toolchain_still_prompts() {
-    let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(
-        &cx.config,
-        &[
-            "rustup-init",
-            "--no-modify-path",
-            "--default-toolchain=nightly",
-        ],
-        "\n\n",
-    )
-    .is_ok();
-
-    cx.config
-        .expect(["rustup", "show"])
-        .await
-        .with_stderr(snapbox::str![[r#"
-...
-error: rustup could not choose a version of rustup to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
-...
-"#]])
-        .without_stdout("nightly")
-        .is_err();
-}
-
-#[tokio::test]
-async fn with_non_release_channel_non_default_toolchain() {
-    let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(
-        &cx.config,
-        &[
-            "rustup-init",
-            "--no-modify-path",
-            "--default-toolchain=nightly-2015-01-02",
-        ],
-        "\n\n",
-    )
-    .is_ok();
-
-    cx.config
-        .expect(["rustup", "show"])
-        .await
-        .with_stderr(snapbox::str![[r#"
-...
-error: rustup could not choose a version of rustup to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
-...
-"#]])
-        .without_stdout("nightly")
-        .is_err();
-}
-
-#[tokio::test]
 async fn set_nightly_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(
-        &cx.config,
-        &["rustup-init", "--no-modify-path"],
-        "2\n\n\n\n",
-    )
-    .is_ok();
+    run_input(&cx.config, &["rustup-init"], "2\n\n\n\n").is_ok();
 
     cx.config
         .expect(["rustup", "show"])
@@ -328,12 +225,7 @@ error: rustup could not choose a version of rustup to run, because one wasn't sp
 #[tokio::test]
 async fn set_no_modify_path() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(
-        &cx.config,
-        &["rustup-init", "--no-modify-path"],
-        "\n\n",
-    )
-    .is_ok();
+    run_input(&cx.config, &["rustup-init"], "\n\n").is_ok();
 
     if cfg!(unix) {
         assert!(!cx.config.homedir.join(".profile").exists());
@@ -343,12 +235,7 @@ async fn set_no_modify_path() {
 #[tokio::test]
 async fn set_nightly_toolchain_and_unset() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(
-        &cx.config,
-        &["rustup-init", "--no-modify-path"],
-        "2\n\n\n\n",
-    )
-    .is_ok();
+    run_input(&cx.config, &["rustup-init"], "2\n\n\n\n").is_ok();
 
     cx.config
         .expect(["rustup", "show"])
@@ -364,32 +251,8 @@ error: rustup could not choose a version of rustup to run, because one wasn't sp
 #[tokio::test]
 async fn user_says_nope_after_advanced_install() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(
-        &cx.config,
-        &["rustup-init", "--no-modify-path"],
-        "2\n\n\nn\n",
-    )
-    .is_ok();
+    run_input(&cx.config, &["rustup-init"], "2\n\n\nn\n").is_ok();
     assert!(!cx.config.cargodir.join("bin").exists());
-}
-
-#[tokio::test]
-async fn install_with_components() {
-    async fn go(comp_args: &[&str]) {
-        let mut args = vec!["rustup-init", "-y", "--no-modify-path"];
-        args.extend_from_slice(comp_args);
-
-        let cx = CliTestContext::new(Scenario::SimpleV2).await;
-        cx.config.expect(&args).await.is_ok();
-        cx.config
-            .expect(["rustup", "toolchain", "list"])
-            .await
-            .with_stdout(snapbox::str![""])
-            .is_ok();
-    }
-
-    go(&["-c", "rust-src", "-c", "rust-analysis"]).await;
-    go(&["-c", "rust-src,rust-analysis"]).await;
 }
 
 #[tokio::test]
@@ -399,14 +262,7 @@ async fn install_forces_and_skips_rls() {
 
     run_input(
         &cx.config,
-        &[
-            "rustup-init",
-            "--profile",
-            "complete",
-            "--default-toolchain",
-            "nightly",
-            "--no-modify-path",
-        ],
+        &["rustup-init", "--profile", "complete"],
         "\n\n",
     )
     .is_ok();
@@ -416,13 +272,7 @@ async fn install_forces_and_skips_rls() {
 async fn test_warn_if_complete_profile_is_used() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--profile",
-            "complete",
-            "--no-modify-path",
-        ])
+        .expect(["rustup-init", "-y", "--profile", "complete"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -436,17 +286,12 @@ help: consider switching to the `default` profile with `rustup set profile defau
 #[tokio::test]
 async fn installing_when_already_installed_updates_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config
-        .expect(["rustup-init", "-y", "--no-modify-path"])
-        .await
-        .is_ok();
-    run_input(&cx.config, &["rustup-init", "--no-modify-path"], "\n\n").with_stdout(snapbox::str![
-        [r#"
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    run_input(&cx.config, &["rustup-init"], "\n\n").with_stdout(snapbox::str![[r#"
 ...
 rustup is installed
 ...
-"#]
-    ]);
+"#]]);
 }
 
 #[tokio::test]
@@ -463,7 +308,7 @@ async fn install_stops_if_rustc_exists() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup-init", "-y", "--no-modify-path"],
+            ["rustup-init", "-y"],
             [
                 ("RUSTUP_INIT_SKIP_PATH_CHECK", "no"),
                 ("PATH", temp_dir_path),
@@ -487,7 +332,7 @@ async fn install_stops_if_cargo_exists() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup-init", "-y", "--no-modify-path"],
+            ["rustup-init", "-y"],
             [
                 ("RUSTUP_INIT_SKIP_PATH_CHECK", "no"),
                 ("PATH", temp_dir_path),
@@ -511,7 +356,7 @@ async fn with_no_prompt_install_succeeds_if_rustc_exists() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup-init", "-y", "--no-modify-path"],
+            ["rustup-init", "-y"],
             [
                 ("RUSTUP_INIT_SKIP_PATH_CHECK", "no"),
                 ("PATH", temp_dir_path),
@@ -525,16 +370,7 @@ async fn with_no_prompt_install_succeeds_if_rustc_exists() {
 #[tokio::test]
 async fn install_non_installable_toolchain() {
     let cx = CliTestContext::new(Scenario::Unavailable).await;
-    cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--no-modify-path",
-            "--default-toolchain",
-            "nightly",
-        ])
-        .await
-        .is_ok();
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
 }
 
 #[tokio::test]
@@ -548,7 +384,7 @@ async fn install_warns_about_existing_settings_file() {
     raw::write_file(
         &settings_file,
         &format!(
-            r#"default_toolchain = "{}"
+            r#"default_host_tuple = "{}"
 profile = "default"
 version = "12""#,
             this_host_tuple()
@@ -560,7 +396,7 @@ version = "12""#,
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup-init", "-y", "--no-modify-path"],
+            ["rustup-init", "-y"],
             [
                 ("RUSTUP_INIT_SKIP_PATH_CHECK", "no"),
                 ("RUSTUP_HOME", temp_dir_path),
@@ -588,7 +424,7 @@ async fn install_warns_if_default_linker_missing() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup-init", "-y", "--no-modify-path"],
+            ["rustup-init", "-y"],
             [("PATH", temp_dir_path)], // override PATH to hide system `cc`
         )
         .await
@@ -609,7 +445,7 @@ async fn install_rejection_leaves_rustupdir_untouched() {
     let settings_file = &rustupdir.join("settings.toml");
     fs::remove_dir_all(rustupdir).unwrap();
 
-    run_input(&cx.config, &["rustup-init", "--no-modify-path"], "3\n")
+    run_input(&cx.config, &["rustup-init"], "3\n")
         .with_stdout(snapbox::str![[r#"
 ...
 This copies the rustup binary into place and records install metadata.
@@ -634,15 +470,7 @@ This copies the rustup binary into place and records install metadata.
 async fn install_defaults_to_default_host() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
 
-    cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--no-modify-path",
-            "--default-toolchain=beta",
-        ])
-        .await
-        .is_ok();
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
 
     let settings = fs::read_to_string(cx.config.rustupdir.join("settings.toml")).unwrap();
     assert!(settings.contains(&format!("default_host_tuple = \"{}\"", this_host_tuple())));

@@ -134,7 +134,7 @@ jobs: # skip-main skip-pr skip-stable
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using win.rustup.rs
+      - name: Install the Rust compiler
         env:
           RUSTUP_ARCH: ${{ matrix.rustup_arch || 'x86_64' }}
         run: |

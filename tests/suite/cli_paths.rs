@@ -1,6 +1,6 @@
 //! The installer copies the rustup binary and leaves shell rc files and PATH alone.
 
-const INIT_NONE: [&str; 4] = ["rustup-init", "-y", "--default-toolchain", "none"];
+const INIT_NONE: [&str; 2] = ["rustup-init", "-y"];
 
 #[cfg(unix)]
 mod unix {

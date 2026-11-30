@@ -1,15 +1,13 @@
 use std::{
     borrow::Cow,
     fs,
-    io::Read,
+    io::{Read, Write},
     ops,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
 };
 
 use anyhow::{Context, anyhow};
-use indicatif::{MultiProgress, ProgressBar, ProgressBarIter, ProgressDrawTarget, ProgressStyle};
 use sha2::{Digest, Sha256};
 use tracing::{debug, info, warn};
 use url::Url;
@@ -135,7 +133,7 @@ impl<'a> DownloadCfg<'a> {
             };
         };
 
-        let actual_hash = faster_hex::hex_string(&hasher.finalize());
+        let actual_hash = utils::hex_encode(&hasher.finalize());
 
         if hash != actual_hash {
             // Incorrect hash
@@ -292,8 +290,6 @@ impl<'a> DownloadCfg<'a> {
     /// Downloads a file, sourcing its hash from the same url with a `.sha256` suffix.
     /// If `update_hash` is present, then that will be compared to the downloaded hash,
     /// and if they match, the download is skipped.
-    /// Verifies the signature found at the same url with a `.asc` suffix, and prints a
-    /// warning when the signature does not verify, or is not found.
     pub(crate) async fn download_and_check(
         &self,
         url_str: &str,
@@ -336,7 +332,7 @@ impl<'a> DownloadCfg<'a> {
         };
 
         download.download().await?;
-        let actual_hash = faster_hex::hex_string(&hasher.finalize());
+        let actual_hash = utils::hex_encode(&hasher.finalize());
 
         if hash != actual_hash {
             // Incorrect hash
@@ -356,23 +352,13 @@ impl<'a> DownloadCfg<'a> {
     pub(crate) fn status_for(
         &self,
         component_name: impl Into<Cow<'static, str>>,
-        name_width: usize,
+        _name_width: usize,
     ) -> DownloadStatus {
-        let progress = ProgressBar::hidden();
-        progress.set_style(
-            DownloadStatus::progress_style(
-                name_width,
-                "downloading [{bar:15}] {total_bytes:>11} ({bytes_per_sec}, ETA: {eta})",
-            )
-            .progress_chars("## "),
-        );
-        progress.set_prefix(component_name);
-        self.tracker.multi_progress_bars.add(progress.clone());
-
         DownloadStatus {
-            progress,
-            retry_time: Mutex::new(None),
-            name_width,
+            name: component_name.into(),
+            enabled: self.tracker.enabled,
+            process: self.tracker.process.clone(),
+            saw_download: Mutex::new(false),
         }
     }
 
@@ -397,124 +383,79 @@ impl<'a> DownloadCfg<'a> {
     const MIN_PROGRESS: u64 = 1024 * 1024;
 }
 
-/// Tracks download progress and displays information about it to a terminal.
+/// Prints one line per download phase when status output is enabled.
 pub(crate) struct DownloadTracker {
-    /// MultiProgress bar for the downloads.
-    multi_progress_bars: MultiProgress,
+    enabled: bool,
+    process: Process,
 }
 
 impl DownloadTracker {
     /// Creates a new DownloadTracker.
     pub(crate) fn new(display_progress: bool, process: &Process) -> Self {
-        let multi_progress_bars = MultiProgress::with_draw_target(if display_progress {
-            process.progress_draw_target()
-        } else {
-            ProgressDrawTarget::hidden()
-        });
-        // Help avoid flickering by moving the cursor instead of clearing the line.
-        multi_progress_bars.set_move_cursor(true);
         Self {
-            multi_progress_bars,
+            enabled: display_progress && process.show_download_status(),
+            process: process.clone(),
         }
     }
 }
 
 pub(crate) struct DownloadStatus {
-    progress: ProgressBar,
-    /// The instant where the download is being retried.
-    ///
-    /// Allows us to delay the reappearance of the progress bar so that the user can see
-    /// the message "retrying download" for at least a second. Without it, the progress
-    /// bar would reappear immediately, not allowing the user to correctly see the message,
-    /// before the progress bar starts again.
-    retry_time: Mutex<Option<Instant>>,
-    /// The dynamic maximum width of the component names for alignment
-    name_width: usize,
+    name: Cow<'static, str>,
+    enabled: bool,
+    process: Process,
+    saw_download: Mutex<bool>,
 }
 
 impl DownloadStatus {
-    pub(crate) fn received_length(&self, len: u64, resumed: u64) {
-        self.progress.reset();
-        self.progress.set_length(len);
-        self.progress.set_position(resumed);
-    }
-
-    pub(crate) fn received_data(&self, len: usize) {
-        self.progress.inc(len as u64);
-        let mut retry_time = self.retry_time.lock().unwrap();
-        if !retry_time.is_some_and(|instant| instant.elapsed() > Duration::from_secs(1)) {
+    fn say(&self, message: &str) {
+        if !self.enabled {
             return;
         }
+        let out = self.process.stderr();
+        let _ = writeln!(out.lock(), "{}: {message}", self.name);
+    }
 
-        *retry_time = None;
-        self.progress.set_style(
-            Self::progress_style(
-                self.name_width,
-                "downloading [{bar:15}] {total_bytes:>11} ({bytes_per_sec}, ETA: {eta})",
-            )
-            .progress_chars("## "),
-        );
+    fn note_download(&self) {
+        let mut saw = self.saw_download.lock().unwrap();
+        if *saw {
+            return;
+        }
+        *saw = true;
+        drop(saw);
+        self.say("downloading");
+    }
+
+    pub(crate) fn received_length(&self, _len: u64, _resumed: u64) {
+        self.note_download();
+    }
+
+    pub(crate) fn received_data(&self, _len: usize) {
+        self.note_download();
     }
 
     pub(crate) fn finished(&self) {
-        self.progress.set_style(Self::progress_style(
-            self.name_width,
-            "pending installation {total_bytes:>20}",
-        ));
-        self.progress.tick(); // A tick is needed for the new style to appear, as it is static.
+        self.say("downloaded");
     }
 
     pub(crate) fn failed(&self) {
-        self.progress.set_style(Self::progress_style(
-            self.name_width,
-            "download failed after {elapsed}",
-        ));
-        self.progress.finish();
+        self.say("download failed");
     }
 
     pub(crate) fn retrying(&self) {
-        *self.retry_time.lock().unwrap() = Some(Instant::now());
-        self.progress.set_style(Self::progress_style(
-            self.name_width,
-            "retrying download...",
-        ));
+        self.say("retrying download");
     }
 
-    pub(crate) fn unpack<T: Read>(&self, inner: T) -> ProgressBarIter<T> {
-        self.progress.reset();
-        self.progress.set_style(
-            Self::progress_style(
-                self.name_width,
-                "unpacking   [{bar:15}] {total_bytes:>11} ({bytes_per_sec}, ETA: {eta})",
-            )
-            .progress_chars("## "),
-        );
-        self.progress.wrap_read(inner)
+    pub(crate) fn unpack<T: Read>(&self, inner: T) -> T {
+        self.say("unpacking");
+        inner
     }
 
     pub(crate) fn installing(&self) {
-        self.progress.set_style(
-            Self::progress_style(
-                self.name_width,
-                "installing {spinner:.green} {total_bytes:>28}",
-            )
-            .tick_chars(r"|/-\ "),
-        );
-        self.progress.enable_steady_tick(Duration::from_millis(100));
+        self.say("installing");
     }
 
     pub(crate) fn installed(&self) {
-        self.progress.set_message("installed");
-        self.progress.set_style(Self::progress_style(
-            self.name_width,
-            "{msg:.green.bold} {total_bytes:>31}",
-        ));
-        self.progress.finish();
-    }
-
-    fn progress_style(name_width: usize, suffix: &str) -> ProgressStyle {
-        let template = format!("{{prefix:>{name_width}.bold}} {suffix}");
-        ProgressStyle::with_template(&template).unwrap()
+        self.say("installed");
     }
 }
 
@@ -529,7 +470,7 @@ fn file_hash(path: &Path) -> anyhow::Result<String> {
         hasher.update(&buf[..n]);
     }
 
-    Ok(faster_hex::hex_string(&hasher.finalize()))
+    Ok(utils::hex_encode(&hasher.finalize()))
 }
 
 pub(crate) struct File {

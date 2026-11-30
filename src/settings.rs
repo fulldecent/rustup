@@ -1,16 +1,9 @@
-use std::{
-    cell::RefCell,
-    collections::BTreeMap,
-    fmt,
-    path::PathBuf,
-    str::FromStr,
-};
+use std::{cell::RefCell, fmt, path::PathBuf, str::FromStr};
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    cli::self_update::SelfUpdateMode,
     dist::{Profile, Switch},
     errors::RustupError,
     utils,
@@ -87,15 +80,7 @@ pub struct Settings {
     #[serde(alias = "default_host_triple")]
     pub default_host_tuple: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub default_toolchain: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub profile: Option<Profile>,
-    #[serde(default)]
-    pub overrides: BTreeMap<String, String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub pgp_keys: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub auto_self_update: Option<SelfUpdateMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_install: Option<Switch>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -156,13 +141,7 @@ mod tests {
     fn serialize_default() {
         let settings = Settings::default();
         let toml = settings.stringify().unwrap();
-        assert_eq!(
-            toml,
-            r#"version = "12"
-
-[overrides]
-"#
-        );
+        assert_eq!(toml, "version = \"12\"\n");
     }
 
     #[test]
@@ -176,7 +155,6 @@ mod tests {
     fn serialize_basic() {
         let settings = Settings {
             version: MetadataVersion::V12,
-            default_toolchain: Some("stable-aarch64-apple-darwin".to_owned()),
             profile: Some(Profile::Default),
             ..Default::default()
         };
@@ -189,18 +167,26 @@ mod tests {
     fn deserialize_basic() {
         let settings = Settings::parse(BASIC).unwrap();
         assert_eq!(settings.version, MetadataVersion::V12);
-        assert_eq!(
-            settings.default_toolchain,
-            Some("stable-aarch64-apple-darwin".to_owned())
-        );
         assert_eq!(settings.profile, Some(Profile::Default));
     }
 
-    const BASIC: &str = r#"version = "12"
-default_toolchain = "stable-aarch64-apple-darwin"
-profile = "default"
+    #[test]
+    fn ignores_removed_keys() {
+        let raw = r#"version = "12"
+default_toolchain = "stable"
+pgp_keys = "ignored"
+auto_self_update = "disable"
 
 [overrides]
+"/tmp" = "nightly"
+"#;
+        let settings = Settings::parse(raw).unwrap();
+        assert_eq!(settings.version, MetadataVersion::V12);
+        assert_eq!(settings.profile, None);
+    }
+
+    const BASIC: &str = r#"version = "12"
+profile = "default"
 "#;
 
     #[test]

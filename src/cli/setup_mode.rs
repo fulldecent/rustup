@@ -12,7 +12,6 @@ use crate::{
     },
     dist::Profile,
     process::Process,
-    toolchain::MaybeChannelToolchainName,
     utils,
 };
 
@@ -23,7 +22,7 @@ use crate::{
     bin_name = "rustup-init[EXE]",
     version = common::version(),
     before_help = format!("rustup-init {}", common::version()),
-    styles = clap_cargo::style::CLAP_STYLING
+    styles = super::style::CLAP_STYLING
 )]
 struct RustupInit {
     /// Set log level to 'DEBUG' if 'RUSTUP_LOG' is unset
@@ -42,28 +41,8 @@ struct RustupInit {
     #[arg(long)]
     default_host: Option<String>,
 
-    /// Choose a default toolchain to install. Use 'none' to not install any toolchains at all
-    #[arg(long)]
-    default_toolchain: Option<MaybeChannelToolchainName>,
-
     #[arg(long, value_enum, default_value_t)]
     profile: Profile,
-
-    /// Comma-separated list of component names to also install
-    #[arg(short, long, value_delimiter = ',')]
-    component: Vec<String>,
-
-    /// Comma-separated list of target names to also install
-    #[arg(short, long, value_delimiter = ',')]
-    target: Vec<String>,
-
-    /// Don't update any existing default toolchain after install
-    #[arg(long)]
-    no_update_default_toolchain: bool,
-
-    /// Don't configure the PATH environment variable
-    #[arg(long)]
-    no_modify_path: bool,
 
     /// Internal testament dump used during CI. Not for users
     #[arg(long, hide = true)]
@@ -83,12 +62,7 @@ pub async fn main(
         quiet,
         no_prompt,
         default_host,
-        default_toolchain,
         profile,
-        component,
-        target,
-        no_update_default_toolchain,
-        no_modify_path,
         dump_testament,
     } = match RustupInit::try_parse() {
         Ok(args) => args,
@@ -112,12 +86,7 @@ pub async fn main(
 
     let opts = InstallOpts {
         default_host_tuple: default_host,
-        default_toolchain,
         profile,
-        no_modify_path,
-        no_update_toolchain: no_update_default_toolchain,
-        components: &component.iter().map(|s| &**s).collect::<Vec<_>>(),
-        targets: &target.iter().map(|s| &**s).collect::<Vec<_>>(),
     };
     opts.install(current_dir, no_prompt, quiet, process).await
 }

@@ -70,9 +70,8 @@ defaulting to the active one:
 - To see a list of installed targets: `rustup target list --installed`.
 - To remove a previously-installed target: `rustup target remove`.
 
-To do the same on a different toolchain than the active one, you can use
-`--toolchain` like so:
+To manage targets for one toolchain, name it before the subcommand:
 
 ```console
-$ rustup target add --toolchain <toolchain> <target>...
+$ rustup +<toolchain> target add <target>...
 ```

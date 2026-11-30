@@ -278,10 +278,15 @@ impl<'a> ChannelToolchain<'a> {
         let config = manifestation.read_config()?.unwrap_or_default();
         let component_statuses = manifest.query_components(desc, &config)?;
         if let Some(component_name) = component_for_bin(&binary_lossy) {
-            let component_status = component_statuses
+            let Some(component_status) = component_statuses
                 .iter()
                 .find(|cs| manifest.short_name(&cs.component) == component_name)
-                .ok_or_else(|| anyhow!("component {component_name} should be in the manifest"))?;
+            else {
+                // `rust-analyzer` is not in every release's manifest.
+                return Err(anyhow!(
+                    "the '{component_name}' component which provides the command '{binary_lossy}' is not available for the '{desc}' toolchain"
+                ));
+            };
             let short_name = manifest.short_name(&component_status.component);
             if !component_status.available {
                 Err(anyhow!(
@@ -293,9 +298,9 @@ impl<'a> ChannelToolchain<'a> {
                 ))
             } else {
                 // available, not installed, recommend installation
-                let selector = format!("--toolchain {} ", self.toolchain.name());
+                let selector = format!("+{} ", self.toolchain.name());
                 Err(anyhow!(
-                    "'{binary_lossy}' is not installed for the toolchain '{desc}'.\nhelp: run `rustup component add {selector}{component_name}` to install it"
+                    "'{binary_lossy}' is not installed for the toolchain '{desc}'.\nhelp: run `rustup {selector}component add {component_name}` to install it"
                 ))
             }
         } else {

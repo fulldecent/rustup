@@ -223,20 +223,10 @@ mod tests {
     /// and to set up a base environment for further customisation.
     fn completion_cfg() -> (tempfile::TempDir, crate::process::Process) {
         let rustup_home = tempfile::tempdir().unwrap();
-        let vars = HashMap::from([
-            (
-                "RUSTUP_HOME".to_owned(),
-                rustup_home.path().display().to_string(),
-            ),
-            (
-                "RUSTUP_OVERRIDE_UNIX_FALLBACK_SETTINGS".to_owned(),
-                rustup_home
-                    .path()
-                    .join("missing-settings.toml")
-                    .display()
-                    .to_string(),
-            ),
-        ]);
+        let vars = HashMap::from([(
+            "RUSTUP_HOME".to_owned(),
+            rustup_home.path().display().to_string(),
+        )]);
         let process = TestProcess::new(rustup_home.path(), &["rustup"], vars, "").process;
         (rustup_home, process)
     }

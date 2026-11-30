@@ -9,32 +9,20 @@ use retry::{
 };
 use rustup::{
     DUP_TOOLS, TOOLS,
-    test::{CROSS_ARCH1, CliTestContext, Scenario},
+    test::{CliTestContext, Scenario},
 };
 
 /// Empty dist server, rustup installed with no toolchain
 async fn setup_empty_installed() -> CliTestContext {
     let cx = CliTestContext::new(Scenario::Empty).await;
-    cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--no-modify-path",
-            "--default-toolchain",
-            "none",
-        ])
-        .await
-        .is_ok();
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
     cx
 }
 
 /// SimpleV3 dist server, rustup installed with default toolchain
 async fn setup_installed() -> CliTestContext {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config
-        .expect(["rustup-init", "-y", "--no-modify-path"])
-        .await
-        .is_ok();
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
     cx
 }
 
@@ -99,16 +87,7 @@ async fn install_creates_cargo_home() {
     let cx = CliTestContext::new(Scenario::Empty).await;
     fs::remove_dir_all(&cx.config.cargodir).unwrap();
     cx.config.rustupdir.remove().unwrap();
-    cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--no-modify-path",
-            "--default-toolchain",
-            "none",
-        ])
-        .await
-        .is_ok();
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
     assert!(cx.config.cargodir.exists());
 }
 
@@ -117,8 +96,6 @@ async fn install_creates_cargo_home() {
 #[tokio::test]
 async fn uninstall_deletes_bins() {
     let cx = setup_empty_installed().await;
-    // no-modify-path isn't needed here, as the test-dir-path isn't present
-    // in the registry, so the no-change code path will be triggered.
     cx.config
         .expect(["rustup", "self", "uninstall", "-y"])
         .await
@@ -376,13 +353,7 @@ async fn as_rustup_setup() {
     let cx = CliTestContext::new(Scenario::Empty).await;
     cx.config
         .expect_with_env(
-            [
-                "rustup-init",
-                "-y",
-                "--no-modify-path",
-                "--default-toolchain",
-                "none",
-            ],
+            ["rustup-init", "-y"],
             [("RUSTUP_FORCE_ARG0", &*format!("rustup-setup{EXE_SUFFIX}"))],
         )
         .await
@@ -392,34 +363,7 @@ async fn as_rustup_setup() {
 #[tokio::test]
 async fn reinstall_exact() {
     let cx = setup_empty_installed().await;
-    cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--no-update-default-toolchain",
-            "--no-modify-path",
-        ])
-        .await
-        .is_ok();
-}
-
-#[tokio::test]
-async fn reinstall_specifying_toolchain() {
-    let cx = setup_installed().await;
-    cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--default-toolchain=stable",
-            "--no-modify-path",
-        ])
-        .await
-        .is_ok();
-    cx.config
-        .expect(["rustup", "toolchain", "list"])
-        .await
-        .with_stdout(snapbox::str![""])
-        .is_ok();
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
 }
 
 #[tokio::test]
@@ -434,15 +378,7 @@ async fn reinstall_specifying_component() {
         .expect(["rustup", "component", "add", "rls"])
         .await
         .is_ok();
-    cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--default-toolchain=stable",
-            "--no-modify-path",
-        ])
-        .await
-        .is_ok();
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
     cx.config
         .expect(["rustup", "component", "list", "--installed"])
         .await
@@ -455,17 +391,9 @@ rls-[HOST_TUPLE]
 }
 
 #[tokio::test]
-async fn reinstall_specifying_different_toolchain() {
+async fn reinstall_does_not_install_a_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--default-toolchain=nightly",
-            "--no-modify-path",
-        ])
-        .await
-        .is_ok();
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
     cx.config
         .expect(["rustup", "toolchain", "list"])
         .await
@@ -474,47 +402,15 @@ async fn reinstall_specifying_different_toolchain() {
 }
 
 #[tokio::test]
-async fn install_sets_up_stable_unless_a_different_default_is_requested() {
-    let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--default-toolchain",
-            "nightly",
-            "--no-modify-path",
-        ])
-        .await
-        .is_ok();
-    cx.config
-        .expect(["rustup", "toolchain", "list"])
-        .await
-        .with_stdout(snapbox::str![""])
-        .is_ok();
-}
-
-#[tokio::test]
-async fn install_sets_up_stable_unless_there_is_already_a_default() {
+async fn reinstall_leaves_an_installed_toolchain() {
     let cx = setup_installed().await;
-    cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--default-toolchain",
-            "nightly",
-            "--no-modify-path",
-        ])
-        .await
-        .is_ok();
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
     cx.config.pin("nightly");
     cx.config
-        .expect(["rustup", "toolchain", "remove", "stable"])
+        .expect(["rustup", "toolchain", "uninstall", "stable"])
         .await
         .is_ok();
-    cx.config
-        .expect(["rustup-init", "-y", "--no-modify-path"])
-        .await
-        .is_ok();
+    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
     cx.config
         .expect(["rustc", "--version"])
         .await
@@ -537,7 +433,7 @@ nightly-[HOST_TUPLE] (active)
 async fn readline_no_stdin() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup-init", "--no-modify-path"])
+        .expect(["rustup-init"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -554,10 +450,7 @@ async fn rustup_init_works_with_weird_names() {
     let old = cx.config.exedir.join(format!("rustup-init{EXE_SUFFIX}"));
     let new = cx.config.exedir.join(format!("rustup-init(2){EXE_SUFFIX}"));
     fs::rename(old, new).unwrap();
-    cx.config
-        .expect(&["rustup-init(2)", "-y", "--no-modify-path"])
-        .await
-        .is_ok();
+    cx.config.expect(&["rustup-init(2)", "-y"]).await.is_ok();
     let rustup = cx.config.cargodir.join(format!("bin/rustup{EXE_SUFFIX}"));
     assert!(rustup.exists());
 }
@@ -568,10 +461,7 @@ async fn rls_proxy_set_up_after_install() {
 
     {
         let cx = cx.with_dist_dir(Scenario::SimpleV2);
-        cx.config
-            .expect(["rustup-init", "-y", "--no-modify-path"])
-            .await
-            .is_ok();
+        cx.config.expect(["rustup-init", "-y"]).await.is_ok();
         cx.config
             .expect(["rustup", "toolchain", "install", "stable"])
             .await
@@ -584,7 +474,7 @@ async fn rls_proxy_set_up_after_install() {
         .await
         .with_stderr(snapbox::str![[r#"
 error: 'rls[EXE]' is not installed for the toolchain 'stable-[HOST_TUPLE]'.
-help: run `rustup component add --toolchain stable-[HOST_TUPLE] rls` to install it
+help: run `rustup +stable-[HOST_TUPLE] component add rls` to install it
 
 "#]])
         .is_err();
@@ -596,46 +486,10 @@ help: run `rustup component add --toolchain stable-[HOST_TUPLE] rls` to install 
 }
 
 #[tokio::test]
-async fn install_with_components_and_targets() {
-    let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config
-        .expect([
-            "rustup-init",
-            "--default-toolchain",
-            "nightly",
-            "-y",
-            "-c",
-            "rls",
-            "-t",
-            CROSS_ARCH1,
-            "--no-modify-path",
-        ])
-        .await
-        .is_ok();
-    cx.config
-        .expect(["rustup", "toolchain", "list"])
-        .await
-        .with_stdout(snapbox::str![""])
-        .with_stderr(snapbox::str![[r#"
-info: no installed toolchains
-warn: no toolchain installed
-help: run 'rustup toolchain install stable' to download the latest stable release of Rust, then name it in rust-toolchain.toml
-
-"#]])
-        .is_ok();
-}
-
-#[tokio::test]
 async fn install_minimal_profile() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect([
-            "rustup-init",
-            "-y",
-            "--profile",
-            "minimal",
-            "--no-modify-path",
-        ])
+        .expect(["rustup-init", "-y", "--profile", "minimal"])
         .await
         .is_ok();
     cx.config.pin("stable");

@@ -385,21 +385,9 @@ fn write_file<P: AsRef<Path>, C: AsRef<[u8]>>(path: P, contents: C, mode: u32) -
         opts.mode(mode);
     }
     let path = path.as_ref();
-    let path_display = format!("{}", path.display());
-    let mut f = {
-        trace_scoped!("creat", "name": path_display);
-        opts.write(true).create(true).truncate(true).open(path)?
-    };
-    let contents = contents.as_ref();
-    let len = contents.len();
-    {
-        trace_scoped!("write", "name": path_display, "len": len);
-        f.write_all(contents)?;
-    }
-    {
-        trace_scoped!("close", "name:": path_display);
-        drop(f);
-    }
+    let mut f = opts.write(true).create(true).truncate(true).open(path)?;
+    f.write_all(contents.as_ref())?;
+    drop(f);
     Ok(())
 }
 
@@ -417,11 +405,7 @@ fn write_file_incremental<P: AsRef<Path>, F: Fn(usize)>(
         opts.mode(mode);
     }
     let path = path.as_ref();
-    let path_display = format!("{}", path.display());
-    let mut f = {
-        trace_scoped!("creat", "name": path_display);
-        opts.write(true).create(true).truncate(true).open(path)?
-    };
+    let mut f = opts.write(true).create(true).truncate(true).open(path)?;
     if let IncrementalFile::ThreadedReceiver(recv) = content_callback {
         loop {
             // We unwrap here because the documented only reason for recv to fail is a close by the sender, which is reading
@@ -430,12 +414,10 @@ fn write_file_incremental<P: AsRef<Path>, F: Fn(usize)>(
             let len = contents.len();
             // Length 0 vector is used for clean EOF signalling.
             if len == 0 {
-                trace_scoped!("EOF_chunk", "name": path_display, "len": len);
                 drop(contents);
                 chunk_complete_callback(len);
                 break;
             } else {
-                trace_scoped!("write_segment", "name": path_display, "len": len);
                 f.write_all(&contents)?;
                 drop(contents);
                 chunk_complete_callback(len);
@@ -444,17 +426,11 @@ fn write_file_incremental<P: AsRef<Path>, F: Fn(usize)>(
     } else {
         unreachable!();
     }
-    {
-        trace_scoped!("close", "name:": path_display);
-        drop(f);
-    }
+    drop(f);
     Ok(())
 }
 
 fn create_dir<P: AsRef<Path>>(path: P) -> io::Result<()> {
-    let path = path.as_ref();
-    let path_display = format!("{}", path.display());
-    trace_scoped!("create_dir", "name": path_display);
     std::fs::create_dir(path)
 }
 
