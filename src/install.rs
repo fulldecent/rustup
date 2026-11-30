@@ -7,7 +7,7 @@ use tracing::debug;
 use crate::{
     config::Cfg,
     dist::{DistOptions, manifest::ManifestWithHash, prefix::InstallPrefix},
-    errors::RustupError,
+    errors::RustoverError,
     toolchain::{CustomToolchainName, ToolchainNameExt as _, ToolchainNameOrPath},
     utils,
 };
@@ -90,7 +90,7 @@ impl InstallMethod<'_, '_> {
 
         // Final check, to ensure we're installed
         if !toolchain.exists(cfg)? {
-            return Err(RustupError::ToolchainNotInstallable(toolchain.to_string()).into());
+            return Err(RustoverError::ToolchainNotInstallable(toolchain.to_string()).into());
         }
 
         match &status {

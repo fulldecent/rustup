@@ -1,12 +1,12 @@
-//! The installer copies the rustup binary and leaves shell rc files and PATH alone.
+//! The installer copies the rustover binary and leaves shell rc files and PATH alone.
 
-const INIT_NONE: [&str; 2] = ["rustup-init", "-y"];
+const INIT_NONE: [&str; 2] = ["rustover-init", "-y"];
 
 #[cfg(unix)]
 mod unix {
     use std::fs;
 
-    use rustup::{
+    use rustover::{
         test::{CliTestContext, Scenario},
         utils::raw,
     };
@@ -28,7 +28,7 @@ mod unix {
         assert!(
             cx.config
                 .cargodir
-                .join(format!("bin/rustup{}", std::env::consts::EXE_SUFFIX))
+                .join(format!("bin/rustover{}", std::env::consts::EXE_SUFFIX))
                 .exists()
         );
         assert!(
@@ -39,7 +39,7 @@ mod unix {
         );
 
         cx.config
-            .expect(["rustup", "self", "uninstall", "-y"])
+            .expect(["rustover", "self", "uninstall", "-y"])
             .await
             .is_ok();
         assert_eq!(fs::read_to_string(&profile).unwrap(), "echo hi\n");
@@ -48,7 +48,7 @@ mod unix {
 
 #[cfg(windows)]
 mod windows {
-    use rustup::test::{CliTestContext, Scenario, get_path};
+    use rustover::test::{CliTestContext, Scenario, get_path};
 
     use super::INIT_NONE;
 
@@ -62,7 +62,7 @@ mod windows {
         assert!(get_path(test_id).unwrap().is_none());
 
         cx.config
-            .expect(["rustup", "self", "uninstall", "-y"])
+            .expect(["rustover", "self", "uninstall", "-y"])
             .await
             .is_ok();
         assert!(get_path(test_id).unwrap().is_none());

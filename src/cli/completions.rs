@@ -4,12 +4,12 @@ use clap::CommandFactory;
 use clap_complete::{ArgValueCandidates, engine::CompletionCandidate};
 
 use crate::{
-    cli::rustup_mode::Rustup,
+    cli::rustover_mode::Rustover,
     config::Cfg,
     toolchain::{ChannelToolchain, ToolchainName, ToolchainNameOrPath},
 };
 
-pub(super) fn rustup_command(cfg: &Cfg<'_>) -> clap::Command {
+pub(super) fn rustover_command(cfg: &Cfg<'_>) -> clap::Command {
     let mut toolchains = cfg.list_toolchains(true).unwrap_or_default();
     toolchains.sort();
 
@@ -45,7 +45,7 @@ pub(super) fn rustup_command(cfg: &Cfg<'_>) -> clap::Command {
         .and_then(|dist| dist.toolchain.installed_targets().ok())
         .unwrap_or_default();
 
-    Rustup::command()
+    Rustover::command()
         .mut_arg("+toolchain", move |arg| {
             arg.add(ArgValueCandidates::new(move || {
                 toolchains
@@ -88,11 +88,11 @@ mod tests {
         fs,
     };
 
-    use super::rustup_command;
+    use super::rustover_command;
     use crate::{config::Cfg, process::TestProcess};
 
     fn complete(cfg: &Cfg<'_>, args: &[&str], index: usize) -> Vec<String> {
-        let mut command = rustup_command(cfg);
+        let mut command = rustover_command(cfg);
         clap_complete::engine::complete(
             &mut command,
             args.iter().map(OsString::from).collect(),
@@ -107,15 +107,15 @@ mod tests {
 
     #[test]
     fn dynamic_completion_distinguishes_toolchains_and_subcommands() {
-        let (rustup_home, process) = completion_cfg();
-        fs::create_dir_all(rustup_home.path().join("toolchains/custom")).unwrap();
-        let cfg = Cfg::from_env(rustup_home.path().to_owned(), true, false, &process).unwrap();
+        let (rustover_home, process) = completion_cfg();
+        fs::create_dir_all(rustover_home.path().join("toolchains/custom")).unwrap();
+        let cfg = Cfg::from_env(rustover_home.path().to_owned(), true, false, &process).unwrap();
 
-        assert_eq!(complete(&cfg, &["rustup", "+cus"], 1), ["+custom"]);
+        assert_eq!(complete(&cfg, &["rustover", "+cus"], 1), ["+custom"]);
 
         for (args, index) in [
-            (&["rustup", "component", ""][..], 2),
-            (&["rustup", "+custom", "component", ""][..], 3),
+            (&["rustover", "component", ""][..], 2),
+            (&["rustover", "+custom", "component", ""][..], 3),
         ] {
             let candidates = complete(&cfg, args, index);
             let candidates = candidates
@@ -139,39 +139,39 @@ mod tests {
 
     #[test]
     fn dynamic_completion_target_add_offers_all_keyword() {
-        let (rustup_home, process) = completion_cfg();
-        let cfg = Cfg::from_env(rustup_home.path().to_owned(), true, false, &process).unwrap();
+        let (rustover_home, process) = completion_cfg();
+        let cfg = Cfg::from_env(rustover_home.path().to_owned(), true, false, &process).unwrap();
 
-        let candidates = complete(&cfg, &["rustup", "target", "add", ""], 3);
+        let candidates = complete(&cfg, &["rustover", "target", "add", ""], 3);
         assert!(candidates.contains(&"all".to_owned()));
     }
 
     #[test]
     fn dynamic_completion_target_add_prefix_filters_all() {
-        let (rustup_home, process) = completion_cfg();
-        let cfg = Cfg::from_env(rustup_home.path().to_owned(), true, false, &process).unwrap();
+        let (rustover_home, process) = completion_cfg();
+        let cfg = Cfg::from_env(rustover_home.path().to_owned(), true, false, &process).unwrap();
 
         // "al" prefix matches only "all"
-        let candidates = complete(&cfg, &["rustup", "target", "add", "al"], 3);
+        let candidates = complete(&cfg, &["rustover", "target", "add", "al"], 3);
         assert_eq!(candidates, ["all"]);
 
-        let candidates = complete(&cfg, &["rustup", "target", "add", "x86"], 3);
+        let candidates = complete(&cfg, &["rustover", "target", "add", "x86"], 3);
         assert!(!candidates.contains(&"all".to_owned()));
     }
 
     #[test]
     fn dynamic_completion_target_add_does_not_bleed_into_other_subcmds() {
-        let (rustup_home, process) = completion_cfg();
-        let cfg = Cfg::from_env(rustup_home.path().to_owned(), true, false, &process).unwrap();
+        let (rustover_home, process) = completion_cfg();
+        let cfg = Cfg::from_env(rustover_home.path().to_owned(), true, false, &process).unwrap();
 
-        let candidates = complete(&cfg, &["rustup", "target", "remove", ""], 3);
+        let candidates = complete(&cfg, &["rustover", "target", "remove", ""], 3);
         assert!(!candidates.contains(&"all".to_owned()));
     }
 
     #[test]
     fn dynamic_completion_target_remove() {
-        let (rustup_home, process) = completion_cfg();
-        let manifest_dir = rustup_home.path().join(MANIFEST_DIR);
+        let (rustover_home, process) = completion_cfg();
+        let manifest_dir = rustover_home.path().join(MANIFEST_DIR);
         fs::create_dir_all(&manifest_dir).unwrap();
         fs::write(
             manifest_dir.join("components"),
@@ -181,23 +181,23 @@ mod tests {
         )
         .unwrap();
 
-        let cfg = Cfg::from_env(rustup_home.path().to_owned(), true, false, &process).unwrap();
+        let cfg = Cfg::from_env(rustover_home.path().to_owned(), true, false, &process).unwrap();
         fs::write(
-            rustup_home.path().join("rust-toolchain.toml"),
+            rustover_home.path().join("rust-toolchain.toml"),
             format!("[toolchain]\nchannel = \"{TOOLCHAIN}\"\n"),
         )
         .unwrap();
 
         assert_eq!(
-            complete(&cfg, &["rustup", "target", "remove", "x86_64"], 3),
+            complete(&cfg, &["rustover", "target", "remove", "x86_64"], 3),
             ["x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl"]
         );
     }
 
     #[test]
     fn dynamic_completion_target_add_offers_real_targets() {
-        let (rustup_home, process) = completion_cfg();
-        let manifest_dir = rustup_home.path().join(MANIFEST_DIR);
+        let (rustover_home, process) = completion_cfg();
+        let manifest_dir = rustover_home.path().join(MANIFEST_DIR);
         fs::create_dir_all(&manifest_dir).unwrap();
         fs::write(
             manifest_dir.join("multirust-channel-manifest.toml"),
@@ -205,30 +205,30 @@ mod tests {
         )
         .unwrap();
 
-        let cfg = Cfg::from_env(rustup_home.path().to_owned(), true, false, &process).unwrap();
+        let cfg = Cfg::from_env(rustover_home.path().to_owned(), true, false, &process).unwrap();
 
-        let candidates = complete(&cfg, &["rustup", "target", "add", ""], 3);
+        let candidates = complete(&cfg, &["rustover", "target", "add", ""], 3);
 
         assert!(candidates.contains(&"aarch64-unknown-linux-gnu".to_owned()));
         assert!(candidates.contains(&"x86_64-unknown-linux-musl".to_owned()));
         assert!(candidates.contains(&"x86_64-unknown-linux-gnu".to_owned()));
         assert!(candidates.contains(&"all".to_owned()));
 
-        let candidates = complete(&cfg, &["rustup", "target", "add", "aarch64"], 3);
+        let candidates = complete(&cfg, &["rustover", "target", "add", "aarch64"], 3);
         assert_eq!(candidates, ["aarch64-unknown-linux-gnu"]);
     }
 
-    /// Creates a bare rustup home with no toolchains installed.
+    /// Creates a bare rustover home with no toolchains installed.
     /// Used by completion tests to verify the completer is robust
     /// and to set up a base environment for further customisation.
     fn completion_cfg() -> (tempfile::TempDir, crate::process::Process) {
-        let rustup_home = tempfile::tempdir().unwrap();
+        let rustover_home = tempfile::tempdir().unwrap();
         let vars = HashMap::from([(
-            "RUSTUP_HOME".to_owned(),
-            rustup_home.path().display().to_string(),
+            "RUSTOVER_HOME".to_owned(),
+            rustover_home.path().display().to_string(),
         )]);
-        let process = TestProcess::new(rustup_home.path(), &["rustup"], vars, "").process;
-        (rustup_home, process)
+        let process = TestProcess::new(rustover_home.path(), &["rustover"], vars, "").process;
+        (rustover_home, process)
     }
 
     const TOOLCHAIN: &str = "stable-x86_64-unknown-linux-gnu";

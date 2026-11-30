@@ -40,14 +40,14 @@ pub struct DistContext {
 
 impl DistContext {
     pub fn new(mock: Option<MockInstallerBuilder>) -> anyhow::Result<Self> {
-        let pkg_dir = tempfile::Builder::new().prefix("rustup").tempdir()?;
+        let pkg_dir = tempfile::Builder::new().prefix("rustover").tempdir()?;
         if let Some(mock) = mock {
             mock.build(pkg_dir.path());
         }
 
-        let inst_dir = tempfile::Builder::new().prefix("rustup").tempdir()?;
+        let inst_dir = tempfile::Builder::new().prefix("rustover").tempdir()?;
         let prefix = InstallPrefix::from(inst_dir.path().to_owned());
-        let tmp_dir = tempfile::Builder::new().prefix("rustup").tempdir()?;
+        let tmp_dir = tempfile::Builder::new().prefix("rustover").tempdir()?;
 
         Ok(Self {
             pkg_dir,
@@ -691,7 +691,7 @@ impl MockDistServer {
 
         fs::create_dir_all(&archive_dir).unwrap();
 
-        let tmpdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+        let tmpdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
 
         let workdir = tmpdir.path().join("work");
         let installer_name = if target_package.target != "*" {

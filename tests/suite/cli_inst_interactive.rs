@@ -2,7 +2,7 @@
 
 use std::{env::consts::EXE_SUFFIX, fs, io::Write, process::Stdio};
 
-use rustup::{
+use rustover::{
     test::{
         Assert, CROSS_ARCH1, CliTestContext, Config, SanitizedOutput, Scenario, this_host_tuple,
     },
@@ -44,8 +44,8 @@ fn run_input_with_env(config: &Config, args: &[&str], input: &str, env: &[(&str,
 async fn update() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
 
-    run_input(&cx.config, &["rustup-init"], "\n\n");
-    run_input(&cx.config, &["rustup-init"], "\n\n").is_ok();
+    run_input(&cx.config, &["rustover-init"], "\n\n");
+    run_input(&cx.config, &["rustover-init"], "\n\n").is_ok();
 }
 
 // Testing that the right number of blank lines are printed after the
@@ -63,7 +63,7 @@ async fn smoke_case_install_no_modify_path() {
     // before printing $toolchain installed
     run_input_with_env(
         &cx.config,
-        &["rustup-init"],
+        &["rustover-init"],
         "\n\n",
         &[
             ("PATH", cx.config.exedir.to_str().unwrap()),
@@ -72,7 +72,7 @@ async fn smoke_case_install_no_modify_path() {
     )
     .with_stdout(snapbox::str![[r#"
 ...
-This copies the rustup binary into place and records install metadata.
+This copies the rustover binary into place and records install metadata.
 ...
     default host tuple: [HOST_TUPLE]
                profile: default
@@ -82,7 +82,7 @@ This copies the rustup binary into place and records install metadata.
 3) Cancel installation
 >
 
-rustup is installed
+rustover is installed
 ...
 "#]])
     .is_ok();
@@ -99,7 +99,7 @@ async fn smoke_case_install_with_path_install() {
 
     run_input_with_env(
         &cx.config,
-        &["rustup-init"],
+        &["rustover-init"],
         "\n\n",
         &[
             ("PATH", cx.config.exedir.to_str().unwrap()),
@@ -109,7 +109,7 @@ async fn smoke_case_install_with_path_install() {
     .is_ok()
     .with_stdout(snapbox::str![[r#"
 ...
-rustup is installed
+rustover is installed
 ...
 "#]]);
     if cfg!(unix) {
@@ -121,13 +121,13 @@ rustup is installed
 #[tokio::test]
 async fn blank_lines_around_stderr_log_output_update() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
-    run_input(&cx.config, &["rustup-init"], "\n\n").with_stdout(snapbox::str![[r#"
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
+    run_input(&cx.config, &["rustover-init"], "\n\n").with_stdout(snapbox::str![[r#"
 ...
 3) Cancel installation
 >
 
-rustup is installed
+rustover is installed
 ...
 "#]]);
 }
@@ -135,7 +135,7 @@ rustup is installed
 #[tokio::test]
 async fn installer_shows_default_host_tuple() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init"], "2\n").with_stdout(snapbox::str![[r#"
+    run_input(&cx.config, &["rustover-init"], "2\n").with_stdout(snapbox::str![[r#"
 ...
 Default host tuple? [[HOST_TUPLE]]
 ...
@@ -145,7 +145,7 @@ Default host tuple? [[HOST_TUPLE]]
 #[tokio::test]
 async fn installer_shows_default_profile() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init"], "2\n\n\n").with_stdout(snapbox::str![[r#"
+    run_input(&cx.config, &["rustover-init"], "2\n\n\n").with_stdout(snapbox::str![[r#"
 ...
 Profile (which tools and data to install)? (minimal/default/complete) [default]
 ...
@@ -155,7 +155,7 @@ Profile (which tools and data to install)? (minimal/default/complete) [default]
 #[tokio::test]
 async fn installer_shows_default_profile_when_set_in_args() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init", "--profile=minimal"], "2\n\n\n").with_stdout(
+    run_input(&cx.config, &["rustover-init", "--profile=minimal"], "2\n\n\n").with_stdout(
         snapbox::str![[r#"
 ...
 Profile (which tools and data to install)? (minimal/default/complete) [minimal]
@@ -167,21 +167,21 @@ Profile (which tools and data to install)? (minimal/default/complete) [minimal]
 #[tokio::test]
 async fn user_says_nope() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init"], "n\n\n").is_ok();
+    run_input(&cx.config, &["rustover-init"], "n\n\n").is_ok();
     assert!(!cx.config.cargodir.join("bin").exists());
 }
 
 #[tokio::test]
 async fn with_no_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init"], "\n\n").is_ok();
+    run_input(&cx.config, &["rustover-init"], "\n\n").is_ok();
 
     cx.config
-        .expect(["rustup", "show"])
+        .expect(["rustover", "show"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-error: rustup could not choose a version of rustup to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+error: rustover could not choose a version of rustover to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
 ...
 "#]])
         .is_err();
@@ -190,18 +190,18 @@ error: rustup could not choose a version of rustup to run, because one wasn't sp
 #[tokio::test]
 async fn with_no_toolchain_doesnt_hang() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init"], "\n\n").is_ok();
+    run_input(&cx.config, &["rustover-init"], "\n\n").is_ok();
 
-    cx.config.expect(["rustup", "check"]).await.is_ok();
+    cx.config.expect(["rustover", "check"]).await.is_ok();
 }
 
 #[tokio::test]
 async fn with_no_toolchain_doesnt_hang_with_concurrent_downloads_override() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init"], "\n\n").is_ok();
+    run_input(&cx.config, &["rustover-init"], "\n\n").is_ok();
 
     cx.config
-        .expect_with_env(["rustup", "check"], [("RUSTUP_CONCURRENT_DOWNLOADS", "2")])
+        .expect_with_env(["rustover", "check"], [("RUSTOVER_CONCURRENT_DOWNLOADS", "2")])
         .await
         .is_ok();
 }
@@ -209,14 +209,14 @@ async fn with_no_toolchain_doesnt_hang_with_concurrent_downloads_override() {
 #[tokio::test]
 async fn set_nightly_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init"], "2\n\n\n\n").is_ok();
+    run_input(&cx.config, &["rustover-init"], "2\n\n\n\n").is_ok();
 
     cx.config
-        .expect(["rustup", "show"])
+        .expect(["rustover", "show"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-error: rustup could not choose a version of rustup to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+error: rustover could not choose a version of rustover to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
 ...
 "#]])
         .is_err();
@@ -225,7 +225,7 @@ error: rustup could not choose a version of rustup to run, because one wasn't sp
 #[tokio::test]
 async fn set_no_modify_path() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init"], "\n\n").is_ok();
+    run_input(&cx.config, &["rustover-init"], "\n\n").is_ok();
 
     if cfg!(unix) {
         assert!(!cx.config.homedir.join(".profile").exists());
@@ -235,14 +235,14 @@ async fn set_no_modify_path() {
 #[tokio::test]
 async fn set_nightly_toolchain_and_unset() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init"], "2\n\n\n\n").is_ok();
+    run_input(&cx.config, &["rustover-init"], "2\n\n\n\n").is_ok();
 
     cx.config
-        .expect(["rustup", "show"])
+        .expect(["rustover", "show"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-error: rustup could not choose a version of rustup to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+error: rustover could not choose a version of rustover to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
 ...
 "#]])
         .is_err();
@@ -251,7 +251,7 @@ error: rustup could not choose a version of rustup to run, because one wasn't sp
 #[tokio::test]
 async fn user_says_nope_after_advanced_install() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    run_input(&cx.config, &["rustup-init"], "2\n\n\nn\n").is_ok();
+    run_input(&cx.config, &["rustover-init"], "2\n\n\nn\n").is_ok();
     assert!(!cx.config.cargodir.join("bin").exists());
 }
 
@@ -262,7 +262,7 @@ async fn install_forces_and_skips_rls() {
 
     run_input(
         &cx.config,
-        &["rustup-init", "--profile", "complete"],
+        &["rustover-init", "--profile", "complete"],
         "\n\n",
     )
     .is_ok();
@@ -272,12 +272,12 @@ async fn install_forces_and_skips_rls() {
 async fn test_warn_if_complete_profile_is_used() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup-init", "-y", "--profile", "complete"])
+        .expect(["rustover-init", "-y", "--profile", "complete"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
 warn: downloading with the `complete` profile is deprecated
-help: consider switching to the `default` profile with `rustup set profile default`
+help: consider switching to the `default` profile with `rustover set profile default`
 ...
 "#]])
         .is_ok();
@@ -286,10 +286,10 @@ help: consider switching to the `default` profile with `rustup set profile defau
 #[tokio::test]
 async fn installing_when_already_installed_updates_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
-    run_input(&cx.config, &["rustup-init"], "\n\n").with_stdout(snapbox::str![[r#"
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
+    run_input(&cx.config, &["rustover-init"], "\n\n").with_stdout(snapbox::str![[r#"
 ...
-rustup is installed
+rustover is installed
 ...
 "#]]);
 }
@@ -308,9 +308,9 @@ async fn install_stops_if_rustc_exists() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup-init", "-y"],
+            ["rustover-init", "-y"],
             [
-                ("RUSTUP_INIT_SKIP_PATH_CHECK", "no"),
+                ("RUSTOVER_INIT_SKIP_PATH_CHECK", "no"),
                 ("PATH", temp_dir_path),
             ],
         )
@@ -332,9 +332,9 @@ async fn install_stops_if_cargo_exists() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup-init", "-y"],
+            ["rustover-init", "-y"],
             [
-                ("RUSTUP_INIT_SKIP_PATH_CHECK", "no"),
+                ("RUSTOVER_INIT_SKIP_PATH_CHECK", "no"),
                 ("PATH", temp_dir_path),
             ],
         )
@@ -356,9 +356,9 @@ async fn with_no_prompt_install_succeeds_if_rustc_exists() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup-init", "-y"],
+            ["rustover-init", "-y"],
             [
-                ("RUSTUP_INIT_SKIP_PATH_CHECK", "no"),
+                ("RUSTOVER_INIT_SKIP_PATH_CHECK", "no"),
                 ("PATH", temp_dir_path),
             ],
         )
@@ -370,7 +370,7 @@ async fn with_no_prompt_install_succeeds_if_rustc_exists() {
 #[tokio::test]
 async fn install_non_installable_toolchain() {
     let cx = CliTestContext::new(Scenario::Unavailable).await;
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
 }
 
 #[tokio::test]
@@ -396,17 +396,17 @@ version = "12""#,
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup-init", "-y"],
+            ["rustover-init", "-y"],
             [
-                ("RUSTUP_INIT_SKIP_PATH_CHECK", "no"),
-                ("RUSTUP_HOME", temp_dir_path),
+                ("RUSTOVER_INIT_SKIP_PATH_CHECK", "no"),
+                ("RUSTOVER_HOME", temp_dir_path),
             ],
         )
         .await
         .is_ok()
         .with_stderr(snapbox::str![[r#"
 ...
-warn: it looks like you have an existing rustup settings file at:
+warn: it looks like you have an existing rustover settings file at:
 ...
 "#]]);
 }
@@ -424,7 +424,7 @@ async fn install_warns_if_default_linker_missing() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup-init", "-y"],
+            ["rustover-init", "-y"],
             [("PATH", temp_dir_path)], // override PATH to hide system `cc`
         )
         .await
@@ -438,17 +438,17 @@ warn: many Rust crates require a system C toolchain to build
 }
 
 #[tokio::test]
-async fn install_rejection_leaves_rustupdir_untouched() {
+async fn install_rejection_leaves_rustoverdir_untouched() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
 
-    let rustupdir = &cx.config.rustupdir.rustupdir;
-    let settings_file = &rustupdir.join("settings.toml");
-    fs::remove_dir_all(rustupdir).unwrap();
+    let rustoverdir = &cx.config.rustoverdir.rustoverdir;
+    let settings_file = &rustoverdir.join("settings.toml");
+    fs::remove_dir_all(rustoverdir).unwrap();
 
-    run_input(&cx.config, &["rustup-init"], "3\n")
+    run_input(&cx.config, &["rustover-init"], "3\n")
         .with_stdout(snapbox::str![[r#"
 ...
-This copies the rustup binary into place and records install metadata.
+This copies the rustover binary into place and records install metadata.
 ...
     default host tuple: [HOST_TUPLE]
                profile: default
@@ -462,7 +462,7 @@ This copies the rustup binary into place and records install metadata.
         .is_ok();
 
     assert!(!settings_file.exists());
-    assert!(!rustupdir.exists());
+    assert!(!rustoverdir.exists());
 }
 
 // https://github.com/rust-lang/rustup/issues/3651#issuecomment-5058868560
@@ -470,36 +470,36 @@ This copies the rustup binary into place and records install metadata.
 async fn install_defaults_to_default_host() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
 
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
 
-    let settings = fs::read_to_string(cx.config.rustupdir.join("settings.toml")).unwrap();
+    let settings = fs::read_to_string(cx.config.rustoverdir.join("settings.toml")).unwrap();
     assert!(settings.contains(&format!("default_host_tuple = \"{}\"", this_host_tuple())));
 
     cx.config
-        .expect(["rustup", "show"])
+        .expect(["rustover", "show"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-error: rustup could not choose a version of rustup to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+error: rustover could not choose a version of rustover to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
 ...
 "#]])
         .is_err();
 
     cx.config
-        .expect(["rustup", "set", "default-host", CROSS_ARCH1])
+        .expect(["rustover", "set", "default-host", CROSS_ARCH1])
         .await
         .is_ok()
         .with_stdout(snapbox::str![[r#""#]]);
 
-    let settings = fs::read_to_string(cx.config.rustupdir.join("settings.toml")).unwrap();
+    let settings = fs::read_to_string(cx.config.rustoverdir.join("settings.toml")).unwrap();
     assert!(settings.contains(&format!("default_host_tuple = \"{CROSS_ARCH1}\"")));
 
     cx.config
-        .expect_with_env(["rustup", "show"], [("RUSTUP_AUTO_INSTALL", "0")])
+        .expect_with_env(["rustover", "show"], [("RUSTOVER_AUTO_INSTALL", "0")])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-error: rustup could not choose a version of rustup to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+error: rustover could not choose a version of rustover to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
 ...
 "#]])
         .is_err();

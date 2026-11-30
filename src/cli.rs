@@ -9,6 +9,6 @@ mod job;
 mod markdown;
 mod style;
 pub mod proxy_mode;
-pub mod rustup_mode;
+pub mod rustover_mode;
 pub mod self_update;
 pub mod setup_mode;

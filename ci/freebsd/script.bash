@@ -18,9 +18,9 @@ echo "Prep cargo dirs"
 mkdir -p ~/.cargo/{registry,git}
 
 echo "========="
-echo "Install Rustup using ./rustup-init.sh"
+echo "Install Rustover using ./rustover-init.sh"
 
-sh rustup-init.sh --default-toolchain=stable --profile=minimal -y
+sh rustover-init.sh --default-toolchain=stable --profile=minimal -y
 # It's the equivalent of `source`
 # shellcheck source=src/cli/self_update/env.sh
 source "$HOME"/.cargo/env
@@ -28,8 +28,8 @@ source "$HOME"/.cargo/env
 echo "========="
 echo "Ensure we have the components we need"
 
-rustup component add rustfmt
-rustup component add clippy
+rustover component add rustfmt
+rustover component add clippy
 
 echo "========="
 echo "Run the freebsd check"

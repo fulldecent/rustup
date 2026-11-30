@@ -15,7 +15,7 @@ pub(crate) fn anti_sudo_check(
         let fallback = || (false, PathBuf::new(), PathBuf::new());
         // test runner should set this, nothing else
         if process
-            .var_os("RUSTUP_INIT_SKIP_SUDO_CHECK")
+            .var_os("RUSTOVER_INIT_SKIP_SUDO_CHECK")
             .is_some_and(|s| s == "yes")
         {
             return fallback();

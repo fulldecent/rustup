@@ -1635,7 +1635,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustup"
+name = "rustover"
 version = "1.30.0"
 dependencies = [
  "anstream",

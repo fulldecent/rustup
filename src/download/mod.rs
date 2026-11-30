@@ -21,8 +21,8 @@ use tracing::debug;
 use url::Url;
 
 #[cfg(not(target_os = "android"))]
-use crate::anchors::RUSTUP_TRUST_ANCHORS;
-use crate::{dist::download::DownloadStatus, errors::RustupError, process::Process};
+use crate::anchors::RUSTOVER_TRUST_ANCHORS;
+use crate::{dist::download::DownloadStatus, errors::RustoverError, process::Process};
 
 #[cfg(test)]
 mod tests;
@@ -49,10 +49,10 @@ impl TryFrom<&Process> for DownloadOptions {
     type Error = anyhow::Error;
 
     fn try_from(process: &Process) -> Result<Self, Self::Error> {
-        let timeout = Duration::from_secs(match process.var("RUSTUP_DOWNLOAD_TIMEOUT") {
+        let timeout = Duration::from_secs(match process.var("RUSTOVER_DOWNLOAD_TIMEOUT") {
             Ok(s) => NonZero::from_str(&s)
                 .context(
-                    "invalid value in RUSTUP_DOWNLOAD_TIMEOUT -- must be a natural number greater than zero",
+                    "invalid value in RUSTOVER_DOWNLOAD_TIMEOUT -- must be a natural number greater than zero",
                 )?
                 .get(),
             Err(_) => 180,
@@ -123,12 +123,12 @@ impl<'a> Download<'a> {
 
         Err(e).with_context(|| {
             if is_client_error {
-                RustupError::DownloadNotExists {
+                RustoverError::DownloadNotExists {
                     url: self.url.clone(),
                     path: self.path.to_path_buf(),
                 }
             } else {
-                RustupError::DownloadingFile {
+                RustoverError::DownloadingFile {
                     url: self.url.clone(),
                     path: self.path.to_path_buf(),
                 }
@@ -213,7 +213,7 @@ impl<'a> Download<'a> {
                 .to_file_path()
                 .map_err(|_| DownloadError::Message(format!("bogus file url: '{url}'")))?;
             if !src.is_file() {
-                // Because some of rustup's logic depends on checking
+                // Because some of rustover's logic depends on checking
                 // the error when a downloaded file doesn't exist, make
                 // the file case return the same error value as the
                 // network case.
@@ -299,7 +299,7 @@ pub(crate) fn should_keep_partial(err: &anyhow::Error) -> bool {
 
 /// User agent header value for HTTP request.
 /// See: https://github.com/rust-lang/rustup/issues/2860.
-const REQWEST_USER_AGENT: &str = concat!("rustup/", env!("CARGO_PKG_VERSION"), " (reqwest; rustls)");
+const REQWEST_USER_AGENT: &str = concat!("rustover/", env!("CARGO_PKG_VERSION"), " (reqwest; rustls)");
 
 fn client_generic() -> ClientBuilder {
     Client::builder()
@@ -320,7 +320,7 @@ fn rustls_client(timeout: Duration) -> Result<&'static Client, DownloadError> {
     let provider = Arc::new(aws_lc_rs::default_provider());
     #[cfg(not(target_os = "android"))]
     let result =
-        Verifier::new_with_extra_roots(RUSTUP_TRUST_ANCHORS.iter().cloned(), provider.clone());
+        Verifier::new_with_extra_roots(RUSTOVER_TRUST_ANCHORS.iter().cloned(), provider.clone());
     #[cfg(target_os = "android")]
     let result = Verifier::new(provider.clone());
     let verifier = result.map_err(DownloadError::PlatformVerifierInit)?;

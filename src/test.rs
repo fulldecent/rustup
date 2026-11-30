@@ -35,7 +35,7 @@ pub(crate) fn test_id() -> String {
 }
 
 #[cfg(windows)]
-pub use crate::cli::self_update::{RUSTUP_REGISTRY_TEST_ID, RegistryValueId, USER_PATH, get_path};
+pub use crate::cli::self_update::{RUSTOVER_REGISTRY_TEST_ID, RegistryValueId, USER_PATH, get_path};
 
 mod clitools;
 pub use clitools::{
@@ -48,7 +48,7 @@ pub(super) mod mock;
 pub use mock::{MockComponentBuilder, MockFile, MockInstallerBuilder};
 
 pub fn checkpoint_path(test_root: &Path, name: &str) -> PathBuf {
-    test_root.join(format!("rustup-checkpoint-{name}"))
+    test_root.join(format!("rustover-checkpoint-{name}"))
 }
 
 // Things that can have environment variables applied to them.
@@ -217,39 +217,39 @@ macro_rules! for_host {
 }
 
 #[derive(Clone, Debug)]
-/// The smallest form of test isolation: an isolated RUSTUP_HOME, for codepaths
+/// The smallest form of test isolation: an isolated RUSTOVER_HOME, for codepaths
 /// that read and write config files but do not invoke processes, download data
 /// etc.
-pub struct RustupHome {
-    pub rustupdir: PathBuf,
+pub struct RustoverHome {
+    pub rustoverdir: PathBuf,
 }
 
-impl RustupHome {
+impl RustoverHome {
     pub(super) fn apply<E: Env>(&self, e: &mut E) {
-        e.env("RUSTUP_HOME", self.rustupdir.to_string_lossy().to_string())
+        e.env("RUSTOVER_HOME", self.rustoverdir.to_string_lossy().to_string())
     }
 
     pub fn has<P: AsRef<Path>>(&self, path: P) -> bool {
-        self.rustupdir.join(path).exists()
+        self.rustoverdir.join(path).exists()
     }
 
     pub fn join<P: AsRef<Path>>(&self, path: P) -> PathBuf {
-        self.rustupdir.join(path)
+        self.rustoverdir.join(path)
     }
 
     pub(super) fn new_in<P: AsRef<Path>>(path: P) -> io::Result<Self> {
-        let rustupdir = tempdir_in_with_prefix(path, "rustup")?;
-        Ok(Self { rustupdir })
+        let rustoverdir = tempdir_in_with_prefix(path, "rustover")?;
+        Ok(Self { rustoverdir })
     }
 
     pub fn remove(&self) -> io::Result<()> {
-        fs::remove_dir_all(&self.rustupdir)
+        fs::remove_dir_all(&self.rustoverdir)
     }
 }
 
-impl fmt::Display for RustupHome {
+impl fmt::Display for RustoverHome {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.rustupdir.display())
+        write!(f, "{}", self.rustoverdir.display())
     }
 }
 
@@ -278,4 +278,4 @@ pub static MULTI_ARCH1: &str = "i686-unknown-linux-gnu";
 #[cfg(not(target_pointer_width = "64"))]
 static MULTI_ARCH1: &str = "x86_64-unknown-linux-gnu";
 
-pub const CHECKPOINT_ENV: &str = "RUSTUP_TEST_CHECKPOINT";
+pub const CHECKPOINT_ENV: &str = "RUSTOVER_TEST_CHECKPOINT";

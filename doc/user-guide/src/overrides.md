@@ -1,15 +1,15 @@
 # Overrides
 
-A rustup command selects a [toolchain] in this order:
+A rustover command selects a [toolchain] in this order:
 
-1. An in-line specification on that command, such as `rustup +nightly run cargo build`. See [toolchain override shorthand].
+1. An in-line specification on that command, such as `rustover +nightly run cargo build`. See [toolchain override shorthand].
 2. The nearest [`rust-toolchain.toml`] file.
 
 `rust-toolchain.toml` is discovered by walking from the current
 directory toward the filesystem root, and the nearest file wins. If neither
 is present, the command fails.
 
-`rustup show` prints the selected toolchain name. `rustup resolve` is the same command. If neither mechanism is present, the command exits with an error.
+`rustover show` prints the selected toolchain name. `rustover resolve` is the same command. If neither mechanism is present, the command exits with an error.
 
 [toolchain]: concepts/toolchains.md
 [toolchain override shorthand]: #toolchain-override-shorthand
@@ -17,23 +17,23 @@ is present, the command fails.
 
 ## Toolchain override shorthand
 
-An in-line toolchain on a rustup command looks like this:
+An in-line toolchain on a rustover command looks like this:
 
 ```console
-rustup +beta run cargo test
+rustover +beta run cargo test
 ```
 
-`rustup run cargo test` uses the toolchain named in `rust-toolchain.toml`.
+`rustover run cargo test` uses the toolchain named in `rust-toolchain.toml`.
 
 An absolute toolchain directory uses the same form:
 
 ```console
-rustup +/path/to/toolchain run cargo build
+rustover +/path/to/toolchain run cargo build
 ```
 
 The same binary can be started under another name, such as `cargo` or
 `rustc`. That name is a shim. A shim is possible. These instructions run
-programs with the `rustup` command. The installer does not create a shim.
+programs with the `rustover` command. The installer does not create a shim.
 
 ## The toolchain file
 
@@ -94,7 +94,7 @@ value is a string. The valid options are: `minimal`, `default`, and
 `complete`. See [profiles] for details of each.
 
 Note that if not specified, the `default` profile is not necessarily
-used, as a different default profile might have been set with `rustup
+used, as a different default profile might have been set with `rustover
 set profile`.
 
 [profiles]: concepts/profiles.md
@@ -121,6 +121,6 @@ additive.
 [cross-compilation]: https://rust-lang.github.io/rustup/cross-compilation.html
 
 If neither an in-line `+toolchain` argument nor a `rust-toolchain.toml` file is
-present, rustup exits with an error. Install a toolchain with `rustup toolchain
+present, rustover exits with an error. Install a toolchain with `rustover toolchain
 install`, then name it in `rust-toolchain.toml`, or pass `+toolchain` on the
 command.

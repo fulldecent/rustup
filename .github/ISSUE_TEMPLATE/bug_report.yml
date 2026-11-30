@@ -14,7 +14,7 @@ body:
       options:
         - label: I searched for recent similar issues at https://github.com/rust-lang/rustup/issues?q=is%3Aissue and found no duplicates.
           required: true
-        - label: I am on the latest version of Rustup according to https://github.com/rust-lang/rustup/tags and am still able to reproduce my issue.
+        - label: I am on the latest version of Rustover according to https://github.com/rust-lang/rustup/tags and am still able to reproduce my issue.
           required: true
 
   - type: textarea
@@ -55,8 +55,8 @@ body:
   - type: textarea
     id: version
     attributes:
-      label: Rustup version
-      description: Output of `rustup --version`
+      label: Rustover version
+      description: Output of `rustover --version`
       render: console
     validations:
       required: true
@@ -65,7 +65,7 @@ body:
     id: toolchains
     attributes:
       label: Installed toolchains
-      description: Output of `rustup show`
+      description: Output of `rustover show`
       render: console
     validations:
       required: true

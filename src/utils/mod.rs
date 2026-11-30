@@ -1,4 +1,4 @@
-//!  Utility functions for Rustup
+//!  Utility functions for Rustover
 
 use std::{
     env,
@@ -18,7 +18,7 @@ use retry::{
 use tracing::{debug, info, warn};
 use url::Url;
 
-use crate::errors::RustupError;
+use crate::errors::RustoverError;
 pub(crate) use crate::utils::raw::is_directory;
 pub use crate::utils::raw::{is_file, path_exists};
 
@@ -75,28 +75,28 @@ pub fn ensure_dir_exists(name: &'static str, path: &Path) -> anyhow::Result<bool
     raw::ensure_dir_exists(path, |_| {
         debug!(name, path = %path.display(), "creating directory");
     })
-    .with_context(|| RustupError::CreatingDirectory {
+    .with_context(|| RustoverError::CreatingDirectory {
         name,
         path: PathBuf::from(path),
     })
 }
 
 pub fn read_file(name: &'static str, path: &Path) -> anyhow::Result<String> {
-    fs::read_to_string(path).with_context(|| RustupError::ReadingFile {
+    fs::read_to_string(path).with_context(|| RustoverError::ReadingFile {
         name,
         path: PathBuf::from(path),
     })
 }
 
 pub(crate) fn read_locked_file(name: &'static str, path: &Path) -> anyhow::Result<String> {
-    raw::read_locked_file(path).with_context(|| RustupError::ReadingFile {
+    raw::read_locked_file(path).with_context(|| RustoverError::ReadingFile {
         name,
         path: PathBuf::from(path),
     })
 }
 
 pub fn write_file(name: &'static str, path: &Path, contents: &str) -> anyhow::Result<()> {
-    raw::write_file(path, contents).with_context(|| RustupError::WritingFile {
+    raw::write_file(path, contents).with_context(|| RustoverError::WritingFile {
         name,
         path: PathBuf::from(path),
     })
@@ -107,14 +107,14 @@ pub(crate) fn write_locked_file(
     path: &Path,
     contents: &str,
 ) -> anyhow::Result<()> {
-    raw::write_locked_file(path, contents).with_context(|| RustupError::WritingFile {
+    raw::write_locked_file(path, contents).with_context(|| RustoverError::WritingFile {
         name,
         path: PathBuf::from(path),
     })
 }
 
 pub(crate) fn append_file(name: &'static str, path: &Path, line: &str) -> anyhow::Result<()> {
-    raw::append_file(path, line).with_context(|| RustupError::WritingFile {
+    raw::append_file(path, line).with_context(|| RustoverError::WritingFile {
         name,
         path: PathBuf::from(path),
     })
@@ -126,7 +126,7 @@ pub(crate) fn write_line(
     path: &Path,
     line: &str,
 ) -> anyhow::Result<()> {
-    writeln!(file, "{line}").with_context(|| RustupError::WritingFile {
+    writeln!(file, "{line}").with_context(|| RustoverError::WritingFile {
         name,
         path: path.to_path_buf(),
     })
@@ -138,7 +138,7 @@ pub(crate) fn write_str(
     path: &Path,
     s: &str,
 ) -> anyhow::Result<()> {
-    write!(file, "{s}").with_context(|| RustupError::WritingFile {
+    write!(file, "{s}").with_context(|| RustoverError::WritingFile {
         name,
         path: path.to_path_buf(),
     })
@@ -199,7 +199,7 @@ pub(crate) fn symlink_dir(src: &Path, dest: &Path) -> anyhow::Result<()> {
 }
 
 pub fn hardlink_file(src: &Path, dest: &Path) -> anyhow::Result<()> {
-    fs::hard_link(src, dest).with_context(|| RustupError::LinkingFile {
+    fs::hard_link(src, dest).with_context(|| RustoverError::LinkingFile {
         src: PathBuf::from(src),
         dest: PathBuf::from(dest),
     })
@@ -207,7 +207,7 @@ pub fn hardlink_file(src: &Path, dest: &Path) -> anyhow::Result<()> {
 
 #[cfg(unix)]
 fn symlink_file(src: &Path, dest: &Path) -> anyhow::Result<()> {
-    std::os::unix::fs::symlink(src, dest).with_context(|| RustupError::LinkingFile {
+    std::os::unix::fs::symlink(src, dest).with_context(|| RustoverError::LinkingFile {
         src: PathBuf::from(src),
         dest: PathBuf::from(dest),
     })
@@ -215,7 +215,7 @@ fn symlink_file(src: &Path, dest: &Path) -> anyhow::Result<()> {
 
 #[cfg(windows)]
 fn symlink_file(src: &Path, dest: &Path) -> anyhow::Result<()> {
-    std::os::windows::fs::symlink_file(src, dest).with_context(|| RustupError::LinkingFile {
+    std::os::windows::fs::symlink_file(src, dest).with_context(|| RustoverError::LinkingFile {
         src: PathBuf::from(src),
         dest: PathBuf::from(dest),
     })
@@ -246,13 +246,13 @@ pub(crate) fn copy_file_symlink_to_source(src: &Path, dest: &Path) -> anyhow::Re
 }
 
 fn copy_file_impl(src: &Path, dest: &Path, preserve_symlink: bool) -> anyhow::Result<()> {
-    let metadata = fs::symlink_metadata(src).with_context(|| RustupError::ReadingFile {
+    let metadata = fs::symlink_metadata(src).with_context(|| RustoverError::ReadingFile {
         name: "metadata for",
         path: PathBuf::from(src),
     })?;
     if metadata.file_type().is_symlink() {
         let target = if preserve_symlink {
-            &fs::read_link(src).with_context(|| RustupError::ReadingFile {
+            &fs::read_link(src).with_context(|| RustoverError::ReadingFile {
                 name: "symlink target for",
                 path: PathBuf::from(src),
             })?
@@ -275,7 +275,7 @@ fn copy_file_impl(src: &Path, dest: &Path, preserve_symlink: bool) -> anyhow::Re
 
 pub(crate) fn remove_dir(name: &'static str, path: &Path) -> anyhow::Result<()> {
     debug!(name, path = %path.display(), "removing directory");
-    raw::remove_dir(path).with_context(|| RustupError::RemovingDirectory {
+    raw::remove_dir(path).with_context(|| RustoverError::RemovingDirectory {
         name,
         path: PathBuf::from(path),
     })
@@ -297,7 +297,7 @@ pub fn remove_file(name: &'static str, path: &Path) -> anyhow::Result<()> {
             },
         },
     )
-    .with_context(|| RustupError::RemovingFile {
+    .with_context(|| RustoverError::RemovingFile {
         name,
         path: PathBuf::from(path),
     })
@@ -311,14 +311,14 @@ pub(crate) fn ensure_file_removed(name: &'static str, path: &Path) -> anyhow::Re
     {
         return Ok(());
     }
-    result.with_context(|| RustupError::RemovingFile {
+    result.with_context(|| RustoverError::RemovingFile {
         name,
         path: PathBuf::from(path),
     })
 }
 
 pub(crate) fn read_dir(name: &'static str, path: &Path) -> anyhow::Result<fs::ReadDir> {
-    fs::read_dir(path).with_context(|| RustupError::ReadingDirectory {
+    fs::read_dir(path).with_context(|| RustoverError::ReadingDirectory {
         name,
         path: PathBuf::from(path),
     })
@@ -337,7 +337,7 @@ pub(crate) fn hex_encode(bytes: &[u8]) -> String {
 #[cfg(not(windows))]
 fn set_permissions(path: &Path, perms: fs::Permissions) -> anyhow::Result<()> {
     fs::set_permissions(path, perms).map_err(|e| {
-        RustupError::SettingPermissions {
+        RustoverError::SettingPermissions {
             p: PathBuf::from(path),
             source: e,
         }
@@ -347,7 +347,7 @@ fn set_permissions(path: &Path, perms: fs::Permissions) -> anyhow::Result<()> {
 
 pub fn file_size(path: &Path) -> anyhow::Result<u64> {
     Ok(fs::metadata(path)
-        .with_context(|| RustupError::ReadingFile {
+        .with_context(|| RustoverError::ReadingFile {
             name: "metadata for",
             path: PathBuf::from(path),
         })?
@@ -364,7 +364,7 @@ pub(crate) fn make_executable(path: &Path) -> anyhow::Result<()> {
     fn inner(path: &Path) -> anyhow::Result<()> {
         use std::os::unix::fs::PermissionsExt;
 
-        let metadata = fs::metadata(path).map_err(|e| RustupError::SettingPermissions {
+        let metadata = fs::metadata(path).map_err(|e| RustoverError::SettingPermissions {
             p: PathBuf::from(path),
             source: e,
         })?;
@@ -385,7 +385,7 @@ pub(crate) fn make_executable(path: &Path) -> anyhow::Result<()> {
 }
 
 pub fn current_exe() -> anyhow::Result<PathBuf> {
-    env::current_exe().context(RustupError::LocatingWorkingDir)
+    env::current_exe().context(RustoverError::LocatingWorkingDir)
 }
 
 #[cfg(target_os = "linux")]
@@ -395,7 +395,7 @@ fn copy_and_delete(name: &'static str, src: &Path, dest: &Path) -> anyhow::Resul
     // avoid cross-device link errors.
     if src.is_dir() {
         copy_dir(src, dest).and_then(|()| {
-            fs::remove_dir_all(src).with_context(|| RustupError::RemovingDirectory {
+            fs::remove_dir_all(src).with_context(|| RustoverError::RemovingDirectory {
                 name,
                 path: PathBuf::from(src),
             })
@@ -444,7 +444,7 @@ pub fn rename(
         },
     )
     .map_err(|e| {
-        RustupError::RenamingFile {
+        RustoverError::RenamingFile {
             name,
             src: PathBuf::from(src),
             dest: PathBuf::from(dest),
@@ -466,7 +466,7 @@ pub(crate) fn delete_dir_contents_following_links(dir_path: &Path) {
 pub(crate) fn buffered(path: &Path) -> anyhow::Result<BufReader<File>> {
     match File::open(path) {
         Ok(fh) => Ok(BufReader::with_capacity(8 * 1024 * 1024, fh)),
-        Err(_) => Err(anyhow!(RustupError::ReadingFile {
+        Err(_) => Err(anyhow!(RustoverError::ReadingFile {
             name: "downloaded",
             path: path.to_path_buf(),
         })),
@@ -514,7 +514,7 @@ mod tests {
 
     #[test]
     fn test_remove_file() {
-        let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+        let tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
         let f_path = tempdir.path().join("f");
         File::create(&f_path).unwrap();
 
@@ -525,8 +525,8 @@ mod tests {
         let result = remove_file("f", &f_path);
         let err = result.unwrap_err();
 
-        match err.downcast_ref::<RustupError>() {
-            Some(RustupError::RemovingFile { name, path }) => {
+        match err.downcast_ref::<RustoverError>() {
+            Some(RustoverError::RemovingFile { name, path }) => {
                 assert_eq!(*name, "f");
                 assert_eq!(path.clone(), f_path);
             }
@@ -536,7 +536,7 @@ mod tests {
 
     #[test]
     fn test_ensure_file_removed() {
-        let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+        let tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
         let f_path = tempdir.path().join("f");
         File::create(&f_path).unwrap();
 

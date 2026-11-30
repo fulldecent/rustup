@@ -16,7 +16,7 @@ use anyhow::{anyhow, bail};
 use tracing::info;
 
 use crate::{
-    RustupError,
+    RustoverError,
     config::{ActiveSource, Cfg, EnsureInstalled, InstalledPath},
     dist::{
         DistOptions, PartialChannelToolchainName, TargetTuple,
@@ -81,7 +81,7 @@ impl<'a> Toolchain<'a> {
     ) -> anyhow::Result<EnsureInstalled<Toolchain<'a>>> {
         match Self::new(cfg, name) {
             Ok(tc) => Ok(EnsureInstalled::new(tc, UpdateStatus::Unchanged)),
-            Err(RustupError::ToolchainNotInstalled {
+            Err(RustoverError::ToolchainNotInstalled {
                 name: ToolchainName::Channel(desc),
                 ..
             }) if install_if_missing => {
@@ -101,7 +101,7 @@ impl<'a> Toolchain<'a> {
         source: &ActiveSource,
     ) -> anyhow::Result<Self> {
         match Self::new(cfg, name.clone()) {
-            Err(RustupError::ToolchainNotInstalled { .. }) => (),
+            Err(RustoverError::ToolchainNotInstalled { .. }) => (),
             result => {
                 return Ok(result?);
             }
@@ -120,15 +120,15 @@ impl<'a> Toolchain<'a> {
         Err(anyhow!(source_err).context(format!("override toolchain '{name}' is not installed")))
     }
 
-    pub(crate) fn new(cfg: &'a Cfg<'a>, name: ToolchainNameOrPath) -> Result<Self, RustupError> {
+    pub(crate) fn new(cfg: &'a Cfg<'a>, name: ToolchainNameOrPath) -> Result<Self, RustoverError> {
         let path = name.path(cfg);
         if !name.exists(cfg)? {
             return Err(match name {
                 ToolchainNameOrPath::Named(name) => {
                     let is_active = matches!(cfg.active_toolchain(), Ok(Some((t, _))) if t == name);
-                    RustupError::ToolchainNotInstalled { name, is_active }
+                    RustoverError::ToolchainNotInstalled { name, is_active }
                 }
-                ToolchainNameOrPath::Path(name) => RustupError::PathToolchainNotInstalled(name),
+                ToolchainNameOrPath::Path(name) => RustoverError::PathToolchainNotInstalled(name),
             });
         }
         Ok(Self { cfg, name, path })
@@ -156,17 +156,17 @@ impl<'a> Toolchain<'a> {
         self.set_ldpath(cmd);
 
         // Older versions of Cargo used a slightly different definition of
-        // cargo home. Rustup does not read HOME on Windows whereas the older
-        // versions of Cargo did. Rustup and Cargo should be in sync now (both
+        // cargo home. Rustover does not read HOME on Windows whereas the older
+        // versions of Cargo did. Rustover and Cargo should be in sync now (both
         // using the same `home` crate), but this is retained to ensure cargo
-        // and rustup agree in older versions.
+        // and rustover agree in older versions.
         if let Ok(cargo_home) = self.cfg.process.cargo_home() {
             cmd.env("CARGO_HOME", &cargo_home);
         }
 
         env_var::inc("RUST_RECURSION_COUNT", cmd, self.cfg.process);
 
-        cmd.env("RUSTUP_HOME", &self.cfg.rustup_dir);
+        cmd.env("RUSTOVER_HOME", &self.cfg.rustover_dir);
     }
 
     /// Apply the appropriate LD path for a command being run from a toolchain.
@@ -216,7 +216,7 @@ impl<'a> Toolchain<'a> {
 
         // The child must see this toolchain's binaries and, on Windows, its
         // DLLs. Those directories come first. Cargo's bin directory is appended
-        // so a `cargo install` binary can still be found, without a rustup
+        // so a `cargo install` binary can still be found, without a rustover
         // proxy shadowing the toolchain.
         let path_entries = vec![self.path.join("bin")];
         let cargo_bin = self
@@ -345,7 +345,7 @@ impl<'a> Toolchain<'a> {
                 suffix => binary_lossy.strip_suffix(suffix).unwrap_or(&binary_lossy),
             };
             // A missing proxy (rustc, cargo, …) must not be launched by name.
-            // PATH would find this rustup and re-enter it. Any other command is
+            // PATH would find this rustover and re-enter it. Any other command is
             // an ordinary program and is resolved from PATH.
             if crate::is_proxyable_tools(stem).is_ok() {
                 if matches!(
@@ -362,8 +362,8 @@ impl<'a> Toolchain<'a> {
                 } else {
                     let t = &self.name;
                     return Err(anyhow!(
-                        "'{binary_lossy}' is not installed for the custom toolchain '{t}'.\nnote: this is a custom toolchain, which cannot use `rustup component add`\n\
-                        help: if you built this toolchain from source, and used `rustup toolchain link`, then you may be able to build the component with `x.py`"
+                        "'{binary_lossy}' is not installed for the custom toolchain '{t}'.\nnote: this is a custom toolchain, which cannot use `rustover component add`\n\
+                        help: if you built this toolchain from source, and used `rustover toolchain link`, then you may be able to build the component with `x.py`"
                     ));
                 }
             }
@@ -375,13 +375,13 @@ impl<'a> Toolchain<'a> {
         self.set_env(&mut cmd);
 
         // If we're running cargo and the `CARGO` environment variable is set
-        // to a rustup proxy then change `CARGO` to be the real cargo binary,
+        // to a rustover proxy then change `CARGO` to be the real cargo binary,
         // but only if we know the absolute path to cargo.
         // This works around an issue with old versions of cargo not updating
         // the environment variable itself.
         if Path::new(&binary).file_stem() == Some("cargo".as_ref())
             && let Some(cargo) = self.cfg.process.var_os("CARGO")
-            && fs::read_link(&cargo).is_ok_and(|p| p.file_stem() == Some("rustup".as_ref()))
+            && fs::read_link(&cargo).is_ok_and(|p| p.file_stem() == Some("rustover".as_ref()))
         {
             cmd.env("CARGO", &bin_path);
         }
@@ -425,7 +425,7 @@ impl<'a> Toolchain<'a> {
                     info!("no toolchain installed for '{name}'");
                     if name == "self" {
                         info!(
-                            "if you meant to uninstall rustup itself, use `rustup self uninstall`"
+                            "if you meant to uninstall rustover itself, use `rustover self uninstall`"
                         );
                     }
                     false

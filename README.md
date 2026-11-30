@@ -1,8 +1,8 @@
-# Rustup: the Rust toolchain installer
+# Rustover: the Rust toolchain installer
 
 [![Build Status][actions-default-branch]][actions-default-branch-status]
 
-Rustup installs Rust from the official release channels. A command runs a
+Rustover installs Rust from the official release channels. A command runs a
 toolchain when that command names one, with `+toolchain` or with
 `rust-toolchain.toml`.
 

@@ -5,7 +5,7 @@ For `msvc` targets these can be acquired through Visual Studio.
 
 ## Automatic install
 
-If you don't have Visual Studio already installed then [rustup-init] will offer to automatically install the prerequisites.
+If you don't have Visual Studio already installed then [rustover-init] will offer to automatically install the prerequisites.
 Doing so means you can skip the rest of this page.
 However, it installs Visual Studio Community edition which may not be appropriate for all users.
 It is free for individuals, academic and open source use, but not for other uses, such as in proprietary enterprise software.
@@ -108,6 +108,6 @@ Finally click the install button and wait for everything to be installed.
 
 Once finished, you can continue on to installing Rust.
 
-[rustup-init]: https://rustup.rs
+[rustover-init]: https://rustup.rs
 [vs downloads]: https://visualstudio.microsoft.com/downloads/
 [vs licences]: https://visualstudio.microsoft.com/license-terms/

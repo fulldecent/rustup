@@ -1,5 +1,5 @@
 #!/bin/bash
-# This script is used to do rustup releases. It requires an AWS access token
+# This script is used to do rustover releases. It requires an AWS access token
 # allowed to update our S3 buckets and to invalidate CloudFront distributions.
 #
 # Usage:
@@ -8,7 +8,7 @@
 #    ./deploy.bash dev VERSION_NUMBER
 #
 # 2. Test everything works correctly:
-#    RUSTUP_UPDATE_ROOT=https://dev-static.rust-lang.org/rustup rustup self update
+#    RUSTOVER_UPDATE_ROOT=https://dev-static.rust-lang.org/rustup rustover self update
 #
 # 3. Deploy the release to the prod environment:
 #    ./deploy.bash prod VERSION_NUMBER
@@ -17,7 +17,7 @@ set -euo pipefail
 IFS=$'\n\t'
 
 CI_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd )"
-LOCAL_RUSTUP_DIR="local-rustup"
+LOCAL_RUSTOVER_DIR="local-rustover"
 
 usage() {
     echo "usage: $0 {dev,prod} <version>"
@@ -37,11 +37,11 @@ version="$2"
 case "${mode}" in
     dev)
         # Ask for confirmation before clearing the local directory
-        if [[ -e "${LOCAL_RUSTUP_DIR}" ]]; then
-            read -rp "The directory ${LOCAL_RUSTUP_DIR} will be removed. Continue (y/n)?" choice
+        if [[ -e "${LOCAL_RUSTOVER_DIR}" ]]; then
+            read -rp "The directory ${LOCAL_RUSTOVER_DIR} will be removed. Continue (y/n)?" choice
             case "${choice}" in
                 y|Y)
-                    rm -rf "${LOCAL_RUSTUP_DIR}"
+                    rm -rf "${LOCAL_RUSTOVER_DIR}"
                     ;;
                 *)
                     echo "Exiting..."

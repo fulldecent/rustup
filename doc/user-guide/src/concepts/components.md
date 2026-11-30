@@ -1,26 +1,26 @@
 # Components
 
 Each [toolchain] has several "components", some of which are required (like
-`rustc`) and some that are optional (like [`clippy`][clippy]). The `rustup
+`rustc`) and some that are optional (like [`clippy`][clippy]). The `rustover
 component` command is used to manage the installed components. For example,
-run `rustup component list` to see a list of available and installed
+run `rustover component list` to see a list of available and installed
 components.
 
 Components can be added when installing a toolchain with the `--component`
 flag. For example:
 
 ```console
-rustup toolchain install nightly --component rust-docs
+rustover toolchain install nightly --component rust-docs
 ```
 
-Components can be added to an already-installed toolchain with the `rustup
+Components can be added to an already-installed toolchain with the `rustover
 component` command:
 
 ```console
-rustup component add rust-docs
+rustover component add rust-docs
 ```
 
-To make it easier to choose which components are installed, `rustup` has the
+To make it easier to choose which components are installed, `rustover` has the
 concept of "profiles" which provide named groupings of different components.
 See the [Profiles] chapter for more detail.
 
@@ -81,7 +81,7 @@ These components have been deprecated and are not published in new Rust releases
 
 Not all components are available for all toolchains. Especially on the nightly
 channel, some components may not be included if they are in a broken state.
-The current status of all the components may be found on the [rustup
+The current status of all the components may be found on the [rustover
 components history] page. See the [Nightly availability] section for more
 details.
 
@@ -98,7 +98,7 @@ details.
 [clippy]: https://github.com/rust-lang/rust-clippy
 [LLVM]: https://llvm.org/
 [rustfmt]: https://github.com/rust-lang/rustfmt
-[rustup components history]: https://rust-lang.github.io/rustup-components-history/
+[rustover components history]: https://rust-lang.github.io/rustup-components-history/
 [profiles]: profiles.md
 [nightly availability]: channels.md#nightly-availability
 [enzyme]: https://rustc-dev-guide.rust-lang.org/autodiff/installation.html

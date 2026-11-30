@@ -4,7 +4,7 @@ We use `cargo clippy` to ensure high-quality code and to enforce a set of best p
 However, not all lints provided by `cargo clippy` are relevant or applicable to our project.
 We may choose to ignore some lints if they are unstable, experimental, or specific to our project.
 If you are unsure about a lint, please ask us in the
-[rustup Zulip channel](https://rust-lang.zulipchat.com/#narrow/channel/490103-t-rustup).
+[rustover Zulip channel](https://rust-lang.zulipchat.com/#narrow/channel/490103-t-rustup).
 
 ## Manual linting
 
@@ -18,7 +18,7 @@ $ cargo clippy --all --all-targets --all-features -- -D warnings
 Please note the `--all-features` flag: it is used because we need to enable the `test` feature
 to make lints fully work, for which `--all-features` happens to be a convenient shortcut.
 
-The `test` feature is required because `rustup` uses
+The `test` feature is required because `rustover` uses
 [cargo features](https://doc.rust-lang.org/cargo/reference/features.html) to
 [conditionally compile](https://doc.rust-lang.org/reference/conditional-compilation.html)
 support code for integration tests, as `#[cfg(test)]` is only available for unit tests.
@@ -70,7 +70,7 @@ with `cargo clippy` targeting `x86_64-pc-windows-gnu`.
 You need to install the corresponding cross-compilation target first:
 
 ```console
-$ rustup target add x86_64-pc-windows-gnu
+$ rustover target add x86_64-pc-windows-gnu
 ```
 
 ### Recommended method: mingw-w64 gcc

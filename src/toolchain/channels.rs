@@ -12,7 +12,7 @@ use super::{
     names::{ToolchainName, ToolchainNameOrPath},
 };
 use crate::{
-    RustupError, component_for_bin,
+    RustoverError, component_for_bin,
     config::{ActiveSource, Cfg, EnsureInstalled},
     dist::{
         ChannelToolchainName, DistOptions, PartialChannelToolchainName,
@@ -54,7 +54,7 @@ impl<'a> ChannelToolchain<'a> {
         )?)
     }
 
-    pub(crate) fn new(cfg: &'a Cfg<'a>, desc: ChannelToolchainName) -> Result<Self, RustupError> {
+    pub(crate) fn new(cfg: &'a Cfg<'a>, desc: ChannelToolchainName) -> Result<Self, RustoverError> {
         Toolchain::new(cfg, desc.into()).map(|toolchain| Self { toolchain })
     }
 
@@ -103,7 +103,7 @@ impl<'a> ChannelToolchain<'a> {
                 .iter()
                 .any(|c| c.target() == component.target())
             {
-                return Err(RustupError::UnknownComponents {
+                return Err(RustoverError::UnknownComponents {
                     desc: desc.clone(),
                     components: vec![UnknownComponentInfo {
                         name: manifest.short_name(&component).to_string(),
@@ -116,14 +116,14 @@ impl<'a> ChannelToolchain<'a> {
 
             let target = component.target.expect("component target should be known");
             if let Some(platform) = Platform::find(&target) {
-                return Err(RustupError::UnavailableTarget {
+                return Err(RustoverError::UnavailableTarget {
                     desc: desc.clone(),
                     platform,
                 }
                 .into());
             }
 
-            return Err(RustupError::UnknownTarget {
+            return Err(RustoverError::UnknownTarget {
                 desc: Box::new(desc.clone()),
                 target,
                 suggestion,
@@ -226,7 +226,7 @@ impl<'a> ChannelToolchain<'a> {
         // the documentation for the lpCommandLine argument of CreateProcess.
         #[cfg(windows)]
         let exe_path = {
-            let fallback_dir = self.toolchain.cfg.rustup_dir.join("fallback");
+            let fallback_dir = self.toolchain.cfg.rustover_dir.join("fallback");
             fs::create_dir_all(&fallback_dir)
                 .context("unable to create dir to hold fallback exe")?;
             let fallback_file = fallback_dir.join("cargo.exe");
@@ -259,8 +259,8 @@ impl<'a> ChannelToolchain<'a> {
             .unwrap_or_else(|| {
                 let desc = self.desc();
                 match self.guess_v1_manifest() {
-                    true => Err(RustupError::ComponentsUnsupportedV1(desc.to_string()).into()),
-                    false => Err(RustupError::MissingManifest(desc.clone()).into()),
+                    true => Err(RustoverError::ComponentsUnsupportedV1(desc.to_string()).into()),
+                    false => Err(RustoverError::MissingManifest(desc.clone()).into()),
                 }
             })
     }
@@ -300,7 +300,7 @@ impl<'a> ChannelToolchain<'a> {
                 // available, not installed, recommend installation
                 let selector = format!("+{} ", self.toolchain.name());
                 Err(anyhow!(
-                    "'{binary_lossy}' is not installed for the toolchain '{desc}'.\nhelp: run `rustup {selector}component add {component_name}` to install it"
+                    "'{binary_lossy}' is not installed for the toolchain '{desc}'.\nhelp: run `rustover {selector}component add {component_name}` to install it"
                 ))
             }
         } else {
@@ -354,7 +354,7 @@ impl<'a> ChannelToolchain<'a> {
                     &manifest,
                     self.toolchain.cfg,
                 );
-                return Err(RustupError::TargetNotInstalled {
+                return Err(RustoverError::TargetNotInstalled {
                     desc: Box::new(desc.clone()),
                     target: target.clone(),
                     suggestion,
@@ -388,7 +388,7 @@ impl<'a> ChannelToolchain<'a> {
             .await?;
 
         if !unknown_components.is_empty() {
-            return Err(RustupError::UnknownComponents {
+            return Err(RustoverError::UnknownComponents {
                 desc: self.desc().clone(),
                 components: unknown_components,
             }
@@ -433,12 +433,12 @@ impl<'a> ChannelToolchain<'a> {
 }
 
 impl<'a> TryFrom<Toolchain<'a>> for ChannelToolchain<'a> {
-    type Error = RustupError;
+    type Error = RustoverError;
 
     fn try_from(toolchain: Toolchain<'a>) -> Result<Self, Self::Error> {
         match toolchain.name() {
             ToolchainNameOrPath::Named(ToolchainName::Channel(_)) => Ok(Self { toolchain }),
-            n => Err(RustupError::ComponentsUnsupported(n.to_string())),
+            n => Err(RustoverError::ComponentsUnsupported(n.to_string())),
         }
     }
 }

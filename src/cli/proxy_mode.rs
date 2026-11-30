@@ -45,6 +45,6 @@ pub async fn main(
         .await?;
 
     let mut cmd = toolchain.command(arg0)?;
-    cmd.env("RUSTUP_TOOLCHAIN_SOURCE", source.to_string());
+    cmd.env("RUSTOVER_TOOLCHAIN_SOURCE", source.to_string());
     run_command_for_dir(cmd, arg0, &cmd_args)
 }

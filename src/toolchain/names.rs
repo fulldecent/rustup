@@ -48,7 +48,7 @@ use unicode_security::GeneralSecurityProfile;
 use crate::{
     config::Cfg,
     dist::{ChannelToolchainName, PartialChannelToolchainName, TargetTuple},
-    errors::RustupError,
+    errors::RustoverError,
     utils::raw::open_dir_following_links,
 };
 
@@ -427,11 +427,11 @@ pub trait ToolchainNameExt: Display {
     /// - `Ok(true)` if the toolchain exists.
     /// - `Ok(false)` if the toolchain or its containing directory don't exist.
     /// - `Err(_)` if there was an error checking for the toolchain's existence.
-    fn exists(&self, cfg: &Cfg<'_>) -> Result<bool, RustupError> {
+    fn exists(&self, cfg: &Cfg<'_>) -> Result<bool, RustoverError> {
         let path = self.path(cfg);
         // toolchain validation should have prevented a situation where there is
         // no base dir, but defensive programming is defensive.
-        let invalid_name = || RustupError::InvalidToolchainName(self.to_string());
+        let invalid_name = || RustoverError::InvalidToolchainName(self.to_string());
         let parent = path.parent().ok_or_else(invalid_name)?;
         let base_name = path.file_name().ok_or_else(invalid_name)?;
         let parent_dir = match open_dir_following_links(parent) {
@@ -500,7 +500,7 @@ fn normalize_name(candidate: &str) -> Result<&str, InvalidName> {
 
 /// Characters that UTS #39 permits in identifiers but that we reject anyway,
 /// because a named toolchain also has to work as a directory name under
-/// `.rustup/toolchains`: `:` would open an NTFS alternate data stream, and `'`
+/// `.rustover/toolchains`: `:` would open an NTFS alternate data stream, and `'`
 /// needs quoting in enough shells to be a nuisance.
 const EXCLUDED: &[char] = &[':', '\''];
 

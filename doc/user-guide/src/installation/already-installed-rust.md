@@ -1,19 +1,19 @@
 # Already installed Rust?
 
-Other package managers also ship Rust. `rustup-init` copies the `rustup`
+Other package managers also ship Rust. `rustover-init` copies the `rustover`
 binary and leaves `PATH` and any existing `rustc` or `cargo` alone.
 
-Invoke `rustup` by its path. Name a toolchain with `rust-toolchain.toml` or
-a `+toolchain` argument. To use a packaged toolchain as a named rustup
+Invoke `rustover` by its path. Name a toolchain with `rust-toolchain.toml` or
+a `+toolchain` argument. To use a packaged toolchain as a named rustover
 toolchain, link it:
 
 ```console
-rustup toolchain link system /usr
+rustover toolchain link system /usr
 ```
 
 `system` is then a toolchain name, the same way `nightly` is. For example,
-`rustup +system run cargo build` uses the linked install, and
-`rustup +nightly run cargo build` uses nightly.
+`rustover +system run cargo build` uses the linked install, and
+`rustover +nightly run cargo build` uses nightly.
 
 To develop with the system toolchain, name it in `rust-toolchain.toml`:
 

@@ -51,7 +51,7 @@ impl Process {
     }
 
     pub fn name(&self) -> Option<String> {
-        let arg0 = match self.var("RUSTUP_FORCE_ARG0") {
+        let arg0 = match self.var("RUSTOVER_FORCE_ARG0") {
             Ok(v) => Some(v),
             Err(_) => self.args().next(),
         }
@@ -71,17 +71,31 @@ impl Process {
         home::env::cargo_home_with_env(self).context("failed to determine cargo home")
     }
 
-    pub(crate) fn rustup_home(&self) -> anyhow::Result<PathBuf> {
-        home::env::rustup_home_with_env(self).context("failed to determine rustup home dir")
+    pub(crate) fn rustover_home(&self) -> anyhow::Result<PathBuf> {
+        // The `home` crate resolves `RUSTUP_HOME` and `~/.rustup`. This product
+        // uses its own names.
+        if let Some(home) = self.var_os("RUSTOVER_HOME").filter(|h| !h.is_empty()) {
+            let home = PathBuf::from(home);
+            if home.is_absolute() {
+                return Ok(home);
+            }
+            let cwd = self
+                .current_dir()
+                .context("failed to determine rustover home dir")?;
+            return Ok(cwd.join(home));
+        }
+        self.home_dir()
+            .map(|dir| dir.join(".rustover"))
+            .context("failed to determine rustover home dir")
     }
 
     pub fn io_thread_count(&self) -> anyhow::Result<IoThreadCount> {
-        if let Ok(n) = self.var("RUSTUP_IO_THREADS") {
+        if let Ok(n) = self.var("RUSTOVER_IO_THREADS") {
             let threads = usize::from_str(&n).context(
-                "invalid value in RUSTUP_IO_THREADS -- must be a natural number greater than zero",
+                "invalid value in RUSTOVER_IO_THREADS -- must be a natural number greater than zero",
             )?;
             match threads {
-                0 => bail!("RUSTUP_IO_THREADS must be a natural number greater than zero"),
+                0 => bail!("RUSTOVER_IO_THREADS must be a natural number greater than zero"),
                 _ => return Ok(IoThreadCount::UserSpecified(threads)),
             }
         };
@@ -97,7 +111,7 @@ impl Process {
     }
 
     pub(crate) fn unpack_ram(&self) -> anyhow::Result<Option<usize>, env::VarError> {
-        Ok(match self.var_opt("RUSTUP_UNPACK_RAM")? {
+        Ok(match self.var_opt("RUSTOVER_UNPACK_RAM")? {
             Some(budget) => usize::from_str(&budget).ok(),
             None => None,
         })
@@ -131,13 +145,13 @@ impl Process {
     ///
     /// # Note
     ///
-    /// This function returns true iff the `CI` environment variable is set _and_ `RUSTUP_CI` is
+    /// This function returns true iff the `CI` environment variable is set _and_ `RUSTOVER_CI` is
     /// not set.
     ///
-    /// The `RUSTUP_CI` bit is required because it is set by rustup itself in test suites in
+    /// The `RUSTOVER_CI` bit is required because it is set by rustover itself in test suites in
     /// order to reproduce normal behavior even in a CI environment.
     pub fn is_ci(&self) -> bool {
-        self.var("CI").is_ok() && self.var("RUSTUP_CI").is_err()
+        self.var("CI").is_ok() && self.var("RUSTOVER_CI").is_err()
     }
 
     #[cfg(not(target_os = "linux"))]
@@ -148,14 +162,14 @@ impl Process {
     #[cfg(target_os = "linux")]
     pub fn permit_copy_rename(&self) -> bool {
         match self {
-            // HACK: On Linux CI machines, rustup is sometimes installed in a Docker image and we
+            // HACK: On Linux CI machines, rustover is sometimes installed in a Docker image and we
             // may hit OverlayFS restrictions that prevent renaming. Thus, we allow falling back to
             // copying to avoid this issue.
             // See: <https://github.com/dtolnay/rust-toolchain/pull/177>
             _ if self.is_ci() => true,
-            Self::OsProcess(_) => env::var_os("RUSTUP_PERMIT_COPY_RENAME").is_some(),
+            Self::OsProcess(_) => env::var_os("RUSTOVER_PERMIT_COPY_RENAME").is_some(),
             #[cfg(feature = "test")]
-            Self::TestProcess(p) => p.vars.contains_key("RUSTUP_PERMIT_COPY_RENAME"),
+            Self::TestProcess(p) => p.vars.contains_key("RUSTOVER_PERMIT_COPY_RENAME"),
         }
     }
 
@@ -226,7 +240,7 @@ impl Process {
 
     /// Whether download status lines should be printed.
     ///
-    /// Tests hide them. `RUSTUP_TERM_PROGRESS_WHEN` forces them on or off.
+    /// Tests hide them. `RUSTOVER_TERM_PROGRESS_WHEN` forces them on or off.
     /// Otherwise they follow whether stdout is a terminal.
     pub fn show_download_status(&self) -> bool {
         match self {
@@ -236,7 +250,7 @@ impl Process {
         }
 
         let term = self.stdout();
-        match self.var("RUSTUP_TERM_PROGRESS_WHEN") {
+        match self.var("RUSTOVER_TERM_PROGRESS_WHEN") {
             Ok(s) if s.eq_ignore_ascii_case("always") => true,
             Ok(s) if s.eq_ignore_ascii_case("never") => false,
             _ => term.is_a_tty(),
@@ -244,7 +258,7 @@ impl Process {
     }
 
     fn color_choice(&self, is_a_tty: bool) -> ColorChoice {
-        match self.var("RUSTUP_TERM_COLOR") {
+        match self.var("RUSTOVER_TERM_COLOR") {
             Ok(s) if s.eq_ignore_ascii_case("always") => ColorChoice::Always,
             Ok(s) if s.eq_ignore_ascii_case("never") => ColorChoice::Never,
             _ if is_a_tty => ColorChoice::Auto,
@@ -253,7 +267,7 @@ impl Process {
     }
 
     pub fn concurrent_downloads(&self) -> Option<usize> {
-        let s = self.var("RUSTUP_CONCURRENT_DOWNLOADS").ok()?;
+        let s = self.var("RUSTOVER_CONCURRENT_DOWNLOADS").ok()?;
         Some(NonZero::from_str(&s).ok()?.get())
     }
 
@@ -266,12 +280,12 @@ impl Process {
             return;
         }
 
-        let rustup_home = self
-            .rustup_home()
-            .expect("selected test checkpoint requires RUSTUP_HOME");
-        let test_root = rustup_home
+        let rustover_home = self
+            .rustover_home()
+            .expect("selected test checkpoint requires RUSTOVER_HOME");
+        let test_root = rustover_home
             .parent()
-            .expect("test RUSTUP_HOME must be inside the test root");
+            .expect("test RUSTOVER_HOME must be inside the test root");
         let marker = checkpoint_path(test_root, name);
         fs::write(&marker, name).expect("failed to write test checkpoint marker");
 
@@ -443,7 +457,7 @@ mod tests {
     fn term_color_choice() {
         fn assert_color_choice(env_val: &str, is_a_tty: bool, color_choice: ColorChoice) {
             let mut vars = HashMap::new();
-            vars.env("RUSTUP_TERM_COLOR", env_val);
+            vars.env("RUSTOVER_TERM_COLOR", env_val);
             let tp = TestProcess::with_vars(vars);
             assert_eq!(tp.process.color_choice(is_a_tty), color_choice);
         }

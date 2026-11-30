@@ -6,10 +6,10 @@
 #![recursion_limit = "1024"]
 
 use anyhow::anyhow;
-use errors::RustupError;
+use errors::RustoverError;
 use itertools::{Itertools, chain};
 
-// A list of all binaries which Rustup will proxy.
+// A list of all binaries which Rustover will proxy.
 pub static TOOLS: &[&str] = &[
     "rustc",
     "rustdoc",
@@ -23,7 +23,7 @@ pub static TOOLS: &[&str] = &[
     "cargo-miri",
 ];
 
-// Tools which are commonly installed by Cargo as well as rustup. We take a bit
+// Tools which are commonly installed by Cargo as well as rustover. We take a bit
 // more care with these to ensure we don't overwrite the user's previous
 // installation.
 pub static DUP_TOOLS: &[&str] = &["rust-analyzer", "rustfmt", "cargo-fmt"];

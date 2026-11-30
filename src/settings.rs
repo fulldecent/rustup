@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     dist::{Profile, Switch},
-    errors::RustupError,
+    errors::RustoverError,
     utils,
 };
 
@@ -39,7 +39,7 @@ impl SettingsFile {
             drop(b);
             *self.cache.borrow_mut() = Some(if utils::is_file(&self.path) {
                 let content = utils::read_locked_file("settings", &self.path)?;
-                Settings::parse(&content).with_context(|| RustupError::ParsingFile {
+                Settings::parse(&content).with_context(|| RustoverError::ParsingFile {
                     name: "settings",
                     path: self.path.clone(),
                 })?
@@ -116,13 +116,13 @@ impl MetadataVersion {
 }
 
 impl FromStr for MetadataVersion {
-    type Err = RustupError;
+    type Err = RustoverError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "2" => Ok(Self::V2),
             "12" => Ok(Self::V12),
-            _ => Err(RustupError::UnknownMetadataVersion(s.to_owned())),
+            _ => Err(RustoverError::UnknownMetadataVersion(s.to_owned())),
         }
     }
 }

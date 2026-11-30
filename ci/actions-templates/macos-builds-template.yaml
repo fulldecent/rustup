@@ -97,8 +97,8 @@ jobs: # skip-x86_64 skip-aarch64
       - name: Dump dynamic link targets
         if: matrix.mode == 'release'
         run: |
-          otool -L target/${TARGET}/release/rustup-init
-          if otool -L target/${TARGET}/release/rustup-init | grep -q -F /usr/local/; then
+          otool -L target/${TARGET}/release/rustover-init
+          if otool -L target/${TARGET}/release/rustover-init | grep -q -F /usr/local/; then
             echo >&2 "Unfortunately there are /usr/local things in the link. Fail."
             exit 1
           fi
@@ -106,9 +106,9 @@ jobs: # skip-x86_64 skip-aarch64
         if: matrix.mode == 'release'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rustup-init-${{ matrix.target }}
+          name: rustover-init-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustup-init
+            target/${{ matrix.target }}/release/rustover-init
           retention-days: 7
       - name: Ensure that awscli is installed
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
@@ -135,7 +135,7 @@ jobs: # skip-x86_64 skip-aarch64
         with:
           role-to-assume: arn:aws:iam::890664054962:role/ci--rust-lang--rustup
           aws-region: us-east-1
-      - name: Deploy build to rustup-builds bucket for release team
+      - name: Deploy build to rustover-builds bucket for release team
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
         run: |
           aws --debug s3 cp --recursive deploy/ s3://rustup-builds/${GH_SHA}

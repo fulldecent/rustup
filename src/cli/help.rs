@@ -2,10 +2,10 @@ use anstyle::Style;
 
 use super::style::{HEADER, LITERAL, PLACEHOLDER};
 
-pub(crate) fn rustup_help() -> String {
+pub(crate) fn rustover_help() -> String {
     format!(
         r"{HEADER}Discussion:{HEADER:#}
-  Rustup installs The Rust Programming Language from the official
+  Rustover installs The Rust Programming Language from the official
   release channels, enabling you to easily switch between stable,
   beta, and nightly compilers and keep them updated. It makes
   cross-compiling simpler with binary builds of the standard library
@@ -15,11 +15,11 @@ pub(crate) fn rustup_help() -> String {
 
   Update installed Rust toolchains
 
-    {LITERAL}$ rustup update{LITERAL:#}
+    {LITERAL}$ rustover update{LITERAL:#}
     
   Install the current stable release of Rust for your host platform
 
-    {LITERAL}$ rustup toolchain install stable{LITERAL:#}
+    {LITERAL}$ rustover toolchain install stable{LITERAL:#}
   "
     )
 }
@@ -34,7 +34,7 @@ pub(crate) fn show_help() -> String {
   by walking from the current directory toward the filesystem root.
   If neither is present, the command exits with an error.
 
-  `rustup resolve` is another name for this command."
+  `rustover resolve` is another name for this command."
     )
 }
 
@@ -58,7 +58,7 @@ pub(crate) fn update_help() -> String {
   the installed toolchains from the official release channels.
 
   If given a toolchain argument then `update` updates that
-  toolchain, the same as `rustup toolchain install`.
+  toolchain, the same as `rustover toolchain install`.
 
 {TOOLCHAIN_INSTALL_HINT}"
     )
@@ -67,10 +67,10 @@ pub(crate) fn update_help() -> String {
 pub(crate) fn toolchain_help() -> String {
     format!(
         r"{HEADER}Discussion:{HEADER:#}
-  Many `rustup` commands deal with *toolchains*, a single
-  installation of the Rust compiler. `rustup` supports multiple
+  Many `rustover` commands deal with *toolchains*, a single
+  installation of the Rust compiler. `rustover` supports multiple
   types of toolchains. The most basic track the official release
-  channels: 'stable', 'beta' and 'nightly'; but `rustup` can also
+  channels: 'stable', 'beta' and 'nightly'; but `rustover` can also
   install specific toolchains from the official archives, toolchains for
   alternate host platforms, and from local builds ('custom toolchains').
 
@@ -94,16 +94,16 @@ pub(crate) fn toolchain_help() -> String {
   for installing a 32-bit compiler on a 64-bit platform, or for
   installing the [MSVC-based toolchain] on Windows. For example:
 
-    {LITERAL}$ rustup toolchain install stable-x86_64-pc-windows-msvc{LITERAL:#}
+    {LITERAL}$ rustover toolchain install stable-x86_64-pc-windows-msvc{LITERAL:#}
 
   For convenience, omitted elements of the target tuple will be
   inferred, so the above could be written:
 
-    {LITERAL}$ rustup toolchain install stable-msvc{LITERAL:#}
+    {LITERAL}$ rustover toolchain install stable-msvc{LITERAL:#}
 
-  rustup can also manage symlinked local toolchain builds, which are
+  rustover can also manage symlinked local toolchain builds, which are
   often used for developing Rust itself. For more information see
-  `rustup toolchain help link`."
+  `rustover toolchain help link`."
     )
 }
 
@@ -131,7 +131,7 @@ pub(crate) fn toolchain_link_help() -> String {
   the build directory. After building, you can test out different
   compiler versions as follows:
 
-    {LITERAL}$ rustup toolchain link latest-stage1 build/x86_64-unknown-linux-gnu/stage1{LITERAL:#}
+    {LITERAL}$ rustover toolchain link latest-stage1 build/x86_64-unknown-linux-gnu/stage1{LITERAL:#}
 
   Then name that toolchain in `rust-toolchain.toml`:
 
@@ -156,9 +156,9 @@ pub(crate) fn run_help() -> String {
   If neither is present, the command exits with an error. A missing
   channel from that selection is installed.
 
-    {LITERAL}$ rustup +nightly run cargo build{LITERAL:#}
+    {LITERAL}$ rustover +nightly run cargo build{LITERAL:#}
 
-    {LITERAL}$ rustup run cargo build{LITERAL:#}"
+    {LITERAL}$ rustover run cargo build{LITERAL:#}"
     )
 }
 
@@ -192,7 +192,7 @@ pub(crate) fn completions_help() -> String {
   Run the command:
 
     {LITERAL}$ mkdir -p ~/.local/share/bash-completion/completions{LITERAL:#}
-    {LITERAL}$ rustup completions bash > ~/.local/share/bash-completion/completions/rustup{LITERAL:#}
+    {LITERAL}$ rustover completions bash > ~/.local/share/bash-completion/completions/rustover{LITERAL:#}
 
   This installs the completion script. You may have to log out and
   log back in to your shell session for the changes to take effect.
@@ -203,7 +203,7 @@ pub(crate) fn completions_help() -> String {
   With the `bash-completion` brew formula installed, run the command:
 
     {LITERAL}$ mkdir -p $(brew --prefix)/etc/bash_completion.d{LITERAL:#}
-    {LITERAL}$ rustup completions bash > $(brew --prefix)/etc/bash_completion.d/rustup.bash-completion{LITERAL:#}
+    {LITERAL}$ rustover completions bash > $(brew --prefix)/etc/bash_completion.d/rustover.bash-completion{LITERAL:#}
 
   {SUBHEADER}Fish:{SUBHEADER:#}
 
@@ -211,7 +211,7 @@ pub(crate) fn completions_help() -> String {
   `$HOME/.config/fish/completions`. Run the command:
 
     {LITERAL}$ mkdir -p ~/.config/fish/completions{LITERAL:#}
-    {LITERAL}$ rustup completions fish > ~/.config/fish/completions/rustup.fish{LITERAL:#}
+    {LITERAL}$ rustover completions fish > ~/.config/fish/completions/rustover.fish{LITERAL:#}
 
   This installs the completion script. You may have to log out and
   log back in to your shell session for the changes to take effect.
@@ -242,7 +242,7 @@ pub(crate) fn completions_help() -> String {
   Now you can install the completions script using the following
   command:
 
-    {LITERAL}$ rustup completions zsh > ~/.zfunc/_rustup{LITERAL:#}
+    {LITERAL}$ rustover completions zsh > ~/.zfunc/_rustover{LITERAL:#}
 
   You must then either log out and log back in, or simply run
 
@@ -280,33 +280,33 @@ pub(crate) fn completions_help() -> String {
   into a separate file and source it inside our profile. To save the
   completions into our profile simply use
 
-    {LITERAL}PS C:\> rustup completions powershell >> ${{env:USERPROFILE}}\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1{LITERAL:#}
+    {LITERAL}PS C:\> rustover completions powershell >> ${{env:USERPROFILE}}\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1{LITERAL:#}
 
   {SUBHEADER}Cargo:{SUBHEADER:#}
 
-  Rustup can also generate a completion script for `cargo`. The script output
-  by `rustup` will source the completion script distributed with your default
+  Rustover can also generate a completion script for `cargo`. The script output
+  by `rustover` will source the completion script distributed with your default
   toolchain. Not all shells are currently supported. Here are examples for
   the currently supported shells.
 
   {SUBHEADER}Bash:{SUBHEADER:#}
 
-    {LITERAL}$ rustup completions bash cargo >> ~/.local/share/bash-completion/completions/cargo{LITERAL:#}
+    {LITERAL}$ rustover completions bash cargo >> ~/.local/share/bash-completion/completions/cargo{LITERAL:#}
 
   {SUBHEADER}Zsh:{SUBHEADER:#}
 
-    {LITERAL}$ rustup completions zsh cargo > ~/.zfunc/_cargo{LITERAL:#}"
+    {LITERAL}$ rustover completions zsh cargo > ~/.zfunc/_cargo{LITERAL:#}"
     )
 }
 
 pub(crate) fn official_toolchain_arg_help() -> &'static str {
     "Toolchain name, such as 'stable', 'nightly', \
-                                       or '1.8.0'. For more information see `rustup \
+                                       or '1.8.0'. For more information see `rustover \
                                        help toolchain`"
 }
 pub(crate) fn resolvable_toolchain_arg_help() -> &'static str {
     "Toolchain name, such as 'stable', 'nightly', \
-                                       '1.8.0', or a custom toolchain name. For more information see `rustup \
+                                       '1.8.0', or a custom toolchain name. For more information see `rustover \
                                        help toolchain`"
 }
 const SUBHEADER: Style = Style::new().bold();
@@ -315,8 +315,8 @@ const TOOLCHAIN_INSTALL_HINT: &str =
     "  Some environment variables allow you to customize certain parameters
   in toolchain installation, including:
 
-  - `RUSTUP_CONCURRENT_DOWNLOADS`: the number of concurrent downloads.
-  - `RUSTUP_DOWNLOAD_TIMEOUT`: the download timeout in seconds.
+  - `RUSTOVER_CONCURRENT_DOWNLOADS`: the number of concurrent downloads.
+  - `RUSTOVER_DOWNLOAD_TIMEOUT`: the download timeout in seconds.
 
   See <https://rust-lang.github.io/rustup/devel/environment-variables.html>
   for more info.";

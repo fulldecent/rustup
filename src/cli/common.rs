@@ -19,7 +19,7 @@ use tracing_subscriber::{EnvFilter, Registry, reload::Handle};
 use crate::{
     config::Cfg,
     dist::{ChannelToolchainName, DistOptions, TargetTuple},
-    errors::RustupError,
+    errors::RustoverError,
     install::{InstallMethod, UpdateStatus},
     process::Process,
     toolchain::{Toolchain, ToolchainName, ToolchainNameOrPath},
@@ -28,7 +28,7 @@ use crate::{
 
 pub(crate) const WARN_COMPLETE_PROFILE: &str = "\
 downloading with the `complete` profile is deprecated
-help: consider switching to the `default` profile with `rustup set profile default`";
+help: consider switching to the `default` profile with `rustover set profile default`";
 
 pub(crate) fn confirm(question: &str, default: bool, process: &Process) -> anyhow::Result<bool> {
     write!(process.stdout().lock(), "{question} ")?;
@@ -385,7 +385,7 @@ pub(crate) fn dump_testament(process: &Process) -> anyhow::Result<ExitCode> {
     use git_testament::GitModification::*;
     writeln!(
         process.stdout().lock(),
-        "Rustup version renders as: {}",
+        "Rustover version renders as: {}",
         version()
     )?;
     writeln!(
@@ -435,7 +435,7 @@ pub(crate) fn dump_testament(process: &Process) -> anyhow::Result<ExitCode> {
 }
 
 fn show_backtrace(process: &Process) -> bool {
-    if let Ok(true) = process.var("RUSTUP_NO_BACKTRACE").map(|s| s == "1") {
+    if let Ok(true) = process.var("RUSTOVER_NO_BACKTRACE").map(|s| s == "1") {
         return false;
     }
 
@@ -478,27 +478,27 @@ pub(crate) fn check_non_host_toolchain(
     if force_non_host || host_arch.can_run(target_tuple)? {
         return Ok(());
     }
-    Err(RustupError::ToolchainIncompatible {
+    Err(RustoverError::ToolchainIncompatible {
         toolchain,
         target_tuple: target_tuple.clone(),
     }
     .into())
 }
 
-/// Warns if rustup is running under emulation, such as macOS Rosetta
+/// Warns if rustover is running under emulation, such as macOS Rosetta
 pub(crate) fn warn_if_host_is_emulated(process: &Process) {
-    // In rustup's own CI, we wouldn't want host emulation warnings to mess up the
+    // In rustover's own CI, we wouldn't want host emulation warnings to mess up the
     // end-to-end test results.
-    if process.var("RUSTUP_CI").is_ok() {
+    if process.var("RUSTOVER_CI").is_ok() {
         return;
     }
     if TargetTuple::is_host_emulated() {
         warn!(
-            "Rustup is not running natively. It's running under emulation of {}.",
+            "Rustover is not running natively. It's running under emulation of {}.",
             TargetTuple::from_host_or_build(process)
         );
         warn!(
-            "For best compatibility and performance you should reinstall rustup for your native CPU."
+            "For best compatibility and performance you should reinstall rustover for your native CPU."
         );
     }
 }
@@ -506,7 +506,7 @@ pub(crate) fn warn_if_host_is_emulated(process: &Process) {
 /// Updates the console logger level according to whether `quiet` or `verbose` is set to `true`.
 ///
 /// Does nothing if at least one of the following conditions is met:
-/// - The `RUSTUP_LOG` environment variable is set.
+/// - The `RUSTOVER_LOG` environment variable is set.
 /// - Both `quiet` and `verbose` are set to `true`.
 pub(super) fn update_console_filter(
     process: &Process,
@@ -514,13 +514,13 @@ pub(super) fn update_console_filter(
     quiet: bool,
     verbose: bool,
 ) {
-    if process.var("RUSTUP_LOG").is_ok() {
+    if process.var("RUSTOVER_LOG").is_ok() {
         return;
     }
 
     let maybe_directives = match (quiet, verbose) {
-        (true, _) => Some("rustup=WARN"),
-        (_, true) => Some("rustup=DEBUG"),
+        (true, _) => Some("rustover=WARN"),
+        (_, true) => Some("rustover=DEBUG"),
         (_, _) => None,
     };
 

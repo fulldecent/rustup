@@ -2,7 +2,7 @@
 
 Rust [supports a great number of platforms][p]. For many of these platforms,
 the Rust Project publishes binary releases of the standard library, and for
-some the full compiler. `rustup` gives easy access to all of them.
+some the full compiler. `rustover` gives easy access to all of them.
 
 [p]: https://doc.rust-lang.org/nightly/rustc/platform-support.html
 
@@ -37,23 +37,23 @@ explained in the next section.
 
 ## Installing a new target
 
-To install a new target to the _active toolchain_, you can run `rustup target
+To install a new target to the _active toolchain_, you can run `rustover target
 add` followed by the target tuple. Let's take Android as an example:
 
 ```console
-$ rustup target add arm-linux-androideabi
+$ rustover target add arm-linux-androideabi
 info: downloading component 'rust-std' for 'arm-linux-androideabi'
 info: installing component 'rust-std' for 'arm-linux-androideabi'
 ```
 
 You can then build for Android with Cargo by passing the `--target` flag, as in
-`rustup run cargo build --target=arm-linux-androideabi`.
+`rustover run cargo build --target=arm-linux-androideabi`.
 
-Note that `rustup target add` only installs the Rust standard library for a
+Note that `rustover target add` only installs the Rust standard library for a
 given target. This is sufficient for certain host/target combinations, but for
 others, there are typically other tools necessary to cross-compile,
 particularly a linker. For example, to cross compile to Android the [Android
-NDK] must be installed. In the future, `rustup` will provide assistance
+NDK] must be installed. In the future, `rustover` will provide assistance
 installing the NDK components as well. See the [target section] of the `cargo`
 configuration for how to setup a linker to use for a certain target.
 
@@ -65,13 +65,13 @@ configuration for how to setup a linker to use for a certain target.
 Below are some common commands to manage the targets for a given toolchain,
 defaulting to the active one:
 
-- To install a new target: `rustup target add`.
-- To see a list of available targets: `rustup target list`.
-- To see a list of installed targets: `rustup target list --installed`.
-- To remove a previously-installed target: `rustup target remove`.
+- To install a new target: `rustover target add`.
+- To see a list of available targets: `rustover target list`.
+- To see a list of installed targets: `rustover target list --installed`.
+- To remove a previously-installed target: `rustover target remove`.
 
 To manage targets for one toolchain, name it before the subcommand:
 
 ```console
-$ rustup +<toolchain> target add <target>...
+$ rustover +<toolchain> target add <target>...
 ```

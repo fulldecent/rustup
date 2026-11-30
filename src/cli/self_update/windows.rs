@@ -204,7 +204,7 @@ pub(crate) enum VsInstallPlan {
 // installed
 pub(crate) fn msvc_check(opts: &InstallOpts, process: &Process) -> Option<VsInstallPlan> {
     // Test suite skips this since it's env dependent
-    if process.var("RUSTUP_INIT_SKIP_MSVC_CHECK").is_ok() {
+    if process.var("RUSTOVER_INIT_SKIP_MSVC_CHECK").is_ok() {
         return None;
     }
 
@@ -278,7 +278,7 @@ pub(crate) enum ContinueInstall {
 /// Tries to install the needed Visual Studio components.
 ///
 /// Returns `Ok(ContinueInstall::No)` if installing Visual Studio was successful
-/// but the rustup install should not be continued at this time.
+/// but the rustover install should not be continued at this time.
 pub(crate) async fn try_install_msvc(
     opts: &InstallOpts,
     process: &Process,
@@ -287,7 +287,7 @@ pub(crate) async fn try_install_msvc(
     let visual_studio_url = utils::parse_url("https://aka.ms/vs/17/release/vs_community.exe")?;
 
     let tempdir = tempfile::Builder::new()
-        .prefix("rustup-visualstudio")
+        .prefix("rustover-visualstudio")
         .tempdir()
         .context("error creating temp directory")?;
 
@@ -319,7 +319,7 @@ pub(crate) async fn try_install_msvc(
         ]);
     }
     info!("running the Visual Studio install");
-    info!("rustup will continue once Visual Studio installation is complete\n");
+    info!("rustover will continue once Visual Studio installation is complete\n");
     let exit_status = cmd
         .spawn()
         .and_then(|mut child| child.wait())
@@ -338,7 +338,7 @@ pub(crate) async fn try_install_msvc(
                 // The user is wanting to reboot right now, so we should
                 // not continue the install.
                 warn!("{}", err);
-                info!("\nRun rustup-init after restart to continue install");
+                info!("\nRun rustover-init after restart to continue install");
                 Ok(ContinueInstall::No)
             }
             err => {
@@ -371,7 +371,7 @@ fn has_windows_sdk_libs(process: &Process) -> bool {
     false
 }
 
-/// Run by rustup-gc-$num.exe to delete CARGO_HOME
+/// Run by rustover-gc-$num.exe to delete CARGO_HOME
 #[tracing::instrument(level = "trace")]
 pub fn complete_windows_uninstall(process: &Process) -> anyhow::Result<utils::ExitCode> {
     let uninstall = wait_for_parent(process).and_then(|()| {
@@ -492,13 +492,13 @@ fn wait_for_parent_legacy() -> anyhow::Result<()> {
     Ok(())
 }
 
-const RUSTUP_UNINSTALL_ENTRY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Rustup";
+const RUSTOVER_UNINSTALL_ENTRY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Rustover";
 
 impl Process {
     fn registry_sub_key_path<'a>(&self, sub_key: &'a str) -> Cow<'a, str> {
         #[cfg(any(test, feature = "test"))]
-        if let Ok(test_id) = self.var(RUSTUP_REGISTRY_TEST_ID) {
-            return Cow::Owned(format!(r"RustupTest-{test_id}\{sub_key}"));
+        if let Ok(test_id) = self.var(RUSTOVER_REGISTRY_TEST_ID) {
+            return Cow::Owned(format!(r"RustoverTest-{test_id}\{sub_key}"));
         }
 
         Cow::Borrowed(sub_key)
@@ -509,7 +509,7 @@ impl Process {
         options.read().write().create();
 
         #[cfg(any(test, feature = "test"))]
-        if self.var(RUSTUP_REGISTRY_TEST_ID).is_ok() {
+        if self.var(RUSTOVER_REGISTRY_TEST_ID).is_ok() {
             options.volatile();
         }
 
@@ -521,9 +521,9 @@ impl Process {
     }
 }
 
-fn rustup_uninstall_registry_key(process: &Process) -> anyhow::Result<Key> {
+fn rustover_uninstall_registry_key(process: &Process) -> anyhow::Result<Key> {
     process
-        .registry_key(RUSTUP_UNINSTALL_ENTRY, CURRENT_USER)
+        .registry_key(RUSTOVER_UNINSTALL_ENTRY, CURRENT_USER)
         .context("Failed creating uninstall key")
 }
 
@@ -531,15 +531,15 @@ pub(crate) fn update_uninstall_registry_display_version(
     version: &str,
     process: &Process,
 ) -> anyhow::Result<()> {
-    rustup_uninstall_registry_key(process)?
+    rustover_uninstall_registry_key(process)?
         .set_string("DisplayVersion", version)
         .context("Failed to set `DisplayVersion`")
 }
 
 pub(crate) fn add_uninstall_registry_entry(process: &Process) -> anyhow::Result<()> {
-    let key = rustup_uninstall_registry_key(process)?;
+    let key = rustover_uninstall_registry_key(process)?;
 
-    // Don't overwrite registry if Rustup is already installed
+    // Don't overwrite registry if Rustover is already installed
     let prev = key.get_hstring("UninstallString");
     if let Ok(s) = prev {
         let mut path = PathBuf::from(s.to_os_string());
@@ -550,14 +550,14 @@ pub(crate) fn add_uninstall_registry_entry(process: &Process) -> anyhow::Result<
     }
 
     let mut path = process.cargo_home()?;
-    path.push("bin\\rustup.exe");
+    path.push("bin\\rustover.exe");
     let mut uninstall_cmd = OsString::from("\"");
     uninstall_cmd.push(path);
     uninstall_cmd.push("\" self uninstall");
 
     key.set_hstring("UninstallString", &HSTRING::from(uninstall_cmd))
         .context("Failed to set `UninstallString`")?;
-    key.set_string("DisplayName", "Rustup: the Rust toolchain installer")
+    key.set_string("DisplayName", "Rustover: the Rust toolchain installer")
         .context("Failed to set `DisplayName`")?;
     update_uninstall_registry_display_version(env!("CARGO_PKG_VERSION"), process)?;
 
@@ -565,27 +565,27 @@ pub(crate) fn add_uninstall_registry_entry(process: &Process) -> anyhow::Result<
 }
 
 pub(crate) fn remove_uninstall_registry_entry(process: &Process) -> anyhow::Result<()> {
-    match CURRENT_USER.remove_tree(process.registry_sub_key_path(RUSTUP_UNINSTALL_ENTRY)) {
+    match CURRENT_USER.remove_tree(process.registry_sub_key_path(RUSTOVER_UNINSTALL_ENTRY)) {
         Ok(()) => Ok(()),
         Err(e) if e.code() == WIN32_ERROR(ERROR_FILE_NOT_FOUND).to_hresult() => Ok(()),
         Err(e) => Err(anyhow!(e)),
     }
 }
 
-// Spawn a temporary rustup-gc-$random.exe to finish Windows uninstall
-// after the original rustup.exe process exits. On Unix, the running
+// Spawn a temporary rustover-gc-$random.exe to finish Windows uninstall
+// after the original rustover.exe process exits. On Unix, the running
 // executable can be deleted directly. On Windows you can't delete files
 // while they are open, like when they are running.
 //
 // Here's what we're going to do:
-// - Copy rustup.exe to a temporary file in
-//   CARGO_HOME/../rustup-gc-$random.exe.
+// - Copy rustover.exe to a temporary file in
+//   CARGO_HOME/../rustover-gc-$random.exe.
 // - Open the gc exe with the FILE_FLAG_DELETE_ON_CLOSE and
 //   FILE_SHARE_DELETE flags. This is going to be the last
 //   file to remove, and the OS is going to do it for us.
 //   Pass this handle as stdin so the standard library manages inheritance.
 //   GC does not read stdin; it uses it only to carry the deletion handle.
-// - Run the gc exe, which waits for the original rustup.exe
+// - Run the gc exe, which waits for the original rustover.exe
 //   process to close, then deletes CARGO_HOME. This process
 //   has inherited a FILE_FLAG_DELETE_ON_CLOSE handle to itself.
 // - Finally, spawn yet another system binary inheriting stdin,
@@ -602,8 +602,8 @@ pub(crate) fn remove_uninstall_registry_entry(process: &Process) -> anyhow::Resu
 // .. augmented with this SO answer
 // https://stackoverflow.com/questions/10319526/understanding-a-self-deleting-program-in-c
 pub(crate) fn spawn_uninstall_gc(cargo_home: &Path) -> anyhow::Result<()> {
-    // The rustup.exe bin
-    let rustup_path = cargo_home.join(format!("bin/rustup{EXE_SUFFIX}"));
+    // The rustover.exe bin
+    let rustover_path = cargo_home.join(format!("bin/rustover{EXE_SUFFIX}"));
 
     // The directory containing CARGO_HOME
     let work_path = cargo_home
@@ -613,7 +613,7 @@ pub(crate) fn spawn_uninstall_gc(cargo_home: &Path) -> anyhow::Result<()> {
     // Generate a unique name for the files we're about to move out
     // of CARGO_HOME. The empty file is overwritten by the copy below.
     let gc_file = tempfile::Builder::new()
-        .prefix("rustup-gc-")
+        .prefix("rustover-gc-")
         .suffix(".exe")
         .tempfile_in(work_path)
         .context(CliError::WindowsUninstallMadness)?;
@@ -621,8 +621,8 @@ pub(crate) fn spawn_uninstall_gc(cargo_home: &Path) -> anyhow::Result<()> {
         .keep()
         .context(CliError::WindowsUninstallMadness)?;
     drop(file);
-    // Copy rustup (probably this process's exe) to the gc exe
-    utils::copy_file_symlink_to_source(&rustup_path, &gc_exe)?;
+    // Copy rustover (probably this process's exe) to the gc exe
+    utils::copy_file_symlink_to_source(&rustover_path, &gc_exe)?;
     // OpenOptions preserves the read, sharing and delete-on-close flags while
     // letting File own the handle until it is passed to Command below.
     let gc_handle = OpenOptions::new()
@@ -651,11 +651,11 @@ pub(crate) fn spawn_uninstall_gc(cargo_home: &Path) -> anyhow::Result<()> {
 
 // Decimal value of the process handle inherited by GC or the self-replacer.
 // Older launchers omit it, so their helpers use PID lookup instead.
-const PARENT_HANDLE: &str = "RUSTUP_PARENT_HANDLE";
+const PARENT_HANDLE: &str = "RUSTOVER_PARENT_HANDLE";
 
 /// Environment variable carrying the per-test registry ID.
 #[cfg(any(test, feature = "test"))]
-pub const RUSTUP_REGISTRY_TEST_ID: &str = "RUSTUP_REGISTRY_TEST_ID";
+pub const RUSTOVER_REGISTRY_TEST_ID: &str = "RUSTOVER_REGISTRY_TEST_ID";
 
 #[cfg(any(test, feature = "test"))]
 pub fn get_path(test_id: &str) -> anyhow::Result<Option<Value>> {
@@ -679,7 +679,7 @@ impl RegistryValueId {
     pub fn get(&self, test_id: &str, parent: &Key) -> anyhow::Result<Option<Value>> {
         let mut options = parent.options();
         options.read().write().create().volatile();
-        let sub_key = options.open(format!(r"RustupTest-{test_id}\{}", self.sub_key))?;
+        let sub_key = options.open(format!(r"RustoverTest-{test_id}\{}", self.sub_key))?;
         match sub_key.get_value(self.value_name) {
             Ok(val) => Ok(Some(val)),
             Err(e) if e.code() == WIN32_ERROR(ERROR_FILE_NOT_FOUND).to_hresult() => Ok(None),
@@ -690,7 +690,7 @@ impl RegistryValueId {
     pub fn set(&self, new: Option<&Value>, test_id: &str, parent: &Key) -> anyhow::Result<()> {
         let mut options = parent.options();
         options.read().write().create().volatile();
-        let sub_key = options.open(format!(r"RustupTest-{test_id}\{}", self.sub_key))?;
+        let sub_key = options.open(format!(r"RustoverTest-{test_id}\{}", self.sub_key))?;
         match new {
             Some(new) => Ok(sub_key.set_value(self.value_name, new)?),
             None => match sub_key.remove_value(self.value_name) {
@@ -712,7 +712,7 @@ mod tests {
     fn test_process(test_id: &str) -> TestProcess {
         let vars: HashMap<String, String> = [
             ("HOME".to_string(), "/unused".to_string()),
-            (RUSTUP_REGISTRY_TEST_ID.to_string(), test_id.to_owned()),
+            (RUSTOVER_REGISTRY_TEST_ID.to_string(), test_id.to_owned()),
         ]
         .into_iter()
         .collect();
@@ -755,7 +755,7 @@ mod tests {
         );
 
         let programs_version = RegistryValueId {
-            sub_key: RUSTUP_UNINSTALL_ENTRY,
+            sub_key: RUSTOVER_UNINSTALL_ENTRY,
             value_name: "DisplayVersion",
         };
         programs_version

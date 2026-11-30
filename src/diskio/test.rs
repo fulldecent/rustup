@@ -16,7 +16,7 @@ impl Item {
 fn test_incremental_file(io_threads: &str) -> anyhow::Result<()> {
     let work_dir = test_dir()?;
     let mut vars = HashMap::new();
-    vars.insert("RUSTUP_IO_THREADS".to_string(), io_threads.to_string());
+    vars.insert("RUSTOVER_IO_THREADS".to_string(), io_threads.to_string());
     let tp = TestProcess::with_vars(vars);
 
     let mut written = 0;
@@ -84,7 +84,7 @@ fn test_incremental_file(io_threads: &str) -> anyhow::Result<()> {
 fn test_complete_file(io_threads: &str) -> anyhow::Result<()> {
     let work_dir = test_dir()?;
     let mut vars = HashMap::new();
-    vars.insert("RUSTUP_IO_THREADS".to_string(), io_threads.to_string());
+    vars.insert("RUSTOVER_IO_THREADS".to_string(), io_threads.to_string());
     let tp = TestProcess::with_vars(vars);
 
     let mut io_executor = get_executor(32 * 1024 * 1024, tp.process.io_thread_count()?);

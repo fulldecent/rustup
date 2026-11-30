@@ -4,7 +4,7 @@ use anyhow::Context;
 use serde::{Deserialize, Serialize};
 
 use super::manifest::Component;
-use crate::errors::RustupError;
+use crate::errors::RustoverError;
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct Config {
@@ -38,12 +38,12 @@ impl ConfigVersion {
 }
 
 impl FromStr for ConfigVersion {
-    type Err = RustupError;
+    type Err = RustoverError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "1" => Ok(Self::V1),
-            _ => Err(RustupError::UnsupportedVersion(s.to_owned())),
+            _ => Err(RustoverError::UnsupportedVersion(s.to_owned())),
         }
     }
 }

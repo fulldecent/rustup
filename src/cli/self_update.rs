@@ -1,21 +1,21 @@
-//! Installation and removal of the rustup binary.
+//! Installation and removal of the rustover binary.
 //!
-//! rustup is distributed as a single binary. Installation copies that
+//! rustover is distributed as a single binary. Installation copies that
 //! binary into place. Removing it is racy on Windows because a running
 //! executable cannot be deleted.
 //!
-//! During install (as `rustup-init`):
+//! During install (as `rustover-init`):
 //!
 //! * copy the self exe to $CARGO_HOME/bin
 //!
 //! The installer does not create proxy names, edit PATH, or download a toolchain.
-//! There is no command that replaces the installed rustup binary.
+//! There is no command that replaces the installed rustover binary.
 //!
-//! During uninstall (`rustup self uninstall`):
+//! During uninstall (`rustover self uninstall`):
 //!
-//! * Delete `$RUSTUP_HOME`.
+//! * Delete `$RUSTOVER_HOME`.
 //! * Delete all entries in `$CARGO_HOME` except `bin`.
-//! * Delete the rustup binary, and any proxy names that are the same
+//! * Delete the rustover binary, and any proxy names that are the same
 //!   file, from `$CARGO_HOME/bin`.
 //! * Delete `$CARGO_HOME/bin` if it is empty after uninstall.
 //! * Delete `$CARGO_HOME` if it is empty after uninstall.
@@ -66,7 +66,7 @@ mod windows;
 #[cfg(windows)]
 pub use windows::complete_windows_uninstall;
 #[cfg(all(windows, feature = "test"))]
-pub use windows::{RUSTUP_REGISTRY_TEST_ID, RegistryValueId, USER_PATH, get_path};
+pub use windows::{RUSTOVER_REGISTRY_TEST_ID, RegistryValueId, USER_PATH, get_path};
 #[cfg(windows)]
 use windows::{add_uninstall_registry_entry, remove_uninstall_registry_entry};
 
@@ -79,7 +79,7 @@ impl InstallOpts {
     /// Copies the running binary to the cargo bin directory.
     ///
     /// Profile and the default host triple are recorded for later
-    /// `rustup toolchain install` commands. The installer does not download
+    /// `rustover toolchain install` commands. The installer does not download
     /// a toolchain or edit PATH.
     pub(crate) async fn install(
         mut self,
@@ -100,7 +100,7 @@ impl InstallOpts {
         })?;
 
         if process
-            .var_os("RUSTUP_INIT_SKIP_EXISTENCE_CHECKS")
+            .var_os("RUSTOVER_INIT_SKIP_EXISTENCE_CHECKS")
             .is_none_or(|s| s != "yes")
         {
             check_existence_of_settings_file(process)?;
@@ -154,10 +154,10 @@ impl InstallOpts {
 
         let cargo_home = process.cargo_home()?;
         let home_dir = process.home_dir();
-        let rustup_bin = cargo_home.join("bin").join(format!("rustup{EXE_SUFFIX}"));
+        let rustover_bin = cargo_home.join("bin").join(format!("rustover{EXE_SUFFIX}"));
         let msg = format!(
             post_install_msg!(),
-            rustup_bin = HomeDisplay::new(&rustup_bin, home_dir.as_deref()),
+            rustover_bin = HomeDisplay::new(&rustover_bin, home_dir.as_deref()),
         );
         md(&mut term, msg);
 
@@ -175,7 +175,7 @@ impl InstallOpts {
         Ok(exit_code)
     }
 
-    /// Copies the rustup binary and records profile and host.
+    /// Copies the rustover binary and records profile and host.
     async fn install_rust(
         self,
         current_dir: PathBuf,
@@ -188,18 +188,18 @@ impl InstallOpts {
         #[cfg(windows)]
         add_uninstall_registry_entry(process)?;
 
-        // If RUSTUP_HOME is not set, make sure it exists
-        if process.var_os("RUSTUP_HOME").is_none() {
+        // If RUSTOVER_HOME is not set, make sure it exists
+        if process.var_os("RUSTOVER_HOME").is_none() {
             let home = process
                 .home_dir()
-                .map(|p| p.join(".rustup"))
-                .ok_or_else(|| anyhow::anyhow!("could not find home dir to put .rustup in"))?;
+                .map(|p| p.join(".rustover"))
+                .ok_or_else(|| anyhow::anyhow!("could not find home dir to put .rustover in"))?;
 
-            fs::create_dir_all(home).context("unable to create ~/.rustup")?;
+            fs::create_dir_all(home).context("unable to create ~/.rustover")?;
         }
 
         let mut cfg = Cfg::from_env(current_dir, quiet, false, process)?;
-        // Record profile and host for later `rustup toolchain install`.
+        // Record profile and host for later `rustover toolchain install`.
         // Do not download a toolchain and do not record a default.
         cfg.set_profile(self.profile)?;
         if let Some(default_host_tuple) = &self.default_host_tuple {
@@ -310,8 +310,8 @@ impl fmt::Display for HomeDisplay<'_> {
 }
 
 fn check_existence_of_settings_file(process: &Process) -> anyhow::Result<()> {
-    let rustup_dir = process.rustup_home()?;
-    let settings_file = SettingsFile::new(rustup_dir.join("settings.toml"));
+    let rustover_dir = process.rustover_home()?;
+    let settings_file = SettingsFile::new(rustover_dir.join("settings.toml"));
     if !utils::path_exists(&settings_file.path) {
         return Ok(());
     }
@@ -322,20 +322,20 @@ fn check_existence_of_settings_file(process: &Process) -> anyhow::Result<()> {
     if !configured {
         return Ok(());
     }
-    warn!("it looks like you have an existing rustup settings file at:");
+    warn!("it looks like you have an existing rustover settings file at:");
     warn!("{}", settings_file.path.display());
     Ok(())
 }
 
 fn pre_install_msg(process: &Process) -> anyhow::Result<String> {
     let cargo_home = process.cargo_home()?;
-    let rustup_bin = cargo_home.join("bin").join(format!("rustup{EXE_SUFFIX}"));
-    let rustup_home = process.rustup_home()?;
+    let rustover_bin = cargo_home.join("bin").join(format!("rustover{EXE_SUFFIX}"));
+    let rustover_home = process.rustover_home()?;
     Ok(format!(
         pre_install_msg!(),
         cargo_home = cargo_home.display(),
-        rustup_bin = rustup_bin.display(),
-        rustup_home = rustup_home.display(),
+        rustover_bin = rustover_bin.display(),
+        rustover_home = rustover_home.display(),
     ))
 }
 
@@ -391,22 +391,22 @@ fn install_bins(process: &Process, bin_path: &Path) -> anyhow::Result<()> {
 
 /// Uninstall process:
 /// 1. Remove all installed toolchains.
-/// 2. Remove rustup home.
+/// 2. Remove rustover home.
 /// 3. Remove all entries in `$CARGO_HOME` except `bin`.
-/// 4. Remove the rustup binary, and proxy names that are the same file.
+/// 4. Remove the rustover binary, and proxy names that are the same file.
 /// 5. Try to remove $CARGO_HOME/bin directory if it's empty.
 /// 6. Try to remove $CARGO_HOME directory if it's empty.
 pub(crate) fn uninstall(no_prompt: bool, cfg: &Cfg<'_>) -> anyhow::Result<ExitCode> {
     if cfg!(feature = "no-self-update") {
-        error!("self-uninstall is disabled for this build of rustup");
-        error!("you should probably use your system package manager to uninstall rustup");
+        error!("self-uninstall is disabled for this build of rustover");
+        error!("you should probably use your system package manager to uninstall rustover");
         return Ok(ExitCode::FAILURE);
     }
 
     let process = cfg.process;
     let cargo_home = process.cargo_home()?;
 
-    if !cargo_home.join(format!("bin/rustup{EXE_SUFFIX}")).exists() {
+    if !cargo_home.join(format!("bin/rustover{EXE_SUFFIX}")).exists() {
         return Err(CliError::NotSelfInstalled { p: cargo_home }.into());
     }
 
@@ -425,15 +425,15 @@ pub(crate) fn uninstall(no_prompt: bool, cfg: &Cfg<'_>) -> anyhow::Result<ExitCo
         Toolchain::ensure_removed(cfg, toolchain.into())?;
     }
 
-    info!("removing rustup home");
+    info!("removing rustover home");
 
-    // Delete RUSTUP_HOME
-    let rustup_dir = process.rustup_home()?;
-    if rustup_dir.exists() {
-        utils::remove_dir("rustup_home", &rustup_dir)?;
+    // Delete RUSTOVER_HOME
+    let rustover_dir = process.rustover_home()?;
+    if rustover_dir.exists() {
+        utils::remove_dir("rustover_home", &rustover_dir)?;
     }
 
-    // Delete rustup.
+    // Delete rustover.
     #[cfg(unix)]
     clean_cargo_home(process, &cargo_home)?;
     // NOTE: On windows, this is tricky because this is *probably*
@@ -443,13 +443,13 @@ pub(crate) fn uninstall(no_prompt: bool, cfg: &Cfg<'_>) -> anyhow::Result<ExitCo
     #[cfg(windows)]
     windows::spawn_uninstall_gc(&cargo_home)?;
 
-    info!("rustup is uninstalled");
+    info!("rustover is uninstalled");
 
     Ok(ExitCode::SUCCESS)
 }
 
-/// Remove rustup-owned cargo-home state.
-/// This removes non-`bin` entries in `$CARGO_HOME`, removes rustup tool links and executable from
+/// Remove rustover-owned cargo-home state.
+/// This removes non-`bin` entries in `$CARGO_HOME`, removes rustover tool links and executable from
 /// `$CARGO_HOME/bin`, then removes `$CARGO_HOME/bin` and `$CARGO_HOME` only if they are empty.
 /// Nonempty directories are left in place.
 fn clean_cargo_home(process: &Process, cargo_home: &Path) -> anyhow::Result<()> {
@@ -476,11 +476,11 @@ fn clean_cargo_home(process: &Process, cargo_home: &Path) -> anyhow::Result<()> 
         }
     }
 
-    info!("removing rustup tool links and binary");
+    info!("removing rustover tool links and binary");
 
-    let rustup_path = cargo_bin.join(format!("rustup{EXE_SUFFIX}"));
-    stage::remove_rustup_owned_proxies(&cargo_bin, &rustup_path)?;
-    utils::remove_file("rustup_bin", &rustup_path)?;
+    let rustover_path = cargo_bin.join(format!("rustover{EXE_SUFFIX}"));
+    stage::remove_rustover_owned_proxies(&cargo_bin, &rustover_path)?;
+    utils::remove_file("rustover_bin", &rustover_path)?;
 
     #[cfg(windows)]
     remove_uninstall_registry_entry(process)?;
@@ -577,10 +577,10 @@ mod tests {
     fn install_bins_creates_cargo_home() {
         let root_dir = test_dir().unwrap();
         let cargo_home = root_dir.path().join("cargo");
-        let rustup_home = root_dir.path().join("rustup");
+        let rustover_home = root_dir.path().join("rustover");
         let mut vars = HashMap::new();
         vars.env("CARGO_HOME", cargo_home.to_string_lossy().to_string());
-        vars.env("RUSTUP_HOME", rustup_home);
+        vars.env("RUSTOVER_HOME", rustover_home);
         let tp = TestProcess::with_vars(vars);
         super::install_bins(&tp.process, &cargo_home.join("bin")).unwrap();
         assert!(cargo_home.exists());

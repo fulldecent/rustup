@@ -25,20 +25,20 @@ pub fn tracing_subscriber(
 /// A [`tracing::Subscriber`] [`Layer`][`tracing_subscriber::Layer`] that prints out the log
 /// lines to the current [`Process`]' `stderr`.
 ///
-/// When the `RUSTUP_LOG` environment variable is present, a standard [`tracing_subscriber`]
+/// When the `RUSTOVER_LOG` environment variable is present, a standard [`tracing_subscriber`]
 /// formatter will be used according to the filtering directives set in its value.
-/// Otherwise, this logger will use [`EventFormatter`] to mimic "classic" Rustup `stderr` output.
+/// Otherwise, this logger will use [`EventFormatter`] to mimic "classic" Rustover `stderr` output.
 fn console_logger<S>(process: &Process) -> (impl Layer<S> + use<S>, reload::Handle<EnvFilter, S>)
 where
     S: Subscriber + for<'span> LookupSpan<'span>,
 {
-    let maybe_rustup_log_directives = process.var("RUSTUP_LOG");
+    let maybe_rustover_log_directives = process.var("RUSTOVER_LOG");
     let process = process.clone();
     let logger = tracing_subscriber::fmt::layer()
         .with_writer(process.stderr())
         .with_ansi(true)
         .with_ansi_sanitization(false); // `process.stderr()` will translate ANSI escape codes
-    if let Ok(directives) = maybe_rustup_log_directives {
+    if let Ok(directives) = maybe_rustover_log_directives {
         let (env_filter, handle) = reload::Layer::new(
             EnvFilter::builder()
                 .with_default_directive(LevelFilter::INFO.into())
@@ -46,8 +46,8 @@ where
         );
         (logger.compact().with_filter(env_filter).boxed(), handle)
     } else {
-        // Receive log lines from Rustup only.
-        let (env_filter, handle) = reload::Layer::new(EnvFilter::new("rustup=INFO"));
+        // Receive log lines from Rustover only.
+        let (env_filter, handle) = reload::Layer::new(EnvFilter::new("rustover=INFO"));
         (
             logger
                 .event_format(EventFormatter)

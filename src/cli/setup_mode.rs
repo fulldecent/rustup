@@ -15,21 +15,21 @@ use crate::{
     utils,
 };
 
-/// The installer for rustup
+/// The installer for rustover
 #[derive(Debug, Parser)]
 #[command(
-    name = "rustup-init",
-    bin_name = "rustup-init[EXE]",
+    name = "rustover-init",
+    bin_name = "rustover-init[EXE]",
     version = common::version(),
-    before_help = format!("rustup-init {}", common::version()),
+    before_help = format!("rustover-init {}", common::version()),
     styles = super::style::CLAP_STYLING
 )]
-struct RustupInit {
-    /// Set log level to 'DEBUG' if 'RUSTUP_LOG' is unset
+struct RustoverInit {
+    /// Set log level to 'DEBUG' if 'RUSTOVER_LOG' is unset
     #[arg(short, long, conflicts_with = "quiet")]
     verbose: bool,
 
-    /// Disable progress output, set log level to 'WARN' if 'RUSTUP_LOG' is unset
+    /// Disable progress output, set log level to 'WARN' if 'RUSTOVER_LOG' is unset
     #[arg(short, long, conflicts_with = "verbose")]
     quiet: bool,
 
@@ -57,14 +57,14 @@ pub async fn main(
 ) -> anyhow::Result<utils::ExitCode> {
     use clap::error::ErrorKind;
 
-    let RustupInit {
+    let RustoverInit {
         verbose,
         quiet,
         no_prompt,
         default_host,
         profile,
         dump_testament,
-    } = match RustupInit::try_parse() {
+    } = match RustoverInit::try_parse() {
         Ok(args) => args,
         Err(e) if [ErrorKind::DisplayHelp, ErrorKind::DisplayVersion].contains(&e.kind()) => {
             use std::io::Write as _;

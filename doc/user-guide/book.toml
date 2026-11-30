@@ -1,6 +1,6 @@
 [book]
 authors = ["The Rust Project Developers"]
-title = "The rustup book"
+title = "The rustover book"
 
 [output.html.redirect]
 "/installation/package-managers.html" = "already-installed-rust.html"

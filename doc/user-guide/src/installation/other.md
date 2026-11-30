@@ -3,24 +3,24 @@
 The primary installation method, as described at <https://rustup.rs>, differs
 by platform:
 
-- On Windows, download and run the `rustup-init.exe` built for the
+- On Windows, download and run the `rustover-init.exe` built for the
   [`x86_64-pc-windows-msvc`] or [`aarch64-pc-windows-msvc`] target,
   depending on your OS architecture. In general, this is the build of
-  `rustup` one should install on Windows. This will require [MSVC prerequisites].
+  `rustover` one should install on Windows. This will require [MSVC prerequisites].
   If you would prefer to install GNU toolchains or the i686
   toolchains by default this can be modified at install time, either
   interactively, with the `--default-host` flag, or after installation
-  via `rustup set default-host`.
+  via `rustover set default-host`.
 - On Unix, run `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh` in your shell. This
-  downloads and runs [`rustup-init.sh`], which in turn downloads and runs the
-  correct version of the `rustup-init` executable for your platform.
+  downloads and runs [`rustover-init.sh`], which in turn downloads and runs the
+  correct version of the `rustover-init` executable for your platform.
 
 [`x86_64-pc-windows-msvc`]: https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe
 [`aarch64-pc-windows-msvc`]: https://static.rust-lang.org/rustup/dist/aarch64-pc-windows-msvc/rustup-init.exe
-[`rustup-init.sh`]: https://static.rust-lang.org/rustup/rustup-init.sh
+[`rustover-init.sh`]: https://static.rust-lang.org/rustup/rustup-init.sh
 [MSVC prerequisites]: windows-msvc.html
 
-`rustup-init` accepts arguments, which can be passed through the shell script.
+`rustover-init` accepts arguments, which can be passed through the shell script.
 Some examples:
 
 ```console
@@ -31,23 +31,23 @@ $ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default
 
 ## Using a package manager
 
-> Please note that the rustup project is not maintaining any package mentioned in this section.
-> If you have encountered any problems installing `rustup` with a package manager,
+> Please note that the rustover project is not maintaining any package mentioned in this section.
+> If you have encountered any problems installing `rustover` with a package manager,
 > please contact the package maintainer(s) for further information.
 
 ### General tips
 
-Different package managers take slightly different approaches towards managing rustup.
-After installing rustup with your favorite package manager, there are usually two possibilities:
+Different package managers take slightly different approaches towards managing rustover.
+After installing rustover with your favorite package manager, there are usually two possibilities:
 
-- If your package manager has made the `rustup` command available,
+- If your package manager has made the `rustover` command available,
   install a toolchain and name it in `rust-toolchain.toml`, or pass an
-  in-line toolchain on a rustup command. Some packages also install shims
+  in-line toolchain on a rustover command. Some packages also install shims
   such as `rustc` and `cargo`. A shim is possible. Run programs with the
-  `rustup` command.
+  `rustover` command.
 
   ```sh
-  $ rustup toolchain install stable
+  $ rustover toolchain install stable
   ```
 
   ```toml
@@ -60,41 +60,41 @@ After installing rustup with your favorite package manager, there are usually tw
   > [homebrew](https://formulae.brew.sh/formula/rustup)
   > and [pacman](https://wiki.archlinux.org/title/Rust#Arch_Linux_package).
 
-- If your package manager has only made the `rustup-init` command available, simply run:
+- If your package manager has only made the `rustover-init` command available, simply run:
 
   ```sh
-  $ rustup-init
+  $ rustover-init
   ```
 
-  This copies the `rustup` binary into Cargo's bin directory. Install a
-  toolchain afterwards with `rustup toolchain install`.
+  This copies the `rustover` binary into Cargo's bin directory. Install a
+  toolchain afterwards with `rustover toolchain install`.
 
   > As of 2024/12/23, this is the case for
   > [DNF](https://developer.fedoraproject.org/tech/languages/rust/further-reading.html).
 
-The installer leaves `PATH` unchanged. Invoke `rustup` by the path it
+The installer leaves `PATH` unchanged. Invoke `rustover` by the path it
 printed, then install and name a toolchain.
 
 ### APT
 
 Starting from Debian 13 (trixie) and Ubuntu 24.04 (noble),
-you may use `apt` to install `rustup`:
+you may use `apt` to install `rustover`:
 
 ```sh
-$ sudo apt install rustup
+$ sudo apt install rustover
 ```
 
 ### Homebrew
 
-You can use `brew` to install `rustup`[^not-rust]:
+You can use `brew` to install `rustover`[^not-rust]:
 
 ```sh
-$ brew install rustup
+$ brew install rustover
 ```
 
 This Homebrew formula does not put `rustc` or `cargo` on `$PATH`
 (see [homebrew-core#177582](https://github.com/Homebrew/homebrew-core/pull/177582)).
-Invoke `$(brew --prefix rustup)/bin/rustup`. A shim is possible. Run programs with the `rustup` command.
+Invoke `$(brew --prefix rustover)/bin/rustover`. A shim is possible. Run programs with the `rustover` command.
 
 [^not-rust]:
     This is not to be confused with the `rust` package,
@@ -102,7 +102,7 @@ Invoke `$(brew --prefix rustup)/bin/rustup`. A shim is possible. Run programs wi
 
 ## Manual installation
 
-You can manually download `rustup-init` for a given target from
+You can manually download `rustover-init` for a given target from
 `https://static.rust-lang.org/rustup/dist/{target-tuple}/rustup-init[.exe]`[^msys2] [^msvc].
 
 <details>
@@ -208,7 +208,7 @@ SHA-256 checksums are also available by appending `.sha256` to the link.
 [MSYS2]: https://www.msys2.org/
 
 [^msvc]:
-    MSVC builds of `rustup` additionally require an [installation of
+    MSVC builds of `rustover` additionally require an [installation of
     Visual Studio 2019 or the Visual C++ Build Tools 2019][vs]. For Visual
     Studio, make sure to check the "C++ tools" and "Windows 10 SDK" option.
 
@@ -216,6 +216,6 @@ SHA-256 checksums are also available by appending `.sha256` to the link.
 
 ## Self-compiled installation
 
-To install `rustup` from source, check out the git repository from
+To install `rustover` from source, check out the git repository from
 <https://github.com/rust-lang/rustup> and run `cargo run --release`. The
-installed binary is `rustup`. It does not change `PATH`.
+installed binary is `rustover`. It does not change `PATH`.

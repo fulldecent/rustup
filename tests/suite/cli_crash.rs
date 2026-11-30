@@ -1,4 +1,4 @@
-use rustup::{
+use rustover::{
     dist::manifestation::CHECKPOINT_UPDATE_BEFORE_METADATA,
     test::{CliTestContext, Scenario},
 };
@@ -8,12 +8,12 @@ async fn interrupted_install_can_be_retried() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.kill_at(
         CHECKPOINT_UPDATE_BEFORE_METADATA,
-        ["rustup", "toolchain", "install", "nightly"],
+        ["rustover", "toolchain", "install", "nightly"],
     )
     .is_err();
 
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config

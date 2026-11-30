@@ -198,7 +198,7 @@ mod reqwest {
 
 pub fn tmp_dir() -> TempDir {
     tempfile::Builder::new()
-        .prefix("rustup-download-test-")
+        .prefix("rustover-download-test-")
         .tempdir()
         .expect("creating tempdir for test")
 }

@@ -1,16 +1,16 @@
 # Making a release
 
-In rustup, there are two possible release "modes": the beta release and the
+In rustover, there are two possible release "modes": the beta release and the
 official release. The main difference between the two is the
-`RUSTUP_UPDATE_ROOT` value `rustup-init.sh` uses when it downloads the binary:
+`RUSTOVER_UPDATE_ROOT` value `rustover-init.sh` uses when it downloads the binary:
 
 - A beta release is deployed on `https://dev-static.rust-lang.org/rustup`.
 - An official release is deployed on `https://static.rust-lang.org/rustup`.
 
-There is no `rustup self update` command. A new binary is installed by
-running `rustup-init` again.
+There is no `rustover self update` command. A new binary is installed by
+running `rustover-init` again.
 
-Currently, rustup does one beta release followed by one official release for
+Currently, rustover does one beta release followed by one official release for
 each version number in the increasing order. In other words, we don't release
 any `1.28.x` once the `1.29.0` beta release is out, and the latter is followed
 by the `1.29.0` stable release, and so on.
@@ -29,7 +29,7 @@ _minor_ number unless:
 
 ### Minor version bumps
 
-> NOTE: Rustup hasn't been doing major version bumps since a long time ago, but
+> NOTE: Rustover hasn't been doing major version bumps since a long time ago, but
 > if we ever do, the procedure for it should be similar to that of a minor one.
 
 A minor version bump should be performed immediately after the latest `X.Y.0`
@@ -83,7 +83,7 @@ $ gh workflow run ci.yaml --ref release/X.Y
 
 ## Cutting a new release
 
-Before making a release, ensure that `rustup-init.sh` is behaving correctly,
+Before making a release, ensure that `rustover-init.sh` is behaving correctly,
 and that you're satisfied that nothing in the ecosystem is breaking because
 of the update. A useful set of things to check includes verifying that
 real-world toolchains install okay, and that `rust-analyzer` isn't broken by
@@ -97,20 +97,20 @@ and determine which `$BRANCH` you should be working on:
 - `release/X.Y` for any other `X.Y.*` release.
 
 Producing the final release artifacts is a bit involved because of the way
-rustup is distributed. Below is a list of things to be done in order to cut a
+rustover is distributed. Below is a list of things to be done in order to cut a
 new [b]eta release or an official [r]elease:
 
 1. [b/r] Make sure that the desired version number for the new release
    `$VER_NUM` already exists in `$BRANCH`'s `Cargo.toml` file. Then in a new PR
    targeting `$BRANCH`:
    1. Update `CHANGELOG.md` accordingly if necessary.
-   2. Update `rustup-init.sh` so that:
+   2. Update `rustover-init.sh` so that:
       - The version number matches `$VER_NUM`.
       - The commit shasum matches the latest commit on `$BRANCH`.
-   3. Update the test snapshot of `rustup-init.sh --help`.
+   3. Update the test snapshot of `rustover-init.sh --help`.
       At the moment of writing, this is done by running:
       ```console
-      $ SNAPSHOTS=overwrite cargo test --features=test -- cli_rustup_init_ui
+      $ SNAPSHOTS=overwrite cargo test --features=test -- cli_rustover_init_ui
       ```
 2. [b/r] After merging the PR made in the previous step:
    1. Pull the latest remote `$BRANCH` changes to the local `$BRANCH`.
@@ -119,7 +119,7 @@ new [b]eta release or an official [r]elease:
       for the next release (version number, commit history, etc.).
    4. Force-push the local `stable` to the remote `stable`.
 3. [b/r] While you wait for green CI on `stable`, double-check the
-   functionality of `rustup-init.sh` and `rustup-init` just in case.
+   functionality of `rustover-init.sh` and `rustover-init` just in case.
 4. [b/r] Ensure all of CI is green on the `stable` branch.
    Once it is, check through a representative proportion of the builds looking
    for the reported version statements to ensure that we definitely built
@@ -133,7 +133,7 @@ new [b]eta release or an official [r]elease:
    > **Note:** Some manual testing occurs here, so hopefully they'll catch
    > anything egregious in which case abort the change and roll back.
 8. [b] Once the beta release has happened, post a new topic named "Seeking beta
-   testers for rustup $VER_NUM" on the [Internals Forum] to point to the blog
+   testers for rustover $VER_NUM" on the [Internals Forum] to point to the blog
    post made previously.
 9. [r] Once the official release has happened, prepare and push a tag on the
    latest `stable` commit.

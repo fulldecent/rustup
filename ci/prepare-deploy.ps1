@@ -1,5 +1,5 @@
-# Copy rustup-init to rustup-setup for backwards compatibility
-cp target\${env:TARGET}\release\rustup-init.exe target\${env:TARGET}\release\rustup-setup.exe
+# Copy rustover-init to rustover-setup for backwards compatibility
+cp target\${env:TARGET}\release\rustover-init.exe target\${env:TARGET}\release\rustover-setup.exe
 
 # Generate hashes
 Get-ChildItem -LiteralPath ".\target\${env:TARGET}\release" -File | ForEach-Object {
@@ -11,9 +11,9 @@ Get-ChildItem -LiteralPath ".\target\${env:TARGET}\release" -File | ForEach-Obje
 # Prepare bins for upload
 $dest = "dist\$env:TARGET"
 md -Force "$dest"
-cp target\${env:TARGET}\release\rustup-init.exe "$dest/"
-cp target\${env:TARGET}\release\rustup-init.exe.sha256 "$dest/"
-cp target\${env:TARGET}\release\rustup-setup.exe "$dest/"
-cp target\${env:TARGET}\release\rustup-setup.exe.sha256 "$dest/"
+cp target\${env:TARGET}\release\rustover-init.exe "$dest/"
+cp target\${env:TARGET}\release\rustover-init.exe.sha256 "$dest/"
+cp target\${env:TARGET}\release\rustover-setup.exe "$dest/"
+cp target\${env:TARGET}\release\rustover-setup.exe.sha256 "$dest/"
 
 ls "$dest"

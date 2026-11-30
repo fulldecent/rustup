@@ -34,7 +34,7 @@ use crate::{
         prefix::{DIST_MANIFEST, InstallPrefix},
         temp,
     },
-    errors::RustupError,
+    errors::RustoverError,
     utils,
 };
 
@@ -107,9 +107,9 @@ impl Manifestation {
     /// to uninstall to bring the installation up to date.  It
     /// downloads the components' packages. Then in a Transaction
     /// uninstalls old packages and installs new packages, writes the
-    /// distribution manifest to "rustlib/rustup-dist.toml" and a
+    /// distribution manifest to "rustlib/rustover-dist.toml" and a
     /// configuration containing the component name-target pairs to
-    /// "rustlib/rustup-config.toml".
+    /// "rustlib/rustover-config.toml".
     ///
     /// It is *not* safe to run two updates concurrently. See
     /// https://github.com/rust-lang/rustup/issues/988 for the details.
@@ -140,8 +140,8 @@ impl Manifestation {
             if !force_update {
                 return Err(e);
             }
-            if let Ok(RustupError::RequestedComponentsUnavailable { components, .. }) =
-                e.downcast::<RustupError>()
+            if let Ok(RustoverError::RequestedComponentsUnavailable { components, .. }) =
+                e.downcast::<RustoverError>()
             {
                 for component in &components {
                     match &component.target {
@@ -352,7 +352,7 @@ impl Manifestation {
         if utils::path_exists(&config_path) {
             let config_str = utils::read_file("dist config", &config_path)?;
             Ok(Some(Config::parse(&config_str).with_context(|| {
-                RustupError::ParsingFile {
+                RustoverError::ParsingFile {
                     name: "Config",
                     path: config_path,
                 }
@@ -368,7 +368,7 @@ impl Manifestation {
         if let Some(old_manifest_path) = prefix.dist_manifest() {
             let manifest_str = utils::read_file("installed manifest", &old_manifest_path)?;
             Ok(Some(Manifest::parse(&manifest_str).with_context(|| {
-                RustupError::ParsingFile {
+                RustoverError::ParsingFile {
                     name: "manifest",
                     path: old_manifest_path,
                 }
@@ -669,7 +669,7 @@ impl Update {
             }
 
             // Component not available, check if this is a case of
-            // where rustup brokenly installed `rust-src` during
+            // where rustover brokenly installed `rust-src` during
             // the 1.20.x series
             if !existing_component.contained_within(&rust_target_package.components) {
                 result.missing_components.push(existing_component.clone());
@@ -756,7 +756,7 @@ impl Update {
         unavailable_components.extend_from_slice(&self.missing_components);
 
         if !unavailable_components.is_empty() {
-            bail!(RustupError::RequestedComponentsUnavailable {
+            bail!(RustoverError::RequestedComponentsUnavailable {
                 components: unavailable_components,
                 manifest: Box::new(new_manifest.clone()),
                 toolchain: toolchain.to_string(),
@@ -811,7 +811,7 @@ impl<'a> ComponentBinary<'a> {
             .download_with_retry(&url, &self.binary.hash, &self.status, retries)
             .await
             .with_context(|| {
-                RustupError::ComponentDownloadFailed(self.manifest.name(&self.component))
+                RustoverError::ComponentDownloadFailed(self.manifest.name(&self.component))
             })?;
 
         let install = ComponentInstall {
@@ -864,7 +864,7 @@ impl ComponentInstall {
         // If the package doesn't contain the component that the
         // manifest says it does then somebody must be playing a joke on us.
         if !package.contains(&pkg_name, Some(short_pkg_name)) {
-            return Err(RustupError::CorruptComponent(self.short_name).into());
+            return Err(RustoverError::CorruptComponent(self.short_name).into());
         }
 
         self.status.installing();

@@ -20,7 +20,7 @@ use crate::{
         temp,
     },
     download::{DownloadOptions, should_keep_partial},
-    errors::RustupError,
+    errors::RustoverError,
     process::Process,
     utils,
 };
@@ -40,7 +40,7 @@ impl<'a> DownloadCfg<'a> {
     pub(crate) fn new(cfg: &'a Cfg<'a>) -> Self {
         DownloadCfg {
             tmp_cx: Arc::new(temp::Context::new(
-                cfg.rustup_dir.join("tmp"),
+                cfg.rustover_dir.join("tmp"),
                 cfg.dist_root_server.as_str(),
             )),
             download_dir: &cfg.download_dir,
@@ -70,10 +70,10 @@ impl<'a> DownloadCfg<'a> {
             };
 
             // retry only known retriable cases
-            match err.downcast_ref::<RustupError>() {
-                Some(RustupError::BrokenPartialFile)
-                | Some(RustupError::IncompletePartialFile)
-                | Some(RustupError::DownloadingFile { .. }) => {}
+            match err.downcast_ref::<RustoverError>() {
+                Some(RustoverError::BrokenPartialFile)
+                | Some(RustoverError::IncompletePartialFile)
+                | Some(RustoverError::DownloadingFile { .. }) => {}
                 _ => return Err(err),
             }
 
@@ -127,8 +127,8 @@ impl<'a> DownloadCfg<'a> {
             let should_keep_partial = should_keep_partial(&e);
             let err = Err(e);
             return match (partial_file_existed, should_keep_partial) {
-                (true, true) => err.context(RustupError::IncompletePartialFile),
-                (true, false) => err.context(RustupError::BrokenPartialFile),
+                (true, true) => err.context(RustoverError::IncompletePartialFile),
+                (true, false) => err.context(RustoverError::BrokenPartialFile),
                 (false, _) => err,
             };
         };
@@ -139,9 +139,9 @@ impl<'a> DownloadCfg<'a> {
             // Incorrect hash
             if partial_file_existed {
                 self.clean(&[hash.to_string() + ".partial"])?;
-                Err(anyhow!(RustupError::BrokenPartialFile))
+                Err(anyhow!(RustoverError::BrokenPartialFile))
             } else {
-                Err(RustupError::ChecksumFailed {
+                Err(RustoverError::ChecksumFailed {
                     url: url.to_string(),
                     expected: hash.to_string(),
                     calculated: actual_hash,
@@ -224,7 +224,7 @@ impl<'a> DownloadCfg<'a> {
                 };
                 let manifest_str = utils::read_file("manifest", &manifest_file)?;
                 let manifest =
-                    Manifest::parse(&manifest_str).with_context(|| RustupError::ParsingFile {
+                    Manifest::parse(&manifest_str).with_context(|| RustoverError::ParsingFile {
                         name: "manifest",
                         path: manifest_file.to_path_buf(),
                     })?;
@@ -232,7 +232,7 @@ impl<'a> DownloadCfg<'a> {
                 Ok(Some(ManifestWithHash { manifest, hash }))
             }
             Err(err) => {
-                if let Some(RustupError::ChecksumFailed { .. }) = err.downcast_ref::<RustupError>()
+                if let Some(RustoverError::ChecksumFailed { .. }) = err.downcast_ref::<RustoverError>()
                 {
                     // Manifest checksum mismatched.
                     warn!("{err:#}");
@@ -336,7 +336,7 @@ impl<'a> DownloadCfg<'a> {
 
         if hash != actual_hash {
             // Incorrect hash
-            return Err(RustupError::ChecksumFailed {
+            return Err(RustoverError::ChecksumFailed {
                 url: url_str.to_owned(),
                 expected: hash,
                 calculated: actual_hash,
@@ -365,7 +365,7 @@ impl<'a> DownloadCfg<'a> {
     pub(crate) fn max_retries(&self) -> usize {
         const DEFAULT_MAX_RETRIES: usize = 3;
 
-        match self.process.var("RUSTUP_MAX_RETRIES") {
+        match self.process.var("RUSTOVER_MAX_RETRIES") {
             Ok(s) if let Ok(n) = s.parse() => n,
             Ok(_) | Err(_) => DEFAULT_MAX_RETRIES,
         }

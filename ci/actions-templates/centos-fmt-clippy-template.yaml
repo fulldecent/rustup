@@ -73,7 +73,7 @@ jobs: # skip-all
             sh ./ci/raw_init.sh
       - name: Run shell checks
         run: |
-          shellcheck -x -s dash -- rustup-init.sh
+          shellcheck -x -s dash -- rustover-init.sh
           git ls-files -- '*.sh' | xargs shellcheck -x -s dash
           git ls-files -- '*.bash' | xargs shellcheck -x -s bash
       - name: Install external formatters

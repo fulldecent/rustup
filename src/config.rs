@@ -19,7 +19,7 @@ use crate::{
         self, ChannelToolchainName, DistOptions, PartialChannelToolchainName, PartialTargetTuple,
         Profile, Switch, TargetTuple,
     },
-    errors::RustupError,
+    errors::RustoverError,
     install::{InstallMethod, UpdateStatus},
     process::Process,
     settings::{MetadataVersion, Settings, SettingsFile},
@@ -93,7 +93,7 @@ impl OverrideFile {
             OverrideCfg::PathBased(path) => {
                 bail!(
                     "a path toolchain cannot be written to rust-toolchain.toml ({path})\n\
-                     help: run `rustup toolchain link <name> {path}`, then `rustup +<name> toolchain pin`"
+                     help: run `rustover toolchain link <name> {path}`, then `rustover +<name> toolchain pin`"
                 );
             }
             OverrideCfg::Custom(name) => toolchain.channel = Some(name.to_string()),
@@ -167,8 +167,8 @@ impl<T: Display> EnsureInstalled<T> {
             "the missing active toolchain `{}` has been auto-installed",
             self.inner,
         );
-        warn!("this might cause rustup commands to take longer time to finish than expected");
-        info!("you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`");
+        warn!("this might cause rustover commands to take longer time to finish than expected");
+        info!("you may opt out with `RUSTOVER_AUTO_INSTALL=0` or `rustover set auto-install disable`");
     }
 }
 
@@ -204,7 +204,7 @@ impl OverrideCfg {
         if let Some(path) = file.toolchain.path {
             bail!(
                 "the 'path' key is not accepted in rust-toolchain.toml ({})\n\
-                 help: run `rustup toolchain link <name> {}`, then set channel to that name",
+                 help: run `rustover toolchain link <name> {}`, then set channel to that name",
                 path.display(),
                 path.display(),
             );
@@ -272,7 +272,7 @@ impl From<PartialToolchainNameOrPath> for OverrideCfg {
 
 pub(crate) struct Cfg<'a> {
     pub profile_override: Option<Profile>,
-    pub rustup_dir: PathBuf,
+    pub rustover_dir: PathBuf,
     pub settings_file: SettingsFile,
     state_file: StateFile,
     pub toolchains_dir: PathBuf,
@@ -288,8 +288,8 @@ pub(crate) struct Cfg<'a> {
     /// Allows the auto-installation of the active toolchain when it is missing.
     ///
     /// This flag should be set to `false` when auto-installation behavior is undesired, such as
-    /// when running `rustup component` and `rustup target` subcommands. In these cases, it has a
-    /// higher precedence than the `RUSTUP_AUTO_INSTALL` environment variable and the `rustup set
+    /// when running `rustover component` and `rustover target` subcommands. In these cases, it has a
+    /// higher precedence than the `RUSTOVER_AUTO_INSTALL` environment variable and the `rustover set
     /// auto-install` setting.
     pub allow_auto_install: bool,
 }
@@ -301,36 +301,36 @@ impl<'a> Cfg<'a> {
         allow_auto_install: bool,
         process: &'a Process,
     ) -> anyhow::Result<Self> {
-        // Set up the rustup home directory
-        let rustup_dir = process.rustup_home()?;
+        // Set up the rustover home directory
+        let rustover_dir = process.rustover_home()?;
 
-        utils::ensure_dir_exists("home", &rustup_dir)?;
+        utils::ensure_dir_exists("home", &rustover_dir)?;
 
-        let settings_file = SettingsFile::new(rustup_dir.join("settings.toml"));
+        let settings_file = SettingsFile::new(rustover_dir.join("settings.toml"));
         settings_file.with(|s| {
             debug!("read metadata version: {}", s.version);
             if s.version == MetadataVersion::default() {
                 Ok(())
             } else {
                 Err(anyhow!(
-                    "rustup metadata version {} is not supported",
+                    "rustover metadata version {} is not supported",
                     s.version
                 ))
             }
         })?;
 
-        let state_file = StateFile::new(rustup_dir.join("state.toml"));
+        let state_file = StateFile::new(rustover_dir.join("state.toml"));
 
-        let toolchains_dir = rustup_dir.join("toolchains");
-        let update_hash_dir = rustup_dir.join("update-hashes");
-        let download_dir = rustup_dir.join("downloads");
+        let toolchains_dir = rustover_dir.join("toolchains");
+        let update_hash_dir = rustover_dir.join("update-hashes");
+        let download_dir = rustover_dir.join("downloads");
 
         let dist_root_server = dist_root_server(process)?;
         let dist_root = dist_root_server.clone() + "/dist";
 
         let cfg = Self {
             profile_override: None,
-            rustup_dir,
+            rustover_dir,
             settings_file,
             state_file,
             toolchains_dir,
@@ -389,7 +389,7 @@ impl<'a> Cfg<'a> {
             return Ok(false);
         }
 
-        if let Ok(mode) = self.process.var("RUSTUP_AUTO_INSTALL") {
+        if let Ok(mode) = self.process.var("RUSTOVER_AUTO_INSTALL") {
             Ok(mode != "0")
         } else {
             self.settings_file
@@ -402,8 +402,8 @@ impl<'a> Cfg<'a> {
     // Returns `Err` if the settings file could not be read or the profile is
     // invalid. Returns `Ok(...)` if there is a valid profile, and `Ok(Profile::Default)`
     // if there is no profile in the settings file. The last variant happens when
-    // a user upgrades from a version of Rustup without profiles to a version of
-    // Rustup with profiles.
+    // a user upgrades from a version of Rustover without profiles to a version of
+    // Rustover with profiles.
     pub(crate) fn get_profile(&self) -> anyhow::Result<Profile> {
         if let Some(p) = self.profile_override {
             return Ok(p);
@@ -479,8 +479,8 @@ impl<'a> Cfg<'a> {
                 tc.warn_auto_install(self.process);
                 Ok(Some((tc.inner, source)))
             }
-            Err(e) => match e.downcast_ref::<RustupError>() {
-                Some(RustupError::ToolchainNotSelected(_)) => Ok(None),
+            Err(e) => match e.downcast_ref::<RustoverError>() {
+                Some(RustoverError::ToolchainNotSelected(_)) => Ok(None),
                 _ => Err(e),
             },
         }
@@ -536,7 +536,7 @@ impl<'a> Cfg<'a> {
                 // XXX Should not return the unvalidated contents; but a new
                 // internal only safe struct
                 let override_file = Cfg::parse_override_file(contents).with_context(|| {
-                    RustupError::ParsingFile {
+                    RustoverError::ParsingFile {
                         name: "override",
                         path: toolchain_file.clone(),
                     }
@@ -707,7 +707,7 @@ impl<'a> Cfg<'a> {
         )?;
 
         Ok(match ChannelToolchain::new(self, toolchain.clone()) {
-            Err(RustupError::ToolchainNotInstalled { .. }) => {
+            Err(RustoverError::ToolchainNotInstalled { .. }) => {
                 let tc = ChannelToolchain::install(options).await?;
                 EnsureInstalled::new(tc.inner.into(), tc.status)
             }
@@ -843,7 +843,7 @@ impl<'a> Cfg<'a> {
         let stable = match ChannelToolchain::new(self, stable_desc) {
             Ok(stable) => stable,
             // If the `stable` toolchain is not installed, we don't notify the user.
-            Err(RustupError::ToolchainNotInstalled { .. }) => return Ok(()),
+            Err(RustoverError::ToolchainNotInstalled { .. }) => return Ok(()),
             Err(e) => return Err(anyhow!(e).context("while looking for local stable toolchain")),
         };
         let release_date_str = match stable.get_manifestation() {
@@ -880,7 +880,7 @@ impl<'a> Cfg<'a> {
 
         writeln!(
             self.process.stderr().lock(),
-            "hint: a new stable Rust release is available, run `rustup update stable` to install it"
+            "hint: a new stable Rust release is available, run `rustover update stable` to install it"
         )?;
 
         Ok(())
@@ -890,17 +890,17 @@ impl<'a> Cfg<'a> {
 /// The root path of the release server, without the `/dist` suffix.
 /// By default, it points to [`dist::DEFAULT_DIST_SERVER`].
 fn dist_root_server(process: &Process) -> anyhow::Result<String> {
-    if let Some(s) = process.var_opt("RUSTUP_DIST_SERVER")? {
-        trace!("`RUSTUP_DIST_SERVER` has been set to `{s}`");
+    if let Some(s) = process.var_opt("RUSTOVER_DIST_SERVER")? {
+        trace!("`RUSTOVER_DIST_SERVER` has been set to `{s}`");
         return Ok(s);
     }
 
     // For backwards compatibility
-    let Some(mut root) = process.var_opt("RUSTUP_DIST_ROOT")? else {
+    let Some(mut root) = process.var_opt("RUSTOVER_DIST_ROOT")? else {
         return Ok(dist::DEFAULT_DIST_SERVER.to_owned());
     };
 
-    trace!("`RUSTUP_DIST_ROOT` has been set to `{root}`");
+    trace!("`RUSTOVER_DIST_ROOT` has been set to `{root}`");
     if let Some(stripped) = root.strip_suffix("/dist") {
         root.truncate(stripped.len());
     }
@@ -911,7 +911,7 @@ impl Debug for Cfg<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self {
             profile_override,
-            rustup_dir,
+            rustover_dir,
             settings_file,
             state_file,
             toolchains_dir,
@@ -928,7 +928,7 @@ impl Debug for Cfg<'_> {
 
         f.debug_struct("Cfg")
             .field("profile_override", profile_override)
-            .field("rustup_dir", rustup_dir)
+            .field("rustover_dir", rustover_dir)
             .field("settings_file", settings_file)
             .field("state_file", state_file)
             .field("toolchains_dir", toolchains_dir)
@@ -945,7 +945,7 @@ impl Debug for Cfg<'_> {
 }
 
 /// Contrary to `settings.toml`, this file is not intended to be user-facing
-/// and is intended to merely persistently story rustup's internal state.
+/// and is intended to merely persistently story rustover's internal state.
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct StateFile {
     path: PathBuf,
@@ -961,7 +961,7 @@ impl StateFile {
             return Ok(State::default());
         }
         let content = utils::read_locked_file("state", &self.path)?;
-        State::parse(&content).with_context(|| RustupError::ParsingFile {
+        State::parse(&content).with_context(|| RustoverError::ParsingFile {
             name: "state",
             path: self.path.clone(),
         })
@@ -1008,7 +1008,7 @@ pub(crate) fn default_host_tuple(s: &Settings, process: &Process) -> TargetTuple
 }
 
 pub(crate) fn no_toolchain_error(process: &Process) -> anyhow::Error {
-    RustupError::ToolchainNotSelected(process.name().unwrap_or_else(|| "Rust".into())).into()
+    RustoverError::ToolchainNotSelected(process.name().unwrap_or_else(|| "Rust".into())).into()
 }
 
 /// Installed paths

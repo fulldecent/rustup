@@ -1,9 +1,9 @@
 # Proxies
 
-A shim is the `rustup` binary invoked under the name of a Rust tool.
-A shim is possible. Run programs with the `rustup` command. The installer does not create these names.
+A shim is the `rustover` binary invoked under the name of a Rust tool.
+A shim is possible. Run programs with the `rustover` command. The installer does not create these names.
 
-These are the names `rustup` recognizes:
+These are the names `rustover` recognizes:
 
 - `rustc` is the compiler for the Rust programming language, provided by the project itself and comes from the `rustc` component.
 

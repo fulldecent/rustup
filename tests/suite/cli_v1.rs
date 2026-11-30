@@ -1,9 +1,9 @@
-//! Test cases of the rustup command, using v1 manifests, mostly
+//! Test cases of the rustover command, using v1 manifests, mostly
 //! derived from multirust/test-v2.sh
 
 use std::fs;
 
-use rustup::test::{CliTestContext, Scenario};
+use rustover::test::{CliTestContext, Scenario};
 
 #[tokio::test]
 async fn rustc_no_default_toolchain() {
@@ -13,7 +13,7 @@ async fn rustc_no_default_toolchain() {
         .await
         .is_err()
         .with_stderr(snapbox::str![[r#"
-error: rustup could not choose a version of rustc to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+error: rustover could not choose a version of rustc to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
 help: pass a +toolchain argument, or add a rust-toolchain.toml file.
 
 "#]]);
@@ -23,7 +23,7 @@ help: pass a +toolchain argument, or add a rust-toolchain.toml file.
 async fn expected_bins_exist() {
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config.pin("nightly");
@@ -41,7 +41,7 @@ async fn expected_bins_exist() {
 async fn install_toolchain_from_channel() {
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config.pin("nightly");
@@ -54,7 +54,7 @@ async fn install_toolchain_from_channel() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "install", "beta"])
+        .expect(["rustover", "toolchain", "install", "beta"])
         .await
         .is_ok();
     cx.config.pin("beta");
@@ -67,7 +67,7 @@ async fn install_toolchain_from_channel() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "install", "stable"])
+        .expect(["rustover", "toolchain", "install", "stable"])
         .await
         .is_ok();
     cx.config.pin("stable");
@@ -85,7 +85,7 @@ async fn install_toolchain_from_channel() {
 async fn install_toolchain_from_archive() {
     let cx = CliTestContext::new(Scenario::ArchivesV1).await;
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly-2015-01-01"])
+        .expect(["rustover", "toolchain", "install", "nightly-2015-01-01"])
         .await
         .is_ok();
     cx.config.pin("nightly-2015-01-01");
@@ -98,7 +98,7 @@ async fn install_toolchain_from_archive() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "install", "beta-2015-01-01"])
+        .expect(["rustover", "toolchain", "install", "beta-2015-01-01"])
         .await
         .is_ok();
     cx.config.pin("beta-2015-01-01");
@@ -111,7 +111,7 @@ async fn install_toolchain_from_archive() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "install", "stable-2015-01-01"])
+        .expect(["rustover", "toolchain", "install", "stable-2015-01-01"])
         .await
         .is_ok();
     cx.config.pin("stable-2015-01-01");
@@ -129,7 +129,7 @@ async fn install_toolchain_from_archive() {
 async fn install_toolchain_from_version() {
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
     cx.config
-        .expect(["rustup", "toolchain", "install", "1.1.0"])
+        .expect(["rustover", "toolchain", "install", "1.1.0"])
         .await
         .is_ok();
     cx.config.pin("1.1.0");
@@ -147,11 +147,11 @@ async fn install_toolchain_from_version() {
 async fn default_existing_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -166,7 +166,7 @@ async fn update_channel() {
     let cx = CliTestContext::new(Scenario::ArchivesV1).await;
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config.pin("nightly");
@@ -180,7 +180,7 @@ async fn update_channel() {
         .is_ok();
     cx.config.set_current_dist_date("2015-01-02");
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -197,15 +197,15 @@ async fn update_channel() {
 async fn list_toolchains() {
     let cx = CliTestContext::new(Scenario::ArchivesV1).await;
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "update", "beta-2015-01-01"])
+        .expect(["rustover", "update", "beta-2015-01-01"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "list"])
+        .expect(["rustover", "toolchain", "list"])
         .await
         .with_stdout(snapbox::str![[r#"
 beta-2015-01-01-[HOST_TUPLE]
@@ -214,7 +214,7 @@ nightly-[HOST_TUPLE]
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "list", "-v"])
+        .expect(["rustover", "toolchain", "list", "-v"])
         .await
         .with_stdout(snapbox::str![[r#"
 beta-2015-01-01-[HOST_TUPLE] [..]/toolchains/beta-2015-01-01-[HOST_TUPLE]
@@ -228,13 +228,13 @@ nightly-[HOST_TUPLE] [..]/toolchains/nightly-[HOST_TUPLE]
 async fn list_toolchains_with_none() {
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
     cx.config
-        .expect(["rustup", "toolchain", "list"])
+        .expect(["rustover", "toolchain", "list"])
         .await
         .with_stdout("")
         .with_stderr(snapbox::str![[r#"
 info: no installed toolchains
 warn: no toolchain installed
-help: run 'rustup toolchain install stable' to download the latest stable release of Rust, then name it in rust-toolchain.toml
+help: run 'rustover toolchain install stable' to download the latest stable release of Rust, then name it in rust-toolchain.toml
 
 "#]])
         .is_ok();
@@ -244,25 +244,25 @@ help: run 'rustup toolchain install stable' to download the latest stable releas
 async fn remove_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "uninstall", "nightly"])
+        .expect(["rustover", "toolchain", "uninstall", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "list"])
+        .expect(["rustover", "toolchain", "list"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "list"])
+        .expect(["rustover", "toolchain", "list"])
         .await
         .with_stdout("")
         .with_stderr(snapbox::str![[r#"
 info: no installed toolchains
 warn: no toolchain installed
-help: run 'rustup toolchain install stable' to download the latest stable release of Rust, then name it in rust-toolchain.toml
+help: run 'rustover toolchain install stable' to download the latest stable release of Rust, then name it in rust-toolchain.toml
 
 "#]])
         .is_ok();
@@ -271,24 +271,24 @@ help: run 'rustup toolchain install stable' to download the latest stable releas
 #[tokio::test]
 async fn remove_override_toolchain_err_handling() {
     let mut cx = CliTestContext::new(Scenario::SimpleV1).await;
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+    let tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
     let cx = cx.change_dir(tempdir.path());
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config.pin("nightly");
     cx.config
-        .expect(["rustup", "toolchain", "install", "beta"])
+        .expect(["rustover", "toolchain", "install", "beta"])
         .await
         .is_ok();
     cx.config.pin("beta");
     cx.config
-        .expect(["rustup", "toolchain", "uninstall", "beta"])
+        .expect(["rustover", "toolchain", "uninstall", "beta"])
         .await
         .is_ok();
     cx.config
-        .expect_with_env(["rustc", "--version"], [("RUSTUP_AUTO_INSTALL", "1")])
+        .expect_with_env(["rustc", "--version"], [("RUSTOVER_AUTO_INSTALL", "1")])
         .await
         .with_stdout(snapbox::str![[r#"
 1.2.0 (hash-beta-1.2.0)
@@ -314,9 +314,9 @@ async fn bad_sha_on_manifest() {
     let mut sha_bytes = sha_str.into_bytes();
     sha_bytes[..10].clone_from_slice(b"aaaaaaaaaa");
     let sha_str = String::from_utf8(sha_bytes).unwrap();
-    rustup::utils::raw::write_file(&sha_file, &sha_str).unwrap();
+    rustover::utils::raw::write_file(&sha_file, &sha_str).unwrap();
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -335,11 +335,11 @@ async fn bad_sha_on_installer() {
         let path = file.path();
         let filename = path.to_string_lossy();
         if filename.ends_with(".tar.gz") || filename.ends_with(".tar.xz") {
-            rustup::utils::raw::write_file(&path, "xxx").unwrap();
+            rustover::utils::raw::write_file(&path, "xxx").unwrap();
         }
     }
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -353,7 +353,7 @@ error: checksum failed[..]
 async fn install_override_toolchain_from_channel() {
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config.pin("nightly");
@@ -366,7 +366,7 @@ async fn install_override_toolchain_from_channel() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "install", "beta"])
+        .expect(["rustover", "toolchain", "install", "beta"])
         .await
         .is_ok();
     cx.config.pin("beta");
@@ -379,7 +379,7 @@ async fn install_override_toolchain_from_channel() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "install", "stable"])
+        .expect(["rustover", "toolchain", "install", "stable"])
         .await
         .is_ok();
     cx.config.pin("stable");
@@ -397,7 +397,7 @@ async fn install_override_toolchain_from_channel() {
 async fn install_override_toolchain_from_archive() {
     let cx = CliTestContext::new(Scenario::ArchivesV1).await;
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly-2015-01-01"])
+        .expect(["rustover", "toolchain", "install", "nightly-2015-01-01"])
         .await
         .is_ok();
     cx.config.pin("nightly-2015-01-01");
@@ -410,7 +410,7 @@ async fn install_override_toolchain_from_archive() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "install", "beta-2015-01-01"])
+        .expect(["rustover", "toolchain", "install", "beta-2015-01-01"])
         .await
         .is_ok();
     cx.config.pin("beta-2015-01-01");
@@ -423,7 +423,7 @@ async fn install_override_toolchain_from_archive() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "install", "stable-2015-01-01"])
+        .expect(["rustover", "toolchain", "install", "stable-2015-01-01"])
         .await
         .is_ok();
     cx.config.pin("stable-2015-01-01");
@@ -441,7 +441,7 @@ async fn install_override_toolchain_from_archive() {
 async fn install_override_toolchain_from_version() {
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
     cx.config
-        .expect(["rustup", "toolchain", "install", "1.1.0"])
+        .expect(["rustover", "toolchain", "install", "1.1.0"])
         .await
         .is_ok();
     cx.config.pin("1.1.0");
@@ -458,16 +458,16 @@ async fn install_override_toolchain_from_version() {
 #[tokio::test]
 async fn override_overrides_default() {
     let mut cx = CliTestContext::new(Scenario::SimpleV1).await;
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+    let tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config.pin("nightly");
 
     let cx = cx.change_dir(tempdir.path());
     cx.config
-        .expect(["rustup", "toolchain", "install", "beta"])
+        .expect(["rustover", "toolchain", "install", "beta"])
         .await
         .is_ok();
     cx.config.pin("beta");
@@ -484,18 +484,18 @@ async fn override_overrides_default() {
 #[tokio::test]
 async fn multiple_overrides() {
     let mut cx = CliTestContext::new(Scenario::SimpleV1).await;
-    let tempdir1 = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
-    let tempdir2 = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+    let tempdir1 = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
+    let tempdir2 = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
 
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config.pin("nightly");
     {
         let cx = cx.change_dir(tempdir1.path());
         cx.config
-            .expect(["rustup", "toolchain", "install", "beta"])
+            .expect(["rustover", "toolchain", "install", "beta"])
             .await
             .is_ok();
         cx.config.pin("beta");
@@ -504,7 +504,7 @@ async fn multiple_overrides() {
     {
         let cx = cx.change_dir(tempdir2.path());
         cx.config
-            .expect(["rustup", "toolchain", "install", "stable"])
+            .expect(["rustover", "toolchain", "install", "stable"])
             .await
             .is_ok();
         cx.config.pin("stable");
@@ -547,15 +547,15 @@ async fn multiple_overrides() {
 #[tokio::test]
 async fn change_override() {
     let mut cx = CliTestContext::new(Scenario::SimpleV1).await;
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+    let tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
     let cx = cx.change_dir(tempdir.path());
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config.pin("nightly");
     cx.config
-        .expect(["rustup", "toolchain", "install", "beta"])
+        .expect(["rustover", "toolchain", "install", "beta"])
         .await
         .is_ok();
     cx.config.pin("beta");
@@ -573,11 +573,11 @@ async fn change_override() {
 async fn no_update_on_channel_when_date_has_not_changed() {
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .with_stdout(snapbox::str![[r#"
 
@@ -593,7 +593,7 @@ async fn update_on_channel_when_date_has_changed() {
     let cx = CliTestContext::new(Scenario::ArchivesV1).await;
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config.pin("nightly");
@@ -607,7 +607,7 @@ async fn update_on_channel_when_date_has_changed() {
         .is_ok();
     cx.config.set_current_dist_date("2015-01-02");
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -624,16 +624,16 @@ async fn update_on_channel_when_date_has_changed() {
 async fn run_command() {
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "install", "beta"])
+        .expect(["rustover", "toolchain", "install", "beta"])
         .await
         .is_ok();
     cx.config.pin("beta");
     cx.config
-        .expect(["rustup", "+nightly", "run", "rustc", "--version"])
+        .expect(["rustover", "+nightly", "run", "rustc", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.3.0 (hash-nightly-2)
@@ -647,14 +647,14 @@ async fn remove_toolchain_then_add_again() {
     // Issue brson/multirust #53
     let cx = CliTestContext::new(Scenario::SimpleV1).await;
     cx.config
-        .expect(["rustup", "toolchain", "install", "beta"])
+        .expect(["rustover", "toolchain", "install", "beta"])
         .await
         .is_ok();
     cx.config.pin("beta");
     cx.config
-        .expect(["rustup", "toolchain", "uninstall", "beta"])
+        .expect(["rustover", "toolchain", "uninstall", "beta"])
         .await
         .is_ok();
-    cx.config.expect(["rustup", "update", "beta"]).await.is_ok();
+    cx.config.expect(["rustover", "update", "beta"]).await.is_ok();
     cx.config.expect(["rustc", "--version"]).await.is_ok();
 }

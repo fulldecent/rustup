@@ -1,4 +1,4 @@
-# Contributing to rustup
+# Contributing to rustover
 
 1. Fork it!
 2. Create your feature branch: `git checkout -b my-new-feature`
@@ -8,28 +8,28 @@
 6. Push to the branch: `git push origin my-new-feature`
 7. Submit a pull request :D
 
-For developing on `rustup` itself, the easiest way is to run the development
+For developing on `rustover` itself, the easiest way is to run the development
 build on your current installation. This approach is best used for minor fixes
-or improvements. See the documentation for [`cargo run-rustup`] and
-[`RUSTUP_FORCE_ARG0`] for more info.
+or improvements. See the documentation for [`cargo run-rustover`] and
+[`RUSTOVER_FORCE_ARG0`] for more info.
 
-[`cargo run-rustup`]: tips-and-tricks.md#cargo-run-rustup
-[`RUSTUP_FORCE_ARG0`]: tips-and-tricks.md#rustup_force_arg0
+[`cargo run-rustover`]: tips-and-tricks.md#cargo-run-rustover
+[`RUSTOVER_FORCE_ARG0`]: tips-and-tricks.md#rustover_force_arg0
 
-A more formal solution involves installing rustup into a temporary directory as
+A more formal solution involves installing rustover into a temporary directory as
 your dedicated test environment.
 To do so, you can run a series of commands similar to this:
 
 ```bash
 cargo build
 mkdir home
-RUSTUP_HOME=home CARGO_HOME=home target/debug/rustup-init -y
+RUSTOVER_HOME=home CARGO_HOME=home target/debug/rustover-init -y
 ```
 
-You can then try out `rustup` with your changes by running `home/bin/rustup`, without
+You can then try out `rustover` with your changes by running `home/bin/rustover`, without
 affecting any existing installation. Remember to keep those two environment variables
-set when running your compiled `rustup-init` or the toolchains it installs, but _unset_
-when rebuilding `rustup` itself.
+set when running your compiled `rustover-init` or the toolchains it installs, but _unset_
+when rebuilding `rustover` itself.
 
 If you wish to install your new build to try out longer term in your home directory
 then you can run `cargo dev-install` which is an alias in `.cargo/config` which

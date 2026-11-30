@@ -1,9 +1,9 @@
 # Tracing
 
 Similar to other tools in the Rust ecosystem like rustc and cargo,
-rustup also provides observability/logging features via the `tracing` crate.
+rustover also provides observability/logging features via the `tracing` crate.
 
-The verbosity of logs is controlled via the `RUSTUP_LOG` environment
+The verbosity of logs is controlled via the `RUSTOVER_LOG` environment
 variable using `tracing_subscriber`'s [directive syntax].
 
 [directive syntax]: https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives
@@ -11,35 +11,35 @@ variable using `tracing_subscriber`'s [directive syntax].
 ## Console-based tracing
 
 A `tracing_subscriber` that prints log lines directly to `stderr` is directly
-available in the prebuilt version of rustup since v1.28.0.
+available in the prebuilt version of rustover since v1.28.0.
 
-For historical reasons, if `RUSTUP_LOG` is not set, this subscriber will print
+For historical reasons, if `RUSTOVER_LOG` is not set, this subscriber will print
 the log lines in a format that mimics the "legacy" `stderr` output in older
-versions of rustup:
+versions of rustover:
 
 ```console
-> rustup toolchain install stable
+> rustover toolchain install stable
 info: using existing install for stable-aarch64-apple-darwin
 
   stable-aarch64-apple-darwin unchanged - rustc 1.79.0 (129f3b996 2024-06-10)
 ```
 
-However, once `RUSTUP_LOG` is set to any value, rustup's "custom logging mode" will
+However, once `RUSTOVER_LOG` is set to any value, rustover's "custom logging mode" will
 be activated, and `tracing_subscriber`'s builtin output format will be used instead:
 
 ```console
-> RUSTUP_LOG=trace rustup toolchain install stable
-2024-06-16T12:08:48.732894Z  INFO rustup::cli::common: using existing install for stable-aarch64-apple-darwin
+> RUSTOVER_LOG=trace rustover toolchain install stable
+2024-06-16T12:08:48.732894Z  INFO rustover::cli::common: using existing install for stable-aarch64-apple-darwin
 
   stable-aarch64-apple-darwin unchanged - rustc 1.79.0 (129f3b996 2024-06-10)
 ```
 
-Please note that since `RUSTUP_LOG=trace` essentially accepts log lines from
-all possible sources, you might sometimes see log lines coming from rustup's
+Please note that since `RUSTOVER_LOG=trace` essentially accepts log lines from
+all possible sources, you might sometimes see log lines coming from rustover's
 dependencies, such as `hyper_util` in the following example:
 
 ```console
-> RUSTUP_LOG=trace rustup update
+> RUSTOVER_LOG=trace rustover update
 [..]
 2024-06-16T12:12:45.569428Z TRACE hyper_util::client::legacy::client: http1 handshake complete, spawning background dispatcher task
 2024-06-16T12:12:45.648682Z TRACE hyper_util::client::legacy::pool: pool dropped, dropping pooled (("https", static.rust-lang.org))
@@ -47,12 +47,12 @@ dependencies, such as `hyper_util` in the following example:
    stable-aarch64-apple-darwin unchanged - rustc 1.79.0 (129f3b996 2024-06-10)
   nightly-aarch64-apple-darwin unchanged - rustc 1.81.0-nightly (3cf924b93 2024-06-15)
 
-2024-06-16T12:12:45.693350Z  INFO rustup::cli::rustup_mode: cleaning up downloads & tmp directories
+2024-06-16T12:12:45.693350Z  INFO rustover::cli::rustover_mode: cleaning up downloads & tmp directories
 ```
 
 It is also possible to limit the sources of the log lines and the desired
-max level for each source. For example, set `RUSTUP_LOG=rustup=DEBUG` to
-receive log lines only from `rustup` itself with a max verbosity of `DEBUG`.
+max level for each source. For example, set `RUSTOVER_LOG=rustover=DEBUG` to
+receive log lines only from `rustover` itself with a max verbosity of `DEBUG`.
 
 ## Adding instrumentation
 

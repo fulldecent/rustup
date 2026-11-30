@@ -1,17 +1,17 @@
 [package]
-name = "rustup"
+name = "rustover"
 version = "1.30.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "Manage multiple rust installations with ease"
-keywords = ["rustup", "multirust", "install", "proxy"]
+keywords = ["rustover", "multirust", "install", "proxy"]
 repository = "https://github.com/rust-lang/rustup"
 build = "build.rs"
 
 [features]
 default = []
 
-# Disables `rustup self uninstall`.
+# Disables `rustover self uninstall`.
 no-self-update = []
 
 # Exports code dependent on private interfaces for the integration test suite.
@@ -123,7 +123,7 @@ use_self = "warn"
 wildcard_imports = "warn"
 
 [lib]
-name = "rustup"
+name = "rustover"
 path = "src/lib.rs"
 
 [profile.release]

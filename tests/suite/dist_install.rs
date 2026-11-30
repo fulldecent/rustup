@@ -1,6 +1,6 @@
 use std::{fs::File, io::Write};
 
-use rustup::{
+use rustover::{
     dist::{
         component::{Components, DirectoryPackage, Transaction},
         prefix::InstallPrefix,
@@ -12,7 +12,7 @@ use rustup::{
 // Just testing that the mocks work
 #[test]
 fn mock_smoke_test() {
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+    let tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
 
     let mock = MockInstallerBuilder {
         components: vec![
@@ -45,7 +45,7 @@ fn mock_smoke_test() {
 
 #[test]
 fn package_contains() {
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+    let tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
 
     let mock = MockInstallerBuilder {
         components: vec![
@@ -69,7 +69,7 @@ fn package_contains() {
 
 #[test]
 fn package_bad_version() {
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+    let tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
 
     let mock = MockInstallerBuilder {
         components: vec![MockComponentBuilder {

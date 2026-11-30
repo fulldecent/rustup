@@ -6,7 +6,7 @@ meeting those requirements in a PR will make it easier to merge.
 
 The following guidelines are based on that of
 [rustls](https://github.com/rustls/rustls/blob/64cf0213132d9793da168b0287462fa5ec6630cf/CONTRIBUTING.md),
-slightly adapted to fit rustup's situation.
+slightly adapted to fit rustover's situation.
 
 ## Atomic commits
 
@@ -365,24 +365,24 @@ don't provide additional type safety. Using the
 [newtype idiom](https://doc.rust-lang.org/rust-by-example/generics/new_types.html)
 is one alternative when an abstraction boundary is worth the added complexity.
 
-#### No direct use of process state outside `rustup::process`
+#### No direct use of process state outside `rustover::process`
 
-The `rustup::process` module abstracts the global state that is
+The `rustover::process` module abstracts the global state that is
 `std::env::args`, `std::env::vars`, `std::io::std*` and `std::env::current_dir`
 permitting threaded tests of the CLI logic; use the relevant methods of the
-`rustup::process::Process` type rather than those APIs directly. Usually, a
+`rustover::process::Process` type rather than those APIs directly. Usually, a
 `process: &Process` variable will be available to you in the current context.
 For example, it could be in the form of a parameter of the current function, or
 a field of a `Cfg` instance, etc.
 
 ## Writing tests
 
-Rustup provides a number of test helpers in the `rustup::test` module
+Rustover provides a number of test helpers in the `rustover::test` module
 which is conditionally enabled with the `test` feature.
 
 The existing tests under `tests/suite` provide good examples of how to use these
 helpers, but you might also find it useful to look at the documentation for
-particular APIs in the `rustup::test` module.
+particular APIs in the `rustover::test` module.
 
 For example, for more information regarding end-to-end tests with the
 `.expect()` APIs (e.g. how to generate/update the snapshots), please refer to
@@ -392,7 +392,7 @@ the documentation of the [`Assert`] type.
 
 ## Clippy lints
 
-At the time of writing, rustup's CI pipeline runs clippy on both Windows and
+At the time of writing, rustover's CI pipeline runs clippy on both Windows and
 Linux, but contributors to particularly OS-specific code should also make
 sure that their clippy checking is done on that particular platform, as
 OS-conditional code is a common source of unused imports and other small lints,

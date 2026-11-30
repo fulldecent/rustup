@@ -1,9 +1,9 @@
 # Toolchains
 
-Many `rustup` commands deal with _toolchains_, a single installation of the
-Rust compiler. `rustup` supports multiple types of toolchains. The most basic
+Many `rustover` commands deal with _toolchains_, a single installation of the
+Rust compiler. `rustover` supports multiple types of toolchains. The most basic
 track the official release [channels]: _stable_, _beta_ and _nightly_; but
-`rustup` can also install toolchains from the official archives, for alternate
+`rustover` can also install toolchains from the official archives, for alternate
 host platforms, and from local builds.
 
 [channels]: channels.md
@@ -32,14 +32,14 @@ installing a 32-bit compiler on a 64-bit platform, or for installing the
 [MSVC-based toolchain][msvc-toolchain] on Windows. For example:
 
 ```console
-$ rustup toolchain install stable-x86_64-pc-windows-msvc
+$ rustover toolchain install stable-x86_64-pc-windows-msvc
 ```
 
 For convenience, elements of the target tuple that are omitted will be
 inferred, so the above could be written:
 
 ```console
-$ rustup toolchain install stable-msvc
+$ rustover toolchain install stable-msvc
 ```
 
 Toolchain names that don't name a channel instead can be used to name [custom
@@ -50,11 +50,11 @@ toolchains].
 
 ## Custom toolchains
 
-For convenience of developers working on Rust itself, `rustup` can manage
-local builds of the Rust toolchain. To teach `rustup` about your build, run:
+For convenience of developers working on Rust itself, `rustover` can manage
+local builds of the Rust toolchain. To teach `rustover` about your build, run:
 
 ```console
-$ rustup toolchain link my-toolchain path/to/my/toolchain/sysroot
+$ rustover toolchain link my-toolchain path/to/my/toolchain/sysroot
 ```
 
 Custom toolchain names may contain any character that [UTS #39] allows in an
@@ -69,14 +69,14 @@ For example, on Ubuntu you might clone `rust-lang/rust` into `~/rust`, build
 it, and then run:
 
 ```console
-$ rustup toolchain link my-toolchain ~/rust/build/x86_64-unknown-linux-gnu/stage2/
+$ rustover toolchain link my-toolchain ~/rust/build/x86_64-unknown-linux-gnu/stage2/
 ```
 
 Name `my-toolchain` in `rust-toolchain.toml`, or pass `+my-toolchain`. Create a
-`rustup` toolchain for each of your `rust-lang/rust` workspaces and test them
-easily with `rustup +my-toolchain run rustc`.
+`rustover` toolchain for each of your `rust-lang/rust` workspaces and test them
+easily with `rustover +my-toolchain run rustc`.
 
 Because the `rust-lang/rust` tree does not include Cargo, _when `cargo` is
-invoked for a custom toolchain and it is not available, `rustup` will attempt
+invoked for a custom toolchain and it is not available, `rustover` will attempt
 to use `cargo` from one of the release channels_, preferring 'nightly', then
 'beta' or 'stable'.

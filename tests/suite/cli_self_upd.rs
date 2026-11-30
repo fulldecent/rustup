@@ -1,4 +1,4 @@
-//! Testing install and uninstall of the rustup binary.
+//! Testing install and uninstall of the rustover binary.
 
 use std::{env::consts::EXE_SUFFIX, fs, path::Path, process::Command};
 
@@ -7,37 +7,37 @@ use retry::{
     delay::{Fibonacci, jitter},
     retry,
 };
-use rustup::{
+use rustover::{
     DUP_TOOLS, TOOLS,
     test::{CliTestContext, Scenario},
 };
 
-/// Empty dist server, rustup installed with no toolchain
+/// Empty dist server, rustover installed with no toolchain
 async fn setup_empty_installed() -> CliTestContext {
     let cx = CliTestContext::new(Scenario::Empty).await;
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
     cx
 }
 
-/// SimpleV3 dist server, rustup installed with default toolchain
+/// SimpleV3 dist server, rustover installed with default toolchain
 async fn setup_installed() -> CliTestContext {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
     cx
 }
 
-/// The installer copies the rustup binary and records profile and host.
+/// The installer copies the rustover binary and records profile and host.
 /// It does not download a toolchain or create proxy names.
 #[tokio::test]
 async fn install_bins_to_cargo_home() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
 
     cx.config
-        .expect(["rustup-init", "-y"])
+        .expect(["rustover-init", "-y"])
         .await
         .with_stdout(snapbox::str![[r#"
 ...
-rustup is installed
+rustover is installed
 ...
 "#]])
         .with_stderr(snapbox::str![[r#"
@@ -61,8 +61,8 @@ info: default host tuple is [HOST_TUPLE]
         assert!(is_exe(path));
     }
 
-    let rustup = cx.config.cargodir.join(format!("bin/rustup{EXE_SUFFIX}"));
-    check(&rustup);
+    let rustover = cx.config.cargodir.join(format!("bin/rustover{EXE_SUFFIX}"));
+    check(&rustover);
     for tool in TOOLS.iter().chain(DUP_TOOLS.iter()) {
         let path = cx.config.cargodir.join(format!("bin/{tool}{EXE_SUFFIX}"));
         assert!(!path.exists(), "{}", path.display());
@@ -73,10 +73,10 @@ info: default host tuple is [HOST_TUPLE]
 async fn install_twice() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
 
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
-    let rustup = cx.config.cargodir.join(format!("bin/rustup{EXE_SUFFIX}"));
-    assert!(rustup.exists());
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
+    let rustover = cx.config.cargodir.join(format!("bin/rustover{EXE_SUFFIX}"));
+    assert!(rustover.exists());
 }
 
 /// Smoke test for the entire install process when dirs need to be made :
@@ -86,21 +86,21 @@ async fn install_twice() {
 async fn install_creates_cargo_home() {
     let cx = CliTestContext::new(Scenario::Empty).await;
     fs::remove_dir_all(&cx.config.cargodir).unwrap();
-    cx.config.rustupdir.remove().unwrap();
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    cx.config.rustoverdir.remove().unwrap();
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
     assert!(cx.config.cargodir.exists());
 }
 
 /// Functional test needed here - we need to do the full dance where we start
-/// with rustup.exe and end up deleting that exe itself.
+/// with rustover.exe and end up deleting that exe itself.
 #[tokio::test]
 async fn uninstall_deletes_bins() {
     let cx = setup_empty_installed().await;
     cx.config
-        .expect(["rustup", "self", "uninstall", "-y"])
+        .expect(["rustover", "self", "uninstall", "-y"])
         .await
         .is_ok();
-    let rustup = cx.config.cargodir.join(format!("bin/rustup{EXE_SUFFIX}"));
+    let rustover = cx.config.cargodir.join(format!("bin/rustover{EXE_SUFFIX}"));
     let rustc = cx.config.cargodir.join(format!("bin/rustc{EXE_SUFFIX}"));
     let rustdoc = cx.config.cargodir.join(format!("bin/rustdoc{EXE_SUFFIX}"));
     let cargo = cx.config.cargodir.join(format!("bin/cargo{EXE_SUFFIX}"));
@@ -113,7 +113,7 @@ async fn uninstall_deletes_bins() {
         .config
         .cargodir
         .join(format!("bin/rust-gdbgui{EXE_SUFFIX}"));
-    assert!(!rustup.exists());
+    assert!(!rustover.exists());
     assert!(!rustc.exists());
     assert!(!rustdoc.exists());
     assert!(!cargo.exists());
@@ -128,11 +128,11 @@ async fn uninstall_deletes_installed_toolchains() {
     let path = cx.config.customdir.join("custom-1");
     let path = path.to_string_lossy();
     cx.config
-        .expect(["rustup", "toolchain", "link", "custom", &path])
+        .expect(["rustover", "toolchain", "link", "custom", &path])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "self", "uninstall", "-y"])
+        .expect(["rustover", "self", "uninstall", "-y"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -141,13 +141,13 @@ info: toolchain custom uninstalled
 ...
 "#]])
         .is_ok();
-    assert!(!cx.config.rustupdir.join("toolchains").exists());
+    assert!(!cx.config.rustoverdir.join("toolchains").exists());
 }
 
 #[tokio::test]
 async fn uninstall_works_if_some_bins_dont_exist() {
     let cx = setup_empty_installed().await;
-    let rustup = cx.config.cargodir.join(format!("bin/rustup{EXE_SUFFIX}"));
+    let rustover = cx.config.cargodir.join(format!("bin/rustover{EXE_SUFFIX}"));
     let rustc = cx.config.cargodir.join(format!("bin/rustc{EXE_SUFFIX}"));
     let rustdoc = cx.config.cargodir.join(format!("bin/rustdoc{EXE_SUFFIX}"));
     let cargo = cx.config.cargodir.join(format!("bin/cargo{EXE_SUFFIX}"));
@@ -161,15 +161,15 @@ async fn uninstall_works_if_some_bins_dont_exist() {
         .cargodir
         .join(format!("bin/rust-gdbgui{EXE_SUFFIX}"));
 
-    // A name that is not the rustup binary stays. Proxy names are absent.
-    fs::write(&rustc, "not rustup").unwrap();
+    // A name that is not the rustover binary stays. Proxy names are absent.
+    fs::write(&rustc, "not rustover").unwrap();
 
     cx.config
-        .expect(["rustup", "self", "uninstall", "-y"])
+        .expect(["rustover", "self", "uninstall", "-y"])
         .await
         .is_ok();
 
-    assert!(!rustup.exists());
+    assert!(!rustover.exists());
     assert!(rustc.exists());
     assert!(!rustdoc.exists());
     assert!(!cargo.exists());
@@ -179,21 +179,21 @@ async fn uninstall_works_if_some_bins_dont_exist() {
 }
 
 #[tokio::test]
-async fn uninstall_deletes_rustup_home() {
+async fn uninstall_deletes_rustover_home() {
     let cx = setup_empty_installed().await;
     cx.config
-        .expect(["rustup", "self", "uninstall", "-y"])
+        .expect(["rustover", "self", "uninstall", "-y"])
         .await
         .is_ok();
-    assert!(!cx.config.rustupdir.has("."));
+    assert!(!cx.config.rustoverdir.has("."));
 }
 
 #[tokio::test]
-async fn uninstall_works_if_rustup_home_doesnt_exist() {
+async fn uninstall_works_if_rustover_home_doesnt_exist() {
     let cx = setup_empty_installed().await;
-    cx.config.rustupdir.remove().unwrap();
+    cx.config.rustoverdir.remove().unwrap();
     cx.config
-        .expect(["rustup", "self", "uninstall", "-y"])
+        .expect(["rustover", "self", "uninstall", "-y"])
         .await
         .is_ok();
 }
@@ -202,7 +202,7 @@ async fn uninstall_works_if_rustup_home_doesnt_exist() {
 async fn uninstall_deletes_cargo_home() {
     let cx = setup_empty_installed().await;
     cx.config
-        .expect(["rustup", "self", "uninstall", "-y"])
+        .expect(["rustover", "self", "uninstall", "-y"])
         .await
         .is_ok();
     assert!(!cx.config.cargodir.exists());
@@ -213,7 +213,7 @@ async fn complete_uninstall_removes_empty_cargo_bin() {
     let cx = setup_empty_installed().await;
     let cargo_bin = cx.config.cargodir.join("bin");
     cx.config
-        .expect(["rustup", "self", "uninstall", "-y"])
+        .expect(["rustover", "self", "uninstall", "-y"])
         .await
         .is_ok();
 
@@ -239,7 +239,7 @@ async fn complete_uninstall_keeps_non_empty_cargo_bin() {
     fs::write(&mock_file, "").unwrap();
 
     cx.config
-        .expect(["rustup", "self", "uninstall", "-y"])
+        .expect(["rustover", "self", "uninstall", "-y"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -254,27 +254,27 @@ warn: keeping non-empty cargo bin directory `[..]`
 #[tokio::test]
 async fn uninstall_fails_if_not_installed() {
     let cx = setup_empty_installed().await;
-    let rustup = cx.config.cargodir.join(format!("bin/rustup{EXE_SUFFIX}"));
-    fs::remove_file(rustup).unwrap();
+    let rustover = cx.config.cargodir.join(format!("bin/rustover{EXE_SUFFIX}"));
+    fs::remove_file(rustover).unwrap();
     cx.config
-        .expect(["rustup", "self", "uninstall", "-y"])
+        .expect(["rustover", "self", "uninstall", "-y"])
         .await
         .with_stderr(snapbox::str![[r#"
-error: rustup is not installed at '[..]'
+error: rustover is not installed at '[..]'
 
 "#]])
         .is_err();
 }
 
-// The other tests here just run rustup from a temp directory. This
+// The other tests here just run rustover from a temp directory. This
 // does the uninstall by actually invoking the installed binary in
 // order to test that it can successfully delete itself.
 #[tokio::test]
 #[cfg_attr(target_os = "macos", ignore)] // FIXME #1515
 async fn uninstall_self_delete_works() {
     let cx = setup_empty_installed().await;
-    let rustup = cx.config.cargodir.join(format!("bin/rustup{EXE_SUFFIX}"));
-    let mut cmd = Command::new(rustup.clone());
+    let rustover = cx.config.cargodir.join(format!("bin/rustover{EXE_SUFFIX}"));
+    let mut cmd = Command::new(rustover.clone());
     cmd.args(["self", "uninstall", "-y"]);
     cx.config.env(&mut cmd);
     let out = cmd.output().unwrap();
@@ -282,7 +282,7 @@ async fn uninstall_self_delete_works() {
     println!("err: {}", String::from_utf8(out.stderr).unwrap());
 
     assert!(out.status.success());
-    assert!(!rustup.exists());
+    assert!(!rustover.exists());
     assert!(!cx.config.cargodir.exists());
 
     let rustc = cx.config.cargodir.join(format!("bin/rustc{EXE_SUFFIX}"));
@@ -305,19 +305,19 @@ async fn uninstall_self_delete_works() {
     assert!(!rust_gdbgui.exists());
 }
 
-// On windows rustup self uninstall temporarily puts a rustup-gc-$randomnumber.exe
+// On windows rustover self uninstall temporarily puts a rustover-gc-$randomnumber.exe
 // file in CONFIG.CARGODIR/.. ; check that it doesn't exist.
 #[tokio::test]
 #[cfg(windows)]
 async fn uninstall_doesnt_leave_gc_file() {
     let cx = setup_empty_installed().await;
     cx.config
-        .expect(["rustup", "self", "uninstall", "-y"])
+        .expect(["rustover", "self", "uninstall", "-y"])
         .await
         .is_ok();
     let parent = cx.config.cargodir.parent().unwrap();
 
-    // The gc removal happens after rustup terminates. Typically under
+    // The gc removal happens after rustover terminates. Typically under
     // 100ms, but during the contention of test suites can be substantially
     // longer while still succeeding.
 
@@ -328,7 +328,7 @@ async fn uninstall_doesnt_leave_gc_file() {
                 let path = entry.unwrap().path();
                 let name = path.file_name()?.to_str()?;
                 // On Windows, this binary is cleaned up on exit
-                if !(name.starts_with("rustup-gc-") && name.ends_with(EXE_SUFFIX)) {
+                if !(name.starts_with("rustover-gc-") && name.ends_with(EXE_SUFFIX)) {
                     return None;
                 }
                 Some(path.to_string_lossy().to_string())
@@ -346,15 +346,15 @@ async fn uninstall_doesnt_leave_gc_file() {
     }
 }
 
-// The installer used to be called rustup-setup. For compatibility it
+// The installer used to be called rustover-setup. For compatibility it
 // still needs to work in that mode.
 #[tokio::test]
-async fn as_rustup_setup() {
+async fn as_rustover_setup() {
     let cx = CliTestContext::new(Scenario::Empty).await;
     cx.config
         .expect_with_env(
-            ["rustup-init", "-y"],
-            [("RUSTUP_FORCE_ARG0", &*format!("rustup-setup{EXE_SUFFIX}"))],
+            ["rustover-init", "-y"],
+            [("RUSTOVER_FORCE_ARG0", &*format!("rustover-setup{EXE_SUFFIX}"))],
         )
         .await
         .is_ok();
@@ -363,24 +363,24 @@ async fn as_rustup_setup() {
 #[tokio::test]
 async fn reinstall_exact() {
     let cx = setup_empty_installed().await;
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
 }
 
 #[tokio::test]
 async fn reinstall_specifying_component() {
     let cx = setup_installed().await;
     cx.config
-        .expect(["rustup", "toolchain", "install", "stable"])
+        .expect(["rustover", "toolchain", "install", "stable"])
         .await
         .is_ok();
     cx.config.pin("stable");
     cx.config
-        .expect(["rustup", "component", "add", "rls"])
+        .expect(["rustover", "component", "add", "rls"])
         .await
         .is_ok();
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
     cx.config
-        .expect(["rustup", "component", "list", "--installed"])
+        .expect(["rustover", "component", "list", "--installed"])
         .await
         .with_stdout(snapbox::str![[r#"
 ...
@@ -393,9 +393,9 @@ rls-[HOST_TUPLE]
 #[tokio::test]
 async fn reinstall_does_not_install_a_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "list"])
+        .expect(["rustover", "toolchain", "list"])
         .await
         .with_stdout(snapbox::str![""])
         .is_ok();
@@ -404,13 +404,13 @@ async fn reinstall_does_not_install_a_toolchain() {
 #[tokio::test]
 async fn reinstall_leaves_an_installed_toolchain() {
     let cx = setup_installed().await;
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
     cx.config.pin("nightly");
     cx.config
-        .expect(["rustup", "toolchain", "uninstall", "stable"])
+        .expect(["rustover", "toolchain", "uninstall", "stable"])
         .await
         .is_ok();
-    cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+    cx.config.expect(["rustover-init", "-y"]).await.is_ok();
     cx.config
         .expect(["rustc", "--version"])
         .await
@@ -420,7 +420,7 @@ async fn reinstall_leaves_an_installed_toolchain() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "list"])
+        .expect(["rustover", "toolchain", "list"])
         .await
         .with_stdout(snapbox::str![[r#"
 nightly-[HOST_TUPLE] (active)
@@ -433,7 +433,7 @@ nightly-[HOST_TUPLE] (active)
 async fn readline_no_stdin() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup-init"])
+        .expect(["rustover-init"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -444,15 +444,15 @@ error: unable to read from stdin for confirmation[..]
 }
 
 #[tokio::test]
-async fn rustup_init_works_with_weird_names() {
-    // Browsers often rename bins to e.g. rustup-init(2).exe.
+async fn rustover_init_works_with_weird_names() {
+    // Browsers often rename bins to e.g. rustover-init(2).exe.
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    let old = cx.config.exedir.join(format!("rustup-init{EXE_SUFFIX}"));
-    let new = cx.config.exedir.join(format!("rustup-init(2){EXE_SUFFIX}"));
+    let old = cx.config.exedir.join(format!("rustover-init{EXE_SUFFIX}"));
+    let new = cx.config.exedir.join(format!("rustover-init(2){EXE_SUFFIX}"));
     fs::rename(old, new).unwrap();
-    cx.config.expect(&["rustup-init(2)", "-y"]).await.is_ok();
-    let rustup = cx.config.cargodir.join(format!("bin/rustup{EXE_SUFFIX}"));
-    assert!(rustup.exists());
+    cx.config.expect(&["rustover-init(2)", "-y"]).await.is_ok();
+    let rustover = cx.config.cargodir.join(format!("bin/rustover{EXE_SUFFIX}"));
+    assert!(rustover.exists());
 }
 
 #[tokio::test]
@@ -461,9 +461,9 @@ async fn rls_proxy_set_up_after_install() {
 
     {
         let cx = cx.with_dist_dir(Scenario::SimpleV2);
-        cx.config.expect(["rustup-init", "-y"]).await.is_ok();
+        cx.config.expect(["rustover-init", "-y"]).await.is_ok();
         cx.config
-            .expect(["rustup", "toolchain", "install", "stable"])
+            .expect(["rustover", "toolchain", "install", "stable"])
             .await
             .is_ok();
         cx.config.pin("stable");
@@ -474,12 +474,12 @@ async fn rls_proxy_set_up_after_install() {
         .await
         .with_stderr(snapbox::str![[r#"
 error: 'rls[EXE]' is not installed for the toolchain 'stable-[HOST_TUPLE]'.
-help: run `rustup +stable-[HOST_TUPLE] component add rls` to install it
+help: run `rustover +stable-[HOST_TUPLE] component add rls` to install it
 
 "#]])
         .is_err();
     cx.config
-        .expect(["rustup", "component", "add", "rls"])
+        .expect(["rustover", "component", "add", "rls"])
         .await
         .is_ok();
     cx.config.expect(["rls", "--version"]).await.is_ok();
@@ -489,12 +489,12 @@ help: run `rustup +stable-[HOST_TUPLE] component add rls` to install it
 async fn install_minimal_profile() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup-init", "-y", "--profile", "minimal"])
+        .expect(["rustover-init", "-y", "--profile", "minimal"])
         .await
         .is_ok();
     cx.config.pin("stable");
 
-    cx.config.expect_component_executable("rustup").await;
+    cx.config.expect_component_executable("rustover").await;
     cx.config.expect_component_executable("rustc").await;
     cx.config.expect_component_not_executable("cargo").await;
 }

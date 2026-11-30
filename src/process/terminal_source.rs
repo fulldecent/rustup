@@ -43,8 +43,8 @@ impl ColorableTerminal {
     }
 
     /// A terminal that supports colorisation of a stream.
-    /// If `RUSTUP_TERM_COLOR` is set to `always`, or if the stream is a tty and
-    /// `RUSTUP_TERM_COLOR` either unset or set to `auto`,
+    /// If `RUSTOVER_TERM_COLOR` is set to `always`, or if the stream is a tty and
+    /// `RUSTOVER_TERM_COLOR` either unset or set to `auto`,
     /// then color commands will be sent to the stream.
     /// Otherwise color commands are discarded.
     fn new(stream: StreamSelector, is_a_tty: bool, process: &Process) -> Self {
