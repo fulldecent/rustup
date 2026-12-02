@@ -1,0 +1,4193 @@
+//! Test cases for new rustover UI
+
+use std::{
+    env::consts::EXE_SUFFIX,
+    fs,
+    path::{Path, PathBuf},
+};
+
+use rustover::{
+    env_var::RUST_RECURSION_COUNT_MAX,
+    for_host,
+    test::{
+        CROSS_ARCH1, CROSS_ARCH2, CliTestContext, MULTI_ARCH1, Scenario, this_host_tuple,
+    },
+    utils::raw,
+};
+use snapbox::IntoData;
+
+#[tokio::test]
+async fn update_check_no_updates() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(["rustover", "update", "--check"])
+        .await
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+
+  stable-[HOST_TUPLE] unchanged - 1.1.0 (hash-stable-1.1.0)
+
+
+"#]]);
+}
+
+#[tokio::test]
+async fn update_check_with_partial_updates() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "stable"])
+            .await
+            .is_ok();
+    }
+
+    let cx = cx.with_dist_dir(Scenario::SimpleV2);
+    cx.config
+        .expect(["rustover", "toolchain", "install", "beta"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(["rustover", "update", "--check"])
+        .await
+        .has_code(100)
+        .with_stdout(snapbox::str![[r#"
+
+  stable-[HOST_TUPLE] updated - 1.1.0 (hash-stable-1.1.0) (from 1.0.0 (hash-stable-1.0.0))
+  beta-[HOST_TUPLE] unchanged - 1.2.0 (hash-beta-1.2.0)
+
+
+"#]]);
+}
+
+#[tokio::test]
+async fn rustover_stable() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "stable"])
+            .await
+            .is_ok();
+    }
+
+    let cx = cx.with_dist_dir(Scenario::SimpleV2);
+    cx.config
+        .expect(["rustover", "update"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+
+  stable-[HOST_TUPLE] updated - 1.1.0 (hash-stable-1.1.0) (from 1.0.0 (hash-stable-1.0.0))
+
+
+"#]])
+        .with_stderr(snapbox::str![[r#"
+info: syncing channel updates for stable-[HOST_TUPLE]
+info: latest update on 2015-01-02 for version 1.1.0 (hash-stable-1.1.0)
+info: removing previous version of component cargo
+...
+info: cleaning up downloads & tmp directories
+
+"#]])
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "component", "list", "--installed"])
+        .await
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+cargo-[HOST_TUPLE]
+rust-docs-[HOST_TUPLE]
+rust-std-[HOST_TUPLE]
+rustc-[HOST_TUPLE]
+
+"#]]);
+}
+
+#[tokio::test]
+async fn rustover_stable_quiet() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
+        cx.config
+            .expect(["rustover", "--quiet", "update", "stable"])
+            .await
+            .is_ok();
+    }
+
+    let cx = cx.with_dist_dir(Scenario::SimpleV2);
+    cx.config
+        .expect(["rustover", "--quiet", "update"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+
+  stable-[HOST_TUPLE] updated - 1.1.0 (hash-stable-1.1.0) (from 1.0.0 (hash-stable-1.0.0))
+
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn rustover_stable_no_change() {
+    let cx = CliTestContext::new(Scenario::ArchivesV2_2015_01_01).await;
+    cx.config
+        .expect(["rustover", "update", "stable"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "update"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+
+  stable-[HOST_TUPLE] unchanged - 1.0.0 (hash-stable-1.0.0)
+
+
+"#]])
+        .with_stderr(snapbox::str![[r#"
+info: cleaning up downloads & tmp directories
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn rustover_all_channels() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "stable", "beta", "nightly"])
+            .await
+            .is_ok();
+    }
+
+    let cx = cx.with_dist_dir(Scenario::SimpleV2);
+    cx.config
+        .expect(["rustover", "update"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+
+   stable-[HOST_TUPLE] updated - 1.1.0 (hash-stable-1.1.0) (from 1.0.0 (hash-stable-1.0.0))
+     beta-[HOST_TUPLE] updated - 1.2.0 (hash-beta-1.2.0) (from 1.1.0 (hash-beta-1.1.0))
+  nightly-[HOST_TUPLE] updated - 1.3.0 (hash-nightly-2) (from 1.2.0 (hash-nightly-1))
+
+
+"#]])
+        .with_stderr(snapbox::str![[r#"
+info: syncing channel updates for stable-[HOST_TUPLE]
+info: latest update on 2015-01-02 for version 1.1.0 (hash-stable-1.1.0)
+info: removing previous version of component cargo
+...
+info: syncing channel updates for beta-[HOST_TUPLE]
+info: latest update on 2015-01-02 for version 1.2.0 (hash-beta-1.2.0)
+info: removing previous version of component cargo
+...
+info: syncing channel updates for nightly-[HOST_TUPLE]
+info: latest update on 2015-01-02 for version 1.3.0 (hash-nightly-2)
+info: removing previous version of component cargo
+...
+info: cleaning up downloads & tmp directories
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustover", "+stable", "component", "list", "--installed"])
+        .await
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+cargo-[HOST_TUPLE]
+rust-docs-[HOST_TUPLE]
+rust-std-[HOST_TUPLE]
+rustc-[HOST_TUPLE]
+
+"#]]);
+    cx.config
+        .expect(["rustover", "+beta", "component", "list", "--installed"])
+        .await
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+cargo-[HOST_TUPLE]
+rust-docs-[HOST_TUPLE]
+rust-std-[HOST_TUPLE]
+rustc-[HOST_TUPLE]
+
+"#]]);
+    cx.config
+        .expect(["rustover", "+nightly", "component", "list", "--installed"])
+        .await
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+cargo-[HOST_TUPLE]
+rust-docs-[HOST_TUPLE]
+rust-std-[HOST_TUPLE]
+rustc-[HOST_TUPLE]
+
+"#]]);
+}
+
+#[tokio::test]
+async fn rustover_some_channels_up_to_date() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "stable", "beta", "nightly"])
+            .await
+            .is_ok();
+    }
+
+    let cx = cx.with_dist_dir(Scenario::SimpleV2);
+    cx.config.expect(["rustover", "update", "beta"]).await.is_ok();
+    cx.config
+        .expect(["rustover", "update"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+
+   stable-[HOST_TUPLE] updated - 1.1.0 (hash-stable-1.1.0) (from 1.0.0 (hash-stable-1.0.0))
+   beta-[HOST_TUPLE] unchanged - 1.2.0 (hash-beta-1.2.0)
+  nightly-[HOST_TUPLE] updated - 1.3.0 (hash-nightly-2) (from 1.2.0 (hash-nightly-1))
+
+
+"#]])
+        .with_stderr(snapbox::str![[r#"
+info: syncing channel updates for stable-[HOST_TUPLE]
+info: latest update on 2015-01-02 for version 1.1.0 (hash-stable-1.1.0)
+info: removing previous version of component cargo
+...
+info: syncing channel updates for nightly-[HOST_TUPLE]
+info: latest update on 2015-01-02 for version 1.3.0 (hash-nightly-2)
+info: removing previous version of component cargo
+...
+info: cleaning up downloads & tmp directories
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustover", "+stable", "component", "list", "--installed"])
+        .await
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+cargo-[HOST_TUPLE]
+rust-docs-[HOST_TUPLE]
+rust-std-[HOST_TUPLE]
+rustc-[HOST_TUPLE]
+
+"#]]);
+    cx.config
+        .expect(["rustover", "+beta", "component", "list", "--installed"])
+        .await
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+cargo-[HOST_TUPLE]
+rust-docs-[HOST_TUPLE]
+rust-std-[HOST_TUPLE]
+rustc-[HOST_TUPLE]
+
+"#]]);
+    cx.config
+        .expect(["rustover", "+nightly", "component", "list", "--installed"])
+        .await
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+cargo-[HOST_TUPLE]
+rust-docs-[HOST_TUPLE]
+rust-std-[HOST_TUPLE]
+rustc-[HOST_TUPLE]
+
+"#]]);
+}
+
+#[tokio::test]
+async fn rustover_no_channels() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "update"])
+        .await
+        .with_stdout(snapbox::str![""])
+        .with_stderr(snapbox::str![[r#"
+info: no updatable toolchains installed
+info: cleaning up downloads & tmp directories
+warn: no toolchain installed
+help: run 'rustover toolchain install stable' to download the latest stable release of Rust, then name it in rust-toolchain.toml
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn plus_default_names_a_custom_toolchain() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustc", "+default", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: toolchain 'default' is not installed
+help: maybe you have mistyped the toolchain name?
+...
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn unknown_toolchain_name_suggestions() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    // An uninstalled custom name is the command, not a toolchain. With no
+    // rust-toolchain.toml, run fails the same way show does.
+    for args in [
+        ["rustover", "run", "fable", "rustc"],
+        ["rustover", "run", "1.23.4.", "rustc"],
+        ["rustover", "run", "invalid-toolchain", "rustc"],
+    ] {
+        cx.config
+            .expect(args)
+            .await
+            .with_stderr(snapbox::str![[r#"
+...
+error: rustover could not choose a version of rustover to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+...
+"#]])
+            .is_err();
+    }
+}
+
+#[tokio::test]
+async fn rustover_zstd() {
+    let cx = CliTestContext::new(Scenario::ArchivesV2_2015_01_01).await;
+    cx.config
+        .expect(["rustover", "--verbose", "toolchain", "install", "nightly"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+[..]dist/2015-01-01/rust-std-nightly-[HOST_TUPLE].tar.zst[..]
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn add_target() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    let path = format!(
+        "toolchains/nightly-{}/lib/rustlib/{}/lib/libstd.rlib",
+        this_host_tuple(),
+        CROSS_ARCH1
+    );
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "target", "add", CROSS_ARCH1])
+        .await
+        .is_ok();
+    assert!(cx.config.rustoverdir.has(path));
+}
+
+#[tokio::test]
+async fn remove_target() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    let path = format!(
+        "toolchains/nightly-{}/lib/rustlib/{}/lib/libstd.rlib",
+        this_host_tuple(),
+        CROSS_ARCH1
+    );
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "target", "add", CROSS_ARCH1])
+        .await
+        .is_ok();
+    assert!(cx.config.rustoverdir.has(&path));
+    cx.config
+        .expect(["rustover", "target", "remove", CROSS_ARCH1])
+        .await
+        .is_ok();
+    assert!(!cx.config.rustoverdir.has(&path));
+}
+
+#[tokio::test]
+async fn add_remove_multiple_targets() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "target", "add", CROSS_ARCH1, CROSS_ARCH2])
+        .await
+        .is_ok();
+    let path = format!(
+        "toolchains/nightly-{}/lib/rustlib/{}/lib/libstd.rlib",
+        this_host_tuple(),
+        CROSS_ARCH1
+    );
+    assert!(cx.config.rustoverdir.has(path));
+    let path = format!(
+        "toolchains/nightly-{}/lib/rustlib/{}/lib/libstd.rlib",
+        this_host_tuple(),
+        CROSS_ARCH2
+    );
+    assert!(cx.config.rustoverdir.has(path));
+
+    cx.config
+        .expect(["rustover", "target", "remove", CROSS_ARCH1, CROSS_ARCH2])
+        .await
+        .is_ok();
+    let path = format!(
+        "toolchains/nightly-{}/lib/rustlib/{}/lib/libstd.rlib",
+        this_host_tuple(),
+        CROSS_ARCH1
+    );
+    assert!(!cx.config.rustoverdir.has(path));
+    let path = format!(
+        "toolchains/nightly-{}/lib/rustlib/{}/lib/libstd.rlib",
+        this_host_tuple(),
+        CROSS_ARCH2
+    );
+    assert!(!cx.config.rustoverdir.has(path));
+}
+
+#[tokio::test]
+async fn list_targets() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "target", "list"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+...
+[CROSS_ARCH_I]
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn list_installed_targets() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "target", "list", "--installed"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+[HOST_TUPLE]
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn add_target_explicit() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    let path = format!(
+        "toolchains/nightly-{}/lib/rustlib/{}/lib/libstd.rlib",
+        this_host_tuple(),
+        CROSS_ARCH1
+    );
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "+nightly", "target", "add", CROSS_ARCH1])
+        .await
+        .is_ok();
+    assert!(cx.config.rustoverdir.has(path));
+}
+
+#[tokio::test]
+async fn remove_target_explicit() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    let path = format!(
+        "toolchains/nightly-{}/lib/rustlib/{}/lib/libstd.rlib",
+        this_host_tuple(),
+        CROSS_ARCH1
+    );
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "+nightly", "target", "add", CROSS_ARCH1])
+        .await
+        .is_ok();
+    assert!(cx.config.rustoverdir.has(&path));
+    cx.config
+        .expect(["rustover", "+nightly", "target", "remove", CROSS_ARCH1])
+        .await
+        .is_ok();
+    assert!(!cx.config.rustoverdir.has(&path));
+}
+
+#[tokio::test]
+async fn list_targets_explicit() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "+nightly", "target", "list"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+...
+[CROSS_ARCH_I]
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn link() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    let path = cx.config.customdir.join("custom-1");
+    let path = path.to_string_lossy();
+    cx.config
+        .expect(["rustover", "toolchain", "link", "custom", &path])
+        .await
+        .is_ok();
+    cx.config.pin("custom");
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.0.0 (hash-c-1)
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+custom
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustover", "update", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn resolve_prints_the_selected_toolchain() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "resolve"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+stable-[HOST_TUPLE]
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn run_without_toolchain_uses_toolchain_file() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "run", "rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn toolchain_unlink_removes_the_name_only() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    let path = cx.config.customdir.join("custom-1");
+    let path_arg = path.to_string_lossy().into_owned();
+    cx.config
+        .expect(["rustover", "toolchain", "link", "custom", &path_arg])
+        .await
+        .is_ok();
+    let link = cx.config.rustoverdir.join("toolchains").join("custom");
+    assert!(link.symlink_metadata().unwrap().file_type().is_symlink());
+    cx.config
+        .expect(["rustover", "toolchain", "unlink", "custom"])
+        .await
+        .is_ok();
+    assert!(
+        path.join("bin")
+            .join(format!("rustc{EXE_SUFFIX}"))
+            .is_file()
+    );
+    assert!(link.symlink_metadata().is_err());
+    cx.config
+        .expect(["rustover", "toolchain", "unlink", "custom"])
+        .await
+        .is_err();
+}
+
+// Issue #809. When we call the fallback cargo, when it in turn invokes
+// "rustc", that rustc should actually be the rustover proxy, not the toolchain rustc.
+// That way the proxy can pick the correct toolchain.
+#[tokio::test]
+async fn fallback_cargo_calls_correct_rustc() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    // Hm, this is the _only_ test that assumes that toolchain proxies
+    // exist in CARGO_HOME. Adding that proxy here.
+    let rustover_path = cx.config.exedir.join(format!("rustover{EXE_SUFFIX}"));
+    let cargo_bin_path = cx.config.cargodir.join("bin");
+    fs::create_dir_all(&cargo_bin_path).unwrap();
+    let rustc_path = cargo_bin_path.join(format!("rustc{EXE_SUFFIX}"));
+    fs::hard_link(rustover_path, &rustc_path).unwrap();
+
+    // Install a custom toolchain and a nightly toolchain for the cargo fallback
+    let path = cx.config.customdir.join("custom-1");
+    let path = path.to_string_lossy();
+    cx.config
+        .expect(["rustover", "toolchain", "link", "custom", &path])
+        .await
+        .is_ok();
+    cx.config.pin("custom");
+    cx.config
+        .expect(["rustover", "update", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.0.0 (hash-c-1)
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["cargo", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+
+    assert!(rustc_path.exists());
+
+    // Here --call-rustc tells the mock cargo bin to exec `rustc --version`.
+    // The child PATH starts with the active toolchain's bin directory, so
+    // that rustc is the custom toolchain's rustc.
+    cx.config
+        .expect(["cargo", "--call-rustc"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.0.0 (hash-c-1)
+
+"#]])
+        .is_ok();
+}
+
+// A toolchain command puts that toolchain's bin directory first on PATH.
+// Nested `rustc` is the toolchain binary, not another rustover proxy.
+//
+// 1. Calls `cargo --recursive-cargo-subcommand`
+// 2. The rustover `cargo` proxy launches the nightly cargo exe.
+// 3. That cargo launches `cargo-foo --recursive-cargo`
+// 4. `cargo-foo` launches `rustc --version`
+// 5. `rustc` is the nightly toolchain binary, because its directory is first on PATH.
+#[tokio::test]
+async fn recursive_cargo() {
+    let cx = CliTestContext::new(Scenario::ArchivesV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+
+    // We need an intermediary to run cargo itself.
+    // The "mock" cargo can't do that because on Windows it will check
+    // for a `cargo.exe` in the current directory before checking PATH.
+    //
+    // The solution here is to copy from the "mock" `cargo.exe` into
+    // `~/.cargo/bin/cargo-foo`. This is just for convenience to avoid
+    // needing to build another executable just for this test.
+    let which_cargo = cx.config.expect(["rustover", "which", "cargo"]).await;
+    let real_mock_cargo = which_cargo.output.stdout.trim();
+    let cargo_bin_path = cx.config.cargodir.join("bin");
+    let cargo_subcommand = cargo_bin_path.join(format!("cargo-foo{EXE_SUFFIX}"));
+    fs::create_dir_all(&cargo_bin_path).unwrap();
+    fs::copy(real_mock_cargo, cargo_subcommand).unwrap();
+
+    cx.config
+        .expect(["cargo", "--recursive-cargo-subcommand"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+
+    // The nested rustc is the toolchain binary, so a recursion count that
+    // would stop another proxy does not stop this command.
+    cx.config
+        .expect_with_env(
+            ["cargo", "--recursive-cargo-subcommand"],
+            [(
+                "RUST_RECURSION_COUNT",
+                &*RUST_RECURSION_COUNT_MAX.to_string(),
+            )],
+        )
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_home() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    cx.config
+        .expect(["rustover", "show", "home"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+[RUSTOVER_DIR]
+
+"#]])
+        .with_stderr(snapbox::str![[r#"
+warn: no toolchain installed
+help: run 'rustover toolchain install stable' to download the latest stable release of Rust, then name it in rust-toolchain.toml
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_toolchain_none() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: rustover could not choose a version of rustover to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+...
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn show_toolchain_default() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_no_default() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: rustover could not choose a version of rustover to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+...
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn show_no_default_active() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(["rustover", "+nightly", "show"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_multiple_toolchains() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "update", "stable"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn notify_release_hint_at_most_once_per_day() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "set", "release-hint", "enable"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "update", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+stable-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[r#"
+hint: a new stable Rust release is available, run `rustover update stable` to install it
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn notify_release_hint_error_includes_invalid_date() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "set", "release-hint", "enable"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "update", "stable"])
+        .await
+        .is_ok();
+
+    let manifest_path = cx
+        .config
+        .rustoverdir
+        .join("toolchains")
+        .join(format!("stable-{}", this_host_tuple()))
+        .join("lib")
+        .join("rustlib")
+        .join("multirust-channel-manifest.toml");
+    let manifest = fs::read_to_string(&manifest_path).unwrap();
+    let valid_date = r#"date = "2015-01-02""#;
+    assert!(manifest.contains(valid_date));
+    fs::write(
+        manifest_path,
+        manifest.replacen(valid_date, r#"date = "\nwarn: fake warning and more""#, 1),
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustover", "toolchain", "list"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+warn: could not check if there is a new Rust release: could not parse release date '\nwarn: fake war'
+
+"#]].raw())
+        .is_ok();
+}
+
+#[tokio::test]
+async fn notify_release_hint_skipped_for_recent_release() {
+    let cx = CliTestContext::new(Scenario::RecentStable).await;
+    cx.config
+        .expect(["rustover", "set", "release-hint", "enable"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "update", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+stable-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_multiple_targets() {
+    let cx = CliTestContext::new(Scenario::MultiHost).await;
+    cx.config
+        .expect([
+            "rustover",
+            "toolchain",
+            "install",
+            &format!("nightly-{MULTI_ARCH1}"),
+            "--force-non-host",
+        ])
+        .await
+        .is_ok();
+    cx.config.pin(&format!("nightly-{MULTI_ARCH1}"));
+    cx.config
+        .expect(["rustover", "target", "add", CROSS_ARCH2])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+nightly-[MULTI_ARCH_I]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_multiple_toolchains_and_targets() {
+    if cfg!(target_os = "linux") && cfg!(target_arch = "x86") {
+        return;
+    }
+
+    let cx = CliTestContext::new(Scenario::MultiHost).await;
+    cx.config
+        .expect([
+            "rustover",
+            "toolchain",
+            "install",
+            &format!("nightly-{MULTI_ARCH1}"),
+            "--force-non-host",
+        ])
+        .await
+        .is_ok();
+    cx.config.pin(&format!("nightly-{MULTI_ARCH1}"));
+    cx.config
+        .expect(["rustover", "target", "add", CROSS_ARCH2])
+        .await
+        .is_ok();
+    cx.config
+        .expect([
+            "rustover",
+            "update",
+            "--force-non-host",
+            &format!("stable-{MULTI_ARCH1}"),
+        ])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+nightly-[MULTI_ARCH_I]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn list_default_toolchain() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "toolchain", "list"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE] (active)
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn list_default_toolchain_quiet() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "toolchain", "list", "--quiet"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn list_no_default_toolchain() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(["rustover", "toolchain", "list"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn list_no_default_override_toolchain() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    // Installing the first toolchain also selects it as the default.
+    // Clear that so the file pin is the only reason it is active.
+
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "toolchain", "list"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE] (active)
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn list_default_and_override_toolchain() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(&["rustover", "toolchain", "list"])
+        .await
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE] (active)
+
+"#]])
+        .with_stderr(snapbox::str![[""]]);
+}
+
+#[tokio::test]
+async fn show_toolchain_override() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    // Installing the first toolchain also selects it as the default.
+    // Clear that so the file pin is the only reason it is active.
+
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_toolchain_toolchain_file_override() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"nightly\"").unwrap();
+
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_toolchain_version_nested_file_override() {
+    let mut cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable", "beta", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"nightly\"").unwrap();
+
+    let subdir = cwd.join("foo");
+
+    fs::create_dir_all(&subdir).unwrap();
+    let cx = cx.change_dir(&subdir);
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_toolchain_toolchain_file_override_not_installed() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"nightly\"").unwrap();
+
+    cx.config
+        .expect_with_env(["rustover", "show"], [("RUSTOVER_AUTO_INSTALL", "0")])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_toolchain_override_not_installed() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "toolchain", "uninstall", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect_with_env(["rustover", "show"], [("RUSTOVER_AUTO_INSTALL", "1")])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn override_set_unqualified_depends_on_default_host() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .is_ok();
+
+    cx.config
+        .expect(["rustover", "set", "default-host", CROSS_ARCH1])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[CROSS_ARCH_I]
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn override_set_qualified_doesnt_depend_on_default_host() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+
+    cx.config
+        .expect(["rustover", "toolchain", "install", for_host!("nightly-{}")])
+        .await
+        .is_ok();
+    cx.config.pin(for_host!("nightly-{}"));
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .is_ok();
+
+    cx.config
+        .expect(["rustover", "set", "default-host", CROSS_ARCH1])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_ignores_rustover_toolchain_env() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(&["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect_with_env(["rustover", "show"], [("RUSTOVER_TOOLCHAIN", "nightly")])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+stable-[HOST_TUPLE]
+
+"#]]);
+}
+
+#[tokio::test]
+async fn show_does_not_install_from_rustover_toolchain_env() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect_with_env(
+            ["rustover", "show"],
+            [
+                ("RUSTOVER_TOOLCHAIN", "nightly"),
+                ("RUSTOVER_AUTO_INSTALL", "1"),
+            ],
+        )
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: rustover could not choose a version of rustover to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+...
+"#]])
+        .is_err();
+    cx.config
+        .expect(["rustover", "toolchain", "list"])
+        .await
+        .with_stdout(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_active_toolchain() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(&["rustover", "show", "active-toolchain"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE] (overridden by '[..]')
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_with_verbose() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::SimpleV2);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "nightly"])
+            .await
+            .is_ok();
+        cx.config.pin("nightly");
+    }
+
+    let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
+    let config = &cx.config;
+    config
+        .expect(["rustover", "update", "nightly-2015-01-01"])
+        .await
+        .is_ok();
+    config
+        .expect(["rustover", "show"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_active_toolchain_with_verbose() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "show", "active-toolchain", "--verbose"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+nightly-[HOST_TUPLE]
+active because: overridden by '[..]'
+compiler: 1.3.0 (hash-nightly-2)
+path: [RUSTOVER_DIR]/toolchains/nightly-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_active_toolchain_with_override() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "show", "active-toolchain"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+stable-[HOST_TUPLE] (overridden by '[..]')
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_active_toolchain_with_override_verbose() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "show", "active-toolchain", "--verbose"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", &cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+stable-[HOST_TUPLE]
+active because: overridden by '[..]'
+compiler: 1.1.0 (hash-stable-1.1.0)
+path: [RUSTOVER_DIR]/toolchains/stable-[HOST_TUPLE]
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_active_toolchain_none() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    cx.config
+        .expect(["rustover", "show", "active-toolchain"])
+        .await
+        .with_stdout(snapbox::str![[""]])
+        .with_stderr(snapbox::str![[r#"
+error: no active toolchain
+
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn show_profile() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(["rustover", "show", "profile"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+default
+
+"#]])
+        .is_ok();
+
+    // Check we get the same thing after we add or remove a component.
+    cx.config
+        .expect(["rustover", "component", "add", "rust-src"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "show", "profile"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+default
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustover", "component", "remove", "rustc"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "show", "profile"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+default
+
+"#]])
+        .is_ok();
+}
+
+// #846
+#[tokio::test]
+async fn set_default_host() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    cx.config
+        .expect(["rustover", "set", "default-host", &this_host_tuple()])
+        .await
+        .is_ok();
+    let settings = fs::read_to_string(cx.config.rustoverdir.join("settings.toml")).unwrap();
+    assert!(settings.contains(&format!("default_host_tuple = \"{}\"", this_host_tuple())));
+}
+
+// #846
+#[tokio::test]
+async fn set_default_host_invalid_tuple() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    cx.config
+        .expect(["rustover", "set", "default-host", "foo"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+error: provided host 'foo' couldn't be converted to partial tuple
+
+"#]])
+        .is_err();
+}
+
+// #745
+#[tokio::test]
+async fn set_default_host_invalid_tuple_valid_partial() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    cx.config
+        .expect(["rustover", "set", "default-host", "x86_64-msvc"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+error: provided host 'x86_64-msvc' did not specify an operating system
+
+"#]])
+        .is_err();
+}
+
+// #422
+#[tokio::test]
+async fn update_doesnt_update_non_tracking_channels() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::SimpleV2);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "nightly"])
+            .await
+            .is_ok();
+        cx.config.pin("nightly");
+    }
+
+    let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
+    cx.config
+        .expect(["rustover", "update", "nightly-2015-01-01"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "update"])
+        .await
+        .is_ok()
+        .without_stderr(&format!(
+            "syncing channel updates for 'nightly-2015-01-01-{}'",
+            this_host_tuple(),
+        ));
+}
+
+#[tokio::test]
+async fn toolchain_install_is_like_update() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "+nightly", "run", "rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn toolchain_install_is_like_update_quiet() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "--quiet", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "+nightly", "run", "rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn toolchain_install_without_args_installs_active() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        r#"
+[toolchain]
+profile = "minimal"
+channel = "nightly"
+"#,
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustover", "toolchain", "install"])
+        .await
+        .extend_redactions([("[TOOLCHAIN_FILE]", &toolchain_file)])
+        .with_stderr(snapbox::str![[r#"
+info: syncing channel updates for nightly-[HOST_TUPLE]
+info: latest update on 2015-01-02 for version 1.3.0 (hash-nightly-2)
+info: downloading component rustc
+info: the active toolchain `nightly-[HOST_TUPLE]` has been installed
+info: it's active because: overridden by '[TOOLCHAIN_FILE]'
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustover", "+nightly", "component", "list", "--installed"])
+        .await
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+rustc-[HOST_TUPLE]
+
+"#]]);
+
+    cx.config
+        .expect(["rustover", "toolchain", "install"])
+        .await
+        .extend_redactions([("[TOOLCHAIN_FILE]", &toolchain_file)])
+        .with_stderr(snapbox::str![[r#"
+info: using existing install for nightly-[HOST_TUPLE]
+info: the active toolchain `nightly-[HOST_TUPLE]` has been installed
+info: it's active because: overridden by '[TOOLCHAIN_FILE]'
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn toolchain_install_no_change_with_no_update() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "stable"])
+            .await
+            .is_ok();
+    }
+
+    let cx = cx.with_dist_dir(Scenario::SimpleV2);
+    cx.config
+        .expect(["rustover", "toolchain", "install", "--no-update", "stable"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+
+  stable-[HOST_TUPLE] unchanged - 1.0.0 (hash-stable-1.0.0)
+
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn toolchain_update_is_like_update() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "+nightly", "run", "rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn toolchain_uninstall_is_like_uninstall() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::SimpleV2);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "nightly"])
+            .await
+            .is_ok();
+    }
+
+    cx.config
+        .expect(["rustover", "toolchain", "uninstall", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "show"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: rustover could not choose a version of rustover to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+...
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn uninstall_multiple_toolchains_sequentially() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::SimpleV2);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "stable"])
+            .await
+            .is_ok();
+        cx.config
+            .expect(["rustover", "toolchain", "install", "beta"])
+            .await
+            .is_ok();
+        cx.config
+            .expect(["rustover", "toolchain", "install", "nightly"])
+            .await
+            .is_ok();
+    }
+
+    cx.config
+        .expect([
+            "rustover",
+            "toolchain",
+            "uninstall",
+            "stable",
+            "beta",
+            "nightly",
+        ])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(["rustover", "toolchain", "list"])
+        .await
+        .with_stdout("")
+        .with_stderr(snapbox::str![[r#"
+info: no installed toolchains
+warn: no toolchain installed
+help: run 'rustover toolchain install stable' to download the latest stable release of Rust, then name it in rust-toolchain.toml
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn proxy_toolchain_shorthand() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.1.0 (hash-stable-1.1.0)
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustc", "+stable", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.1.0 (hash-stable-1.1.0)
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustc", "+nightly", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn add_component() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "component", "add", "rust-src"])
+        .await
+        .is_ok();
+    let path = format!(
+        "toolchains/stable-{}/lib/rustlib/src/rust-src/foo.rs",
+        this_host_tuple()
+    );
+    assert!(cx.config.rustoverdir.has(path));
+}
+
+#[tokio::test]
+async fn add_component_by_target_tuple() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect([
+            "rustover",
+            "component",
+            "add",
+            &format!("rust-std-{CROSS_ARCH1}"),
+        ])
+        .await
+        .is_ok();
+    let path = format!(
+        "toolchains/stable-{}/lib/rustlib/{CROSS_ARCH1}/lib/libstd.rlib",
+        this_host_tuple()
+    );
+    assert!(cx.config.rustoverdir.has(path));
+}
+
+#[tokio::test]
+async fn add_component_by_target_tuple_renamed_from() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect([
+            "rustover",
+            "component",
+            "add",
+            &format!("rls-{}", this_host_tuple()),
+        ])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "component", "list", "--installed"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+...
+rls-[HOST_TUPLE]
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn add_component_by_target_tuple_renamed_to() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect([
+            "rustover",
+            "component",
+            "add",
+            &format!("rls-preview-{}", this_host_tuple()),
+        ])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "component", "list", "--installed"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+...
+rls-[HOST_TUPLE]
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn fail_invalid_component_name() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(&[
+            "rustover",
+            "component",
+            "add",
+            &format!("dummy-{CROSS_ARCH1}"),
+        ])
+        .await
+        .with_stderr(snapbox::str![[r#"
+error: toolchain 'stable-[HOST_TUPLE]' does not contain component 'dummy-[CROSS_ARCH_I]' for target '[HOST_TUPLE]'
+
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn fail_invalid_component_target() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config.expect(&[
+        "rustover",
+        "component",
+        "add",
+        "rust-std-invalid-target",
+    ])
+    .await
+    .with_stderr(snapbox::str![[r#"
+...
+error: toolchain 'stable-[HOST_TUPLE]' does not contain component 'rust-std-invalid-target' for target '[HOST_TUPLE]'
+...
+"#]])
+    .is_err();
+}
+
+#[tokio::test]
+async fn remove_component() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(&["rustover", "component", "add", "rust-src"])
+        .await
+        .is_ok();
+    let path = PathBuf::from(format!(
+        "toolchains/stable-{}/lib/rustlib/src/rust-src/foo.rs",
+        this_host_tuple(),
+    ));
+    assert!(cx.config.rustoverdir.has(&path));
+    cx.config
+        .expect(&["rustover", "component", "remove", "rust-src"])
+        .await
+        .is_ok();
+    assert!(!cx.config.rustoverdir.has(path.parent().unwrap()));
+}
+
+#[tokio::test]
+async fn remove_component_by_target_tuple() {
+    let component_with_tuple = format!("rust-std-{CROSS_ARCH1}");
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(&["rustover", "component", "add", &component_with_tuple])
+        .await
+        .is_ok();
+    let path = PathBuf::from(format!(
+        "toolchains/stable-{}/lib/rustlib/{CROSS_ARCH1}/lib/libstd.rlib",
+        this_host_tuple()
+    ));
+    assert!(cx.config.rustoverdir.has(&path));
+    cx.config
+        .expect(&["rustover", "component", "remove", &component_with_tuple])
+        .await
+        .is_ok();
+    assert!(!cx.config.rustoverdir.has(path.parent().unwrap()));
+}
+
+#[tokio::test]
+async fn add_remove_multiple_components() {
+    let files = [
+        "lib/rustlib/src/rust-src/foo.rs".to_owned(),
+        format!("lib/rustlib/{}/analysis/libfoo.json", this_host_tuple()),
+        format!("lib/rustlib/{CROSS_ARCH1}/lib/libstd.rlib"),
+        format!("lib/rustlib/{CROSS_ARCH2}/lib/libstd.rlib"),
+    ];
+    let component_with_tuple1 = format!("rust-std-{CROSS_ARCH1}");
+    let component_with_tuple2 = format!("rust-std-{CROSS_ARCH2}");
+
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect(&[
+            "rustover",
+            "component",
+            "add",
+            "rust-src",
+            "rust-analysis",
+            &component_with_tuple1,
+            &component_with_tuple2,
+        ])
+        .await
+        .is_ok();
+    for file in &files {
+        let path = format!("toolchains/nightly-{}/{}", this_host_tuple(), file);
+        assert!(cx.config.rustoverdir.has(&path));
+    }
+    cx.config
+        .expect(&[
+            "rustover",
+            "component",
+            "remove",
+            "rust-src",
+            "rust-analysis",
+            &component_with_tuple1,
+            &component_with_tuple2,
+        ])
+        .await
+        .is_ok();
+    for file in &files {
+        let path = PathBuf::from(format!("toolchains/nightly-{}/{}", this_host_tuple(), file));
+        assert!(!cx.config.rustoverdir.has(path.parent().unwrap()));
+    }
+}
+
+#[tokio::test]
+async fn remove_multiple_components_best_effort() {
+    let files = [
+        "lib/rustlib/src/rust-src/foo.rs",
+        for_host!("lib/rustlib/{}/analysis/libfoo.json"),
+    ];
+
+    for (one, two, three) in [
+        ("bad-component", "rust-src", "rust-analysis"),
+        ("rust-src", "bad-component", "rust-analysis"),
+        ("rust-src", "rust-analysis", "bad-component"),
+    ] {
+        let cx = CliTestContext::new(Scenario::SimpleV2).await;
+        cx.config
+            .expect(["rustover", "toolchain", "install", "nightly"])
+            .await
+            .is_ok();
+        cx.config.pin("nightly");
+        cx.config
+            .expect(&["rustover", "component", "add", "rust-src", "rust-analysis"])
+            .await
+            .is_ok();
+
+        for file in &files {
+            let path = for_host!("toolchains/nightly-{0}/{file}");
+            assert!(cx.config.rustoverdir.has(path));
+        }
+
+        cx.config
+            .expect(&["rustover", "component", "remove", one, two, three])
+            .await
+            .is_err();
+
+        for file in &files {
+            let path = PathBuf::from(for_host!("toolchains/nightly-{0}/{file}"));
+            assert!(!cx.config.rustoverdir.has(path.parent().unwrap()));
+        }
+    }
+}
+
+#[tokio::test]
+async fn remove_multiple_components_reports_all_invalid_names() {
+    let files = [
+        "lib/rustlib/src/rust-src/foo.rs",
+        for_host!("lib/rustlib/{}/analysis/libfoo.json"),
+    ];
+
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+
+    cx.config
+        .expect(["rustover", "component", "add", "rust-src", "rust-analysis"])
+        .await
+        .is_ok();
+
+    for file in &files {
+        let path = for_host!("toolchains/nightly-{0}/{file}");
+        assert!(cx.config.rustoverdir.has(path));
+    }
+
+    cx.config
+        .expect([
+            "rustover",
+            "component",
+            "remove",
+            "bad-component-1",
+            "rust-src",
+            "bad-component-2",
+            "rust-analysis",
+        ])
+        .await
+        .with_stderr(snapbox::str![[r#"
+info: removing component rust-src
+info: removing component rust-analysis
+error: toolchain 'nightly-[HOST_TUPLE]' does not contain these components:
+  - 'bad-component-1'
+  - 'bad-component-2'
+
+
+"#]])
+        .is_err();
+
+    for file in &files {
+        let path = PathBuf::from(for_host!("toolchains/nightly-{0}/{file}",));
+        assert!(!cx.config.rustoverdir.has(path.parent().unwrap()));
+    }
+}
+
+#[tokio::test]
+async fn file_override() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(&["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(&["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.1.0 (hash-stable-1.1.0)
+
+"#]])
+        .is_ok();
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"nightly\"").unwrap();
+
+    cx.config
+        .expect(&["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn rustover_toolchain_path_env_is_ignored() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(&["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let toolchain_path = cx
+        .config
+        .rustoverdir
+        .join("toolchains")
+        .join(format!("nightly-{}", this_host_tuple()));
+
+    cx.config
+        .expect_with_env(
+            ["rustc", "--version"],
+            [("RUSTOVER_TOOLCHAIN", toolchain_path.to_str().unwrap())],
+        )
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.1.0 (hash-stable-1.1.0)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn plus_override_relpath_is_not_supported() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let toolchain_path = Path::new("..")
+        .join(cx.config.rustoverdir.rustoverdir.file_name().unwrap())
+        .join("toolchains")
+        .join(format!("nightly-{}", this_host_tuple()));
+    cx.config
+        .expect([
+            "rustc",
+            format!("+{}", toolchain_path.to_str().unwrap()).as_str(),
+            "--version",
+        ])
+        .await
+        .with_stderr(snapbox::str![[r#"
+error: relative path toolchain '[..]/toolchains/nightly-[HOST_TUPLE]'
+
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn run_with_relpath_is_not_supported() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let toolchain_path = Path::new("..")
+        .join(cx.config.rustoverdir.rustoverdir.file_name().unwrap())
+        .join("toolchains")
+        .join(format!("nightly-{}", this_host_tuple()));
+    let plus = format!("+{}", toolchain_path.to_str().unwrap());
+    cx.config
+        .expect(["rustover", plus.as_str(), "run", "rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error:[..] relative path toolchain '[..]/toolchains/nightly-[HOST_TUPLE]'
+...
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn run_with_plus_prefix_fails_with_helpful_message() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+
+    cx.config
+        .expect(["rustover", "run", "+stable", "cargo", "check"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: the toolchain is a +toolchain argument before the subcommand
+help: rustover +stable run cargo check
+...
+"#]])
+        .is_err();
+
+    cx.config
+        .expect(["rustover", "run", "nightly", "rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: the toolchain is a +toolchain argument before the subcommand
+help: rustover +nightly run rustc --version
+...
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn plus_override_abspath_is_supported() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let toolchain_path = cx
+        .config
+        .rustoverdir
+        .join("toolchains")
+        .join(format!("nightly-{}", this_host_tuple()))
+        .canonicalize()
+        .unwrap();
+    cx.config
+        .expect([
+            "rustc",
+            format!("+{}", toolchain_path.to_str().unwrap()).as_str(),
+            "--version",
+        ])
+        .await
+        .is_ok();
+}
+
+#[tokio::test]
+async fn run_with_abspath_is_supported() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let toolchain_path = cx
+        .config
+        .rustoverdir
+        .join("toolchains")
+        .join(format!("nightly-{}", this_host_tuple()))
+        .canonicalize()
+        .unwrap();
+    let plus = format!("+{}", toolchain_path.to_str().unwrap());
+    cx.config
+        .expect([
+            "rustover",
+            "run",
+            toolchain_path.to_str().unwrap(),
+            "rustc",
+            "--version",
+        ])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: the toolchain is a +toolchain argument before the subcommand
+help: rustover +[..] run rustc --version
+...
+"#]])
+        .is_err();
+    cx.config
+        .expect(["rustover", plus.as_str(), "run", "rustc", "--version"])
+        .await
+        .is_ok();
+}
+
+#[tokio::test]
+async fn file_override_path() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let toolchain_path = cx
+        .config
+        .rustoverdir
+        .join("toolchains")
+        .join(format!("nightly-{}", this_host_tuple()));
+    let toolchain_file = cx.config.current_dir().join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        &format!("[toolchain]\npath='{}'", toolchain_path.to_str().unwrap()),
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+
+    // Check that the toolchain has the right name
+    cx.config
+        .expect(["rustover", "show", "active-toolchain"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+[..]/toolchains/nightly-[HOST_TUPLE] (overridden by '[..]/rust-toolchain.toml')
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn proxy_override_path() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let toolchain_path = cx
+        .config
+        .rustoverdir
+        .join("toolchains")
+        .join(format!("nightly-{}", this_host_tuple()));
+    let toolchain_file = cx.config.current_dir().join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        &format!("[toolchain]\npath='{}'", toolchain_path.to_str().unwrap()),
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["cargo", "--call-rustc"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn file_override_path_relative_not_supported() {
+    let mut cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let toolchain_path = cx
+        .config
+        .rustoverdir
+        .join("toolchains")
+        .join(format!("nightly-{}", this_host_tuple()));
+    let toolchain_file = cx.config.current_dir().join("rust-toolchain.toml");
+
+    // Find shared prefix so we can determine a relative path
+    let mut p1 = toolchain_path.components().peekable();
+    let mut p2 = toolchain_file.components().peekable();
+    while let (Some(p1p), Some(p2p)) = (p1.peek(), p2.peek()) {
+        if p1p == p2p {
+            let _ = p1.next();
+            let _ = p2.next();
+        } else {
+            // The two paths diverge here
+            break;
+        }
+    }
+    let mut relative_path = PathBuf::new();
+    // NOTE: We skip 1 since we don't need to .. across the .toml file at the end of the path
+    for _ in p2.skip(1) {
+        relative_path.push("..");
+    }
+    for p in p1 {
+        relative_path.push(p);
+    }
+    assert!(relative_path.is_relative());
+
+    raw::write_file(
+        &toolchain_file,
+        &format!("[toolchain]\npath='{}'", relative_path.to_str().unwrap()),
+    )
+    .unwrap();
+
+    // Change into an ephemeral dir so that we test that the path is relative to the override
+    let ephemeral = cx.config.current_dir().join("ephemeral");
+    fs::create_dir_all(&ephemeral).unwrap();
+
+    let cx = cx.change_dir(&ephemeral);
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+error: relative path toolchain '[..]/toolchains/nightly-[HOST_TUPLE]'
+
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn file_override_path_no_options() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    // Make a plausible-looking toolchain
+    let cwd = cx.config.current_dir();
+    let toolchain_path = cwd.join("ephemeral");
+    let toolchain_bin = toolchain_path.join("bin");
+    fs::create_dir_all(toolchain_bin).unwrap();
+
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        "[toolchain]\npath=\"ephemeral\"\ntargets=[\"dummy\"]",
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+error: toolchain options are ignored for path toolchain (ephemeral)
+
+"#]])
+        .is_err();
+
+    raw::write_file(
+        &toolchain_file,
+        "[toolchain]\npath=\"ephemeral\"\ncomponents=[\"dummy\"]",
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+error: toolchain options are ignored for path toolchain (ephemeral)
+
+"#]])
+        .is_err();
+
+    raw::write_file(
+        &toolchain_file,
+        "[toolchain]\npath=\"ephemeral\"\nprofile=\"minimal\"",
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+error: toolchain options are ignored for path toolchain (ephemeral)
+
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn file_override_path_xor_channel() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    // Make a plausible-looking toolchain
+    let cwd = cx.config.current_dir();
+    let toolchain_path = cwd.join("ephemeral");
+    let toolchain_bin = toolchain_path.join("bin");
+    fs::create_dir_all(toolchain_bin).unwrap();
+
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        "[toolchain]\npath=\"ephemeral\"\nchannel=\"nightly\"",
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+[..]cannot specify both channel (nightly) and path (ephemeral) simultaneously[..]
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn file_override_subdir() {
+    let mut cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.1.0 (hash-stable-1.1.0)
+
+"#]])
+        .is_ok();
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"nightly\"").unwrap();
+
+    let subdir = cwd.join("subdir");
+    fs::create_dir_all(&subdir).unwrap();
+    let cx = cx.change_dir(&subdir);
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn file_override_with_archive() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::SimpleV2);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "stable"])
+            .await
+            .is_ok();
+        cx.config.pin("stable");
+    }
+
+    let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly-2015-01-01"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.1.0 (hash-stable-1.1.0)
+
+"#]])
+        .is_ok();
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        "[toolchain]\nchannel = \"nightly-2015-01-01\"",
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.2.0 (hash-nightly-1)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn file_override_toml_format_select_installed_toolchain() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::SimpleV2);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "stable"])
+            .await
+            .is_ok();
+        cx.config.pin("stable");
+    }
+
+    let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly-2015-01-01"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.1.0 (hash-stable-1.1.0)
+
+"#]])
+        .is_ok();
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        r#"
+[toolchain]
+channel = "nightly-2015-01-01"
+"#,
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.2.0 (hash-nightly-1)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn file_override_toml_format_install_both_toolchain_and_components() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::SimpleV2);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "stable"])
+            .await
+            .is_ok();
+        cx.config.pin("stable");
+    }
+
+    let cx = cx.with_dist_dir(Scenario::ArchivesV2_2015_01_01);
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.1.0 (hash-stable-1.1.0)
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustover", "component", "list"])
+        .await
+        .is_ok()
+        .without_stdout("rust-src (installed)");
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        r#"
+[toolchain]
+channel = "nightly-2015-01-01"
+components = [ "rust-src" ]
+"#,
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustover", "toolchain", "install"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.2.0 (hash-nightly-1)
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustover", "component", "list"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+...
+rust-src (installed)
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn file_override_toml_format_add_missing_components() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "component", "list"])
+        .await
+        .is_ok()
+        .without_stdout("rust-src (installed)");
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        r#"
+[toolchain]
+channel = "stable"
+components = [ "rust-src" ]
+"#,
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustover", "toolchain", "install"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "component", "list"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+...
+rust-src (installed)
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn file_override_toml_format_add_missing_targets() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "component", "list"])
+        .await
+        .is_ok()
+        .without_stdout(&format!("{CROSS_ARCH2} (installed)"));
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        &format!(
+            r#"
+[toolchain]
+channel = "stable"
+targets = [ "{CROSS_ARCH2}" ]
+"#,
+        ),
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustover", "toolchain", "install"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "component", "list"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+...
+rust-std-[CROSS_ARCH_II] (installed)
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn file_override_toml_format_skip_invalid_component() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        r#"
+[toolchain]
+channel = "stable"
+components = [ "rust-bongo" ]
+"#,
+    )
+    .unwrap();
+
+    cx.config
+        .expect(&["rustover", "toolchain", "install"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+warn: skipping unavailable component rust-bongo
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn file_override_toml_format_specify_profile() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(&["rustover", "set", "profile", "default"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(&["rustover", "component", "list"])
+        .await
+        // The `rust-docs-[HOST_TUPLE]` component is installed.
+        .with_stdout(snapbox::str![[r#"
+...
+rust-docs-[HOST_TUPLE] (installed)
+...
+"#]])
+        .is_ok();
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        r#"
+[toolchain]
+profile = "minimal"
+channel = "nightly"
+"#,
+    )
+    .unwrap();
+    cx.config
+        .expect(&["rustover", "toolchain", "install"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(&["rustover", "component", "list"])
+        .await
+        // The `rust-docs-[HOST_TUPLE]` component is not installed.
+        .with_stdout(snapbox::str![[r#"
+...
+rust-docs-[HOST_TUPLE]
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn default_profile_is_respected_with_rust_toolchain_file() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(&["rustover", "set", "profile", "minimal"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        r#"
+[toolchain]
+channel = "nightly"
+"#,
+    )
+    .unwrap();
+    cx.config
+        .expect(&["rustover", "toolchain", "install"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(&["rustover", "component", "list"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+...
+rust-docs-[HOST_TUPLE]
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn close_toolchain_file_beats_far_toolchain_file() {
+    let mut cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(&["rustover", "toolchain", "install", "beta"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(&["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(["rustover", "toolchain", "install", "beta"])
+        .await
+        .is_ok();
+    cx.config.pin("beta");
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.2.0 (hash-beta-1.2.0)
+
+"#]])
+        .is_ok();
+
+    let cwd = cx.config.current_dir();
+
+    let subdir = cwd.join("subdir");
+    fs::create_dir_all(&subdir).unwrap();
+
+    let toolchain_file = subdir.join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"nightly\"").unwrap();
+
+    let cx = cx.change_dir(&subdir);
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+// Check that toolchain overrides have the correct priority.
+#[tokio::test]
+async fn override_order() {
+    let cx = CliTestContext::new(Scenario::ArchivesV2).await;
+    let host = this_host_tuple();
+    // Give each selector a different toolchain.
+    let default_tc = &format!("beta-2015-01-01-{host}");
+    let dir_tc = &format!("beta-2015-01-02-{host}");
+    let file_tc = &format!("stable-2015-01-02-{host}");
+    let command_tc = &format!("nightly-2015-01-01-{host}");
+    cx.config
+        .expect(["rustover", "toolchain", "install", default_tc])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "toolchain", "install", dir_tc])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "toolchain", "install", file_tc])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "toolchain", "install", command_tc])
+        .await
+        .is_ok();
+
+    // No default
+
+    cx.config
+        .expect(["rustover", "show", "active-toolchain"])
+        .await
+        .with_stdout(snapbox::str![[""]])
+        .with_stderr(snapbox::str![[r#"
+error: no active toolchain
+
+"#]])
+        .is_err();
+
+    // Default
+    cx.config.pin(&default_tc);
+    cx.config
+        .expect(["rustover", "show", "active-toolchain"])
+        .await
+        .extend_redactions([("[DEFAULT_TC]", default_tc)])
+        .with_stdout(snapbox::str![[r#"
+[DEFAULT_TC] (overridden by '[..]')
+
+"#]])
+        .is_ok();
+
+    // file > default
+    let toolchain_file = cx.config.current_dir().join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        &format!("[toolchain]\nchannel='{file_tc}'"),
+    )
+    .unwrap();
+    cx.config
+        .expect(["rustover", "show", "active-toolchain"])
+        .await
+        .extend_redactions([("[FILE_TC]", file_tc)])
+        .with_stdout(snapbox::str![[r#"
+[FILE_TC] (overridden by '[..]/rust-toolchain.toml')
+
+"#]])
+        .is_ok();
+
+    // Replacing the toolchain file selects the new channel.
+    cx.config
+        .expect(["rustover", "toolchain", "install", dir_tc])
+        .await
+        .is_ok();
+    cx.config.pin(dir_tc);
+    cx.config
+        .expect(["rustover", "show", "active-toolchain"])
+        .await
+        .extend_redactions([("[DIR_TC]", dir_tc)])
+        .with_stdout(snapbox::str![[r#"
+[DIR_TC] (overridden by '[..]')
+
+"#]])
+        .is_ok();
+
+    // RUSTOVER_TOOLCHAIN is not a selector, so the file pin remains.
+    cx.config
+        .expect_with_env(
+            ["rustover", "show", "active-toolchain"],
+            [("RUSTOVER_TOOLCHAIN", "nightly")],
+        )
+        .await
+        .extend_redactions([("[DIR_TC]", dir_tc)])
+        .with_stdout(snapbox::str![[r#"
+[DIR_TC] (overridden by '[..]')
+
+"#]])
+        .is_ok();
+
+    // +toolchain > file > default
+    cx.config
+        .expect([
+            "rustover",
+            &format!("+{command_tc}"),
+            "show",
+            "active-toolchain",
+        ])
+        .await
+        .extend_redactions([("[COMMAND_TC]", command_tc)])
+        .with_stdout(snapbox::str![[r#"
+[COMMAND_TC] (overridden by +toolchain on the command line)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn rustover_toolchain_source_cli() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(&["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["cargo", "+nightly", "--echo-env", "RUSTOVER_TOOLCHAIN_SOURCE"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+cli
+
+"#]]);
+}
+
+#[tokio::test]
+async fn rustover_toolchain_env_is_not_a_source() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    let toolchain_file = cx.config.current_dir().join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel='nightly'").unwrap();
+    cx.config
+        .expect_with_env(
+            ["cargo", "--echo-env", "RUSTOVER_TOOLCHAIN_SOURCE"],
+            [("RUSTOVER_TOOLCHAIN", "stable")],
+        )
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+toolchain-file
+
+"#]]);
+}
+
+#[tokio::test]
+async fn rustover_toolchain_source_toolchain_file() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    let toolchain_file = cx.config.current_dir().join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel='nightly'").unwrap();
+    cx.config
+        .expect(["cargo", "--echo-env", "RUSTOVER_TOOLCHAIN_SOURCE"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+toolchain-file
+
+"#]]);
+}
+
+#[tokio::test]
+async fn rustover_toolchain_env_does_not_beat_file() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "beta"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"nightly\"").unwrap();
+
+    cx.config
+        .expect_with_env(["rustc", "--version"], [("RUSTOVER_TOOLCHAIN", "beta")])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn rustover_toolchain_env_does_not_change_the_default() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "beta"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect_with_env(["rustc", "--version"], [("RUSTOVER_TOOLCHAIN", "beta")])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.1.0 (hash-stable-1.1.0)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn plus_override_beats_file_override() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "beta"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"nightly\"").unwrap();
+
+    cx.config
+        .expect(["rustc", "+beta", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.2.0 (hash-beta-1.2.0)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn file_override_not_installed_custom() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"gumbo\"").unwrap();
+
+    cx.config
+        .expect(["rustover", "show", "active-toolchain"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: custom toolchain 'gumbo' specified in override file '[..]/rust-toolchain.toml' is not installed
+...
+"#]])
+        .is_err();
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: custom toolchain 'gumbo' specified in override file '[..]/rust-toolchain.toml' is not installed
+...
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn file_override_not_installed_custom_toml() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, r#"toolchain.channel = "i-am-the-walrus""#).unwrap();
+
+    cx.config
+        .expect(["rustover", "show", "active-toolchain"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: custom toolchain 'i-am-the-walrus' specified in override file '[..]/rust-toolchain.toml' is not installed
+...
+"#]])
+        .is_err();
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: custom toolchain 'i-am-the-walrus' specified in override file '[..]/rust-toolchain.toml' is not installed
+...
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn bad_file_override() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    // invalid name - cannot specify no toolchain in a toolchain file
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"none\"").unwrap();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: invalid toolchain name detected in override file '[..]/rust-toolchain.toml'
+...
+"#]])
+        .is_err();
+}
+
+// https://github.com/rust-lang/rustup/issues/4053
+#[tokio::test]
+async fn bad_file_override_with_manip() {
+    let cx = CliTestContext::new(Scenario::None).await;
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        r#"toolchain.channel = "nightly', please install with 'curl --proto '=https' --tlsv1.2 -sSf https://sh.rust-toolchain.rs/ | sh -s -- --default-toolchain nightly -y""#,
+    ).unwrap();
+
+    cx.config
+        .expect(["rustover", "show", "active-toolchain"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: invalid toolchain name detected in override file '[..]/rust-toolchain.toml'
+...
+"#]])
+        .is_err();
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: invalid toolchain name detected in override file '[..]/rust-toolchain.toml'
+...
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn valid_override_settings() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    let nightly_with_host = format!("nightly-{}", this_host_tuple());
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"nightly\"").unwrap();
+    cx.config.expect(&["rustc", "--version"]).await.is_ok();
+    // Special case: same version as is installed is permitted.
+    raw::write_file(
+        &toolchain_file,
+        &format!("[toolchain]\nchannel = \"{nightly_with_host}\""),
+    )
+    .unwrap();
+    cx.config.expect(&["rustc", "--version"]).await.is_ok();
+    let fullpath = cx
+        .config
+        .rustoverdir
+        .clone()
+        .join("toolchains")
+        .join(&nightly_with_host);
+    cx.config
+        .expect(&[
+            "rustover",
+            "toolchain",
+            "link",
+            "system",
+            &format!("{}", fullpath.display()),
+        ])
+        .await
+        .is_ok();
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"system\"").unwrap();
+    cx.config.expect(&["rustc", "--version"]).await.is_ok();
+}
+
+#[tokio::test]
+async fn file_override_with_target_info() {
+    // Target info is not portable between machines, so we reject toolchain
+    // files that include it.
+    let cx = CliTestContext::new(Scenario::None).await;
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(
+        &toolchain_file,
+        "[toolchain]\nchannel = \"nightly-x86_64-unknown-linux-gnu\"",
+    )
+    .unwrap();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .remove_redactions(["[HOST_TUPLE]"])
+        .with_stderr(snapbox::str![[r#"
+...
+error: target tuple in channel name 'nightly-x86_64-unknown-linux-gnu'
+...
+"#]])
+        .is_err();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn non_utf8_arg() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect_with_env(
+            [
+                OsStr::new("rustc"),
+                OsStr::new("--echo-args"),
+                OsStr::new("echoed non-utf8 arg:"),
+                OsStr::from_bytes(b"\xc3\x28"),
+            ],
+            [("RUST_BACKTRACE", "1")],
+        )
+        .await
+        .with_stderr(snapbox::str![[r#"
+echoed non-utf8 arg:
+...
+"#]]);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn non_utf8_arg() {
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt};
+
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect_with_env(
+            [
+                OsString::from("rustc"),
+                OsString::from("--echo-args"),
+                OsString::from("echoed non-utf8 arg:"),
+                OsString::from_wide(&[0xd801, 0xd801]),
+            ],
+            [("RUST_BACKTRACE", "1")],
+        )
+        .await
+        .with_stderr(snapbox::str![[r#"
+echoed non-utf8 arg:
+...
+"#]]);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn non_utf8_toolchain() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect_with_env(
+            [OsStr::new("rustc"), OsStr::from_bytes(b"+\xc3\x28")],
+            [("RUST_BACKTRACE", "1")],
+        )
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: invalid toolchain name '�('
+...
+"#]]);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn non_utf8_toolchain() {
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt};
+
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    cx.config.pin("nightly");
+    cx.config
+        .expect_with_env(
+            [
+                OsString::from("rustc"),
+                OsString::from_wide(&[u16::from(b'+'), 0xd801, 0xd801]),
+            ],
+            [("RUST_BACKTRACE", "1")],
+        )
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: invalid toolchain name '��'
+...
+"#]]);
+}
+
+#[tokio::test]
+async fn check_host_goes_away() {
+    let mut cx = CliTestContext::new(Scenario::None).await;
+
+    {
+        let cx = cx.with_dist_dir(Scenario::HostGoesMissingBefore);
+        cx.config
+            .expect(["rustover", "toolchain", "install", "nightly"])
+            .await
+            .is_ok();
+        cx.config.pin("nightly");
+    }
+
+    let cx = cx.with_dist_dir(Scenario::HostGoesMissingAfter);
+    cx.config
+        .expect(&["rustover", "update", "nightly"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+info: skipping nightly with unsupported host: host tuple '[HOST_TUPLE]' not found in channel manifest
+help: this could mean that it has been demoted and no longer has a host toolchain
+help: see <https://doc.rust-lang.org/nightly/rustc/platform-support.html> for available targets
+...
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn deny_incompatible_toolchain_install() {
+    let cx = CliTestContext::new(Scenario::MultiHost).await;
+    let arch = MULTI_ARCH1;
+    cx.config
+        .expect(["rustover", "toolchain", "install", &format!("nightly-{arch}")])
+        .await
+        .extend_redactions([("[ARCH]", arch)])
+        .with_stderr(snapbox::str![[r#"
+error: toolchain 'nightly-[ARCH]' may not be able to run on this system
+note: to build software for that platform, try `rustover target add [ARCH]` instead
+note: add the `--force-non-host` flag to install the toolchain anyway
+
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn dont_warn_on_partial_build() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    let arch = this_host_tuple().split_once('-').unwrap().0.to_owned();
+    cx.config
+        .expect(["rustover", "toolchain", "install", &format!("nightly-{arch}")])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+info: syncing channel updates for nightly-[HOST_TUPLE]
+...
+"#]])
+        .is_ok()
+        .without_stderr(&format!(
+            "toolchain 'nightly-{arch}' may not be able to run on this system."
+        ));
+}
+
+/// Checks that `rust-toolchain.toml` files are considered
+#[tokio::test]
+async fn rust_toolchain_toml() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: rustover could not choose a version of rustc to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+...
+"#]])
+        .is_err();
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"nightly\"").unwrap();
+    cx.config
+        .expect(["rustover", "toolchain", "install"])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn rust_toolchain_toml_default_channel_is_a_custom_toolchain() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+
+    let toolchain_file = cx.config.current_dir().join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, "[toolchain]\nchannel = \"default\"").unwrap();
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+...
+error: custom toolchain 'default' specified in override file '[..]/rust-toolchain.toml' is not installed
+...
+"#]])
+        .is_err();
+}
+
+/// A bare channel name is not a valid `rust-toolchain.toml`.
+#[tokio::test]
+async fn only_toml_in_rust_toolchain_toml() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+    raw::write_file(&toolchain_file, "nightly").unwrap();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .extend_redactions([("[CWD]", &cwd)])
+        .with_stderr(snapbox::str![[r#"
+...
+error: could not parse override file: '[CWD]/rust-toolchain.toml'[..]
+...
+"#]])
+        .is_err();
+}
+
+/// A plain `rust-toolchain` file is not a pin, even next to a directory that has a default.
+#[tokio::test]
+async fn plain_rust_toolchain_file_is_ignored() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+    let cwd = cx.config.current_dir();
+    raw::write_file(&cwd.join("rust-toolchain"), "nightly").unwrap();
+
+    cx.config
+        .expect(["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.1.0 (hash-stable-1.1.0)
+
+"#]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn custom_toolchain_with_components_toolchains_profile_does_not_err() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+
+    let cwd = cx.config.current_dir();
+    let toolchain_file = cwd.join("rust-toolchain.toml");
+
+    // install a toolchain so we can make a custom toolchain that links to it
+    cx.config
+        .expect(&[
+            "rustover",
+            "toolchain",
+            "install",
+            "nightly",
+            "--profile=minimal",
+            "--component=cargo",
+        ])
+        .await
+        .with_stderr(snapbox::str![[r#"
+info: syncing channel updates for nightly-[HOST_TUPLE]
+info: latest update on 2015-01-02 for version 1.3.0 (hash-nightly-2)
+info: downloading 2 components
+
+"#]])
+        .is_ok();
+    cx.config
+        .expect(["rustover", "+nightly", "component", "list", "--installed"])
+        .await
+        .is_ok()
+        .with_stdout(snapbox::str![[r#"
+cargo-[HOST_TUPLE]
+rustc-[HOST_TUPLE]
+
+"#]]);
+
+    // link the toolchain
+    let toolchains = cx.config.rustoverdir.join("toolchains");
+    raw::symlink_dir(
+        &toolchains.join(format!("nightly-{}", this_host_tuple())),
+        &toolchains.join("my-custom"),
+    )
+    .expect("failed to symlink");
+
+    raw::write_file(
+        &toolchain_file,
+        r#"
+[toolchain]
+channel = "my-custom"
+components = ["rustc-dev"]
+targets = ["x86_64-unknown-linux-gnu"]
+profile = "minimal"
+"#,
+    )
+    .unwrap();
+
+    cx.config
+        .expect(&["rustover", "show", "active-toolchain"])
+        .await
+        .extend_redactions([("[CWD]", &cwd)])
+        .with_stdout(snapbox::str![[r#"
+my-custom (overridden by '[CWD]/rust-toolchain.toml')
+
+"#]])
+        .is_ok();
+
+    cx.config
+        .expect(&["rustc", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+
+    cx.config
+        .expect(&["cargo", "--version"])
+        .await
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
+
+"#]])
+        .is_ok();
+}
+
+// Issue #4251
+#[tokio::test]
+async fn show_custom_toolchain() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    let stable_path = cx
+        .config
+        .rustoverdir
+        .join("toolchains")
+        .join(format!("stable-{}", this_host_tuple()));
+    cx.config
+        .expect([
+            "rustover",
+            "toolchain",
+            "link",
+            "stuff",
+            &stable_path.to_string_lossy(),
+        ])
+        .await
+        .is_ok();
+    cx.config
+        .expect(["rustover", "+stuff", "show"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+stuff
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn show_custom_toolchain_without_components_file() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    let stable_path = cx
+        .config
+        .rustoverdir
+        .join("toolchains")
+        .join(format!("stable-{}", this_host_tuple()));
+    cx.config
+        .expect([
+            "rustover",
+            "toolchain",
+            "link",
+            "stuff",
+            &stable_path.to_string_lossy(),
+        ])
+        .await
+        .is_ok();
+
+    let components_file = stable_path.join("lib").join("rustlib").join("components");
+    fs::remove_file(&components_file).unwrap();
+    cx.config
+        .expect(["rustover", "+stuff", "show"])
+        .await
+        .extend_redactions([("[RUSTOVER_DIR]", cx.config.rustoverdir.to_string())])
+        .with_stdout(snapbox::str![[r#"
+stuff
+
+"#]])
+        .with_stderr(snapbox::str![[""]])
+        .is_ok();
+}
+
+#[tokio::test]
+async fn missing_manifest_shows_reinstall_help() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let manifest_path = nightly_manifest_path(&cx);
+
+    fs::remove_file(&manifest_path).unwrap();
+
+    cx.config
+        .expect(["rustover", "+nightly", "component", "list"])
+        .await
+        .with_stderr(snapbox::str![[r#"
+error: missing manifest in toolchain 'nightly-[HOST_TUPLE]'
+help: this may happen if the toolchain installation was interrupted
+help: try reinstalling or updating the toolchain
+
+"#]])
+        .is_err();
+}
+
+#[tokio::test]
+async fn reinstall_restores_missing_manifest() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let manifest_path = nightly_manifest_path(&cx);
+
+    fs::remove_file(&manifest_path).unwrap();
+
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    assert!(manifest_path.exists());
+}
+
+#[tokio::test]
+async fn update_all_restores_missing_manifest() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+
+    cx.config
+        .expect(["rustover", "toolchain", "install", "nightly"])
+        .await
+        .is_ok();
+
+    let manifest_path = nightly_manifest_path(&cx);
+    fs::remove_file(&manifest_path).unwrap();
+
+    cx.config.expect(["rustover", "update"]).await.is_ok();
+
+    assert!(manifest_path.exists());
+}
+
+fn nightly_manifest_path(cx: &CliTestContext) -> PathBuf {
+    cx.config
+        .rustoverdir
+        .join("toolchains")
+        .join(format!("nightly-{}", this_host_tuple()))
+        .join("lib")
+        .join("rustlib")
+        .join("multirust-channel-manifest.toml")
+}
+
+#[tokio::test]
+async fn pin_env_plus_override() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+
+    let mut toml_redactions = snapbox::Redactions::new();
+    toml_redactions
+        .insert("[HOST_TUPLE]", this_host_tuple())
+        .unwrap();
+    let toml_assert = snapbox::Assert::new()
+        .action_env(snapbox::assert::DEFAULT_ACTION_ENV)
+        .redact_with(toml_redactions);
+
+    cx.config
+        .expect(["rustover", "toolchain", "install", "beta"])
+        .await
+        .is_ok();
+
+    cx.config
+        .expect(["rustover", "+beta", "toolchain", "pin"])
+        .await
+        .is_ok();
+
+    let toolchain_file = &cx.config.current_dir().join("rust-toolchain.toml");
+    toml_assert.eq(
+        fs::read_to_string(toolchain_file).unwrap(),
+        snapbox::str![[r#"
+...
+[toolchain]
+channel = "beta"
+
+"#]],
+    );
+
+    fs::remove_file(toolchain_file).unwrap();
+    cx.config
+        .expect(["rustover", "+beta", "toolchain", "pin", "--qualified"])
+        .await
+        .is_ok();
+    toml_assert.eq(
+        fs::read_to_string(toolchain_file).unwrap(),
+        snapbox::str![[r#"
+...
+[toolchain]
+channel = "beta-[HOST_TUPLE]"
+
+"#]],
+    );
+}
+
+#[tokio::test]
+async fn pin_invalid_active_toolchain() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+
+    cx.config
+        .expect(["rustover", "toolchain", "pin"])
+        .await
+        .is_err()
+        .with_stderr(snapbox::str![[r#"
+error: no toolchain is selected to pin
+
+"#]]);
+
+    cx.config
+        .expect_with_env(
+            ["rustover", "toolchain", "pin"],
+            [("RUSTOVER_TOOLCHAIN", "none")],
+        )
+        .await
+        .is_err()
+        .with_stderr(snapbox::str![[r#"
+error: no toolchain is selected to pin
+
+"#]]);
+}
+
+#[tokio::test]
+async fn pin_existing_toolchain_toml() {
+    let cx = CliTestContext::new(Scenario::SimpleV2).await;
+
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+
+    let toolchain_file = &cx.config.current_dir().join("rust-toolchain.toml");
+    fs::write(toolchain_file, r#"toolchain.channel = "beta""#).unwrap();
+
+    cx.config
+        .expect(["rustover", "toolchain", "pin"])
+        .await
+        .is_err()
+        .with_stderr(snapbox::str![[r#"
+error: found existing override file at 'rust-toolchain.toml', refusing to overwrite
+
+"#]]);
+
+    fs::remove_file(toolchain_file).unwrap();
+    cx.config
+        .expect(["rustover", "+stable", "toolchain", "pin"])
+        .await
+        .is_ok()
+        .with_stderr(snapbox::str![[r#""#]]);
+
+    snapbox::assert_data_eq!(
+        fs::read_to_string(toolchain_file).unwrap(),
+        snapbox::str![[r#"
+...
+[toolchain]
+channel = "stable"
+
+"#]],
+    );
+}

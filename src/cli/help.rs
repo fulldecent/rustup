@@ -1,27 +1,25 @@
 use anstyle::Style;
-use clap_cargo::style::{HEADER, LITERAL, PLACEHOLDER};
 
-pub(crate) fn rustup_help() -> String {
+use super::style::{HEADER, LITERAL, PLACEHOLDER};
+
+pub(crate) fn rustover_help() -> String {
     format!(
         r"{HEADER}Discussion:{HEADER:#}
-  Rustup installs The Rust Programming Language from the official
+  Rustover installs The Rust Programming Language from the official
   release channels, enabling you to easily switch between stable,
   beta, and nightly compilers and keep them updated. It makes
   cross-compiling simpler with binary builds of the standard library
   for common platforms.
 
-  If you are new to Rust consider running `rustup doc --book` to
-  learn Rust.
-
 {HEADER}Common commands:{HEADER:#}
 
-  Update Rust toolchains and rustup
+  Update installed Rust toolchains
 
-    {LITERAL}$ rustup update{LITERAL:#}
+    {LITERAL}$ rustover update{LITERAL:#}
     
   Install the current stable release of Rust for your host platform
 
-    {LITERAL}$ rustup toolchain install stable{LITERAL:#}
+    {LITERAL}$ rustover toolchain install stable{LITERAL:#}
   "
     )
 }
@@ -29,13 +27,14 @@ pub(crate) fn rustup_help() -> String {
 pub(crate) fn show_help() -> String {
     format!(
         r"{HEADER}Discussion:{HEADER:#}
-  Shows the name of the active toolchain and the version of `rustc`.
+  Prints the toolchain selected for the current directory.
 
-  If the active toolchain has installed support for additional
-  compilation targets, then they are listed as well.
+  The toolchain is the +toolchain argument on this command, if one
+  was given. Otherwise it is the nearest rust-toolchain.toml, found
+  by walking from the current directory toward the filesystem root.
+  If neither is present, the command exits with an error.
 
-  If there are multiple toolchains installed then all installed
-  toolchains are listed as well."
+  `rustover resolve` is another name for this command."
     )
 }
 
@@ -56,38 +55,22 @@ pub(crate) fn update_help() -> String {
     format!(
         r"{HEADER}Discussion:{HEADER:#}
   With no toolchain specified, the `update` command updates each of
-  the installed toolchains from the official release channels, then
-  updates rustup itself.
+  the installed toolchains from the official release channels.
 
   If given a toolchain argument then `update` updates that
-  toolchain, the same as `rustup toolchain install`.
+  toolchain, the same as `rustover toolchain install`.
 
 {TOOLCHAIN_INSTALL_HINT}"
-    )
-}
-
-pub(crate) fn install_help() -> String {
-    format!(
-        r"{HEADER}Discussion:{HEADER:#}
-  The 'install' command is an alias for 'rustup toolchain install'."
-    )
-}
-
-pub(crate) fn default_help() -> String {
-    format!(
-        r"{HEADER}Discussion:{HEADER:#}
-  Sets the default toolchain to the one specified. If the toolchain
-  is not already installed then it is installed first."
     )
 }
 
 pub(crate) fn toolchain_help() -> String {
     format!(
         r"{HEADER}Discussion:{HEADER:#}
-  Many `rustup` commands deal with *toolchains*, a single
-  installation of the Rust compiler. `rustup` supports multiple
+  Many `rustover` commands deal with *toolchains*, a single
+  installation of the Rust compiler. `rustover` supports multiple
   types of toolchains. The most basic track the official release
-  channels: 'stable', 'beta' and 'nightly'; but `rustup` can also
+  channels: 'stable', 'beta' and 'nightly'; but `rustover` can also
   install specific toolchains from the official archives, toolchains for
   alternate host platforms, and from local builds ('custom toolchains').
 
@@ -111,21 +94,16 @@ pub(crate) fn toolchain_help() -> String {
   for installing a 32-bit compiler on a 64-bit platform, or for
   installing the [MSVC-based toolchain] on Windows. For example:
 
-    {LITERAL}$ rustup toolchain install stable-x86_64-pc-windows-msvc{LITERAL:#}
+    {LITERAL}$ rustover toolchain install stable-x86_64-pc-windows-msvc{LITERAL:#}
 
   For convenience, omitted elements of the target tuple will be
   inferred, so the above could be written:
 
-    {LITERAL}$ rustup toolchain install stable-msvc{LITERAL:#}
+    {LITERAL}$ rustover toolchain install stable-msvc{LITERAL:#}
 
-  The `rustup default` command may be used to both install and set
-  the desired toolchain as default in a single command:
-
-    {LITERAL}$ rustup default stable-msvc{LITERAL:#}
-
-  rustup can also manage symlinked local toolchain builds, which are
+  rustover can also manage symlinked local toolchain builds, which are
   often used for developing Rust itself. For more information see
-  `rustup toolchain help link`."
+  `rustover toolchain help link`."
     )
 }
 
@@ -153,66 +131,34 @@ pub(crate) fn toolchain_link_help() -> String {
   the build directory. After building, you can test out different
   compiler versions as follows:
 
-    {LITERAL}$ rustup toolchain link latest-stage1 build/x86_64-unknown-linux-gnu/stage1{LITERAL:#}
-    {LITERAL}$ rustup override set latest-stage1{LITERAL:#}
+    {LITERAL}$ rustover toolchain link latest-stage1 build/x86_64-unknown-linux-gnu/stage1{LITERAL:#}
+
+  Then name that toolchain in `rust-toolchain.toml`:
+
+    {LITERAL}[toolchain]{LITERAL:#}
+    {LITERAL}channel = 'latest-stage1'{LITERAL:#}
 
   If you now compile a crate in the current directory, the custom
   toolchain 'latest-stage1' will be used."
     )
 }
 
-pub(crate) fn override_help() -> String {
-    format!(
-        r"{HEADER}Discussion:{HEADER:#}
-  Overrides configure Rustup to use a specific toolchain when
-  running in a specific directory.
-
-  Directories can be assigned their own Rust toolchain with `rustup
-  override`. When a directory has an override then any time `rustc`
-  or `cargo` is run inside that directory, or one of its child
-  directories, the override toolchain will be invoked.
-
-  To pin to a specific nightly:
-
-    {LITERAL}$ rustup override set nightly-2014-12-18{LITERAL:#}
-
-  Or a specific stable release:
-
-    {LITERAL}$ rustup override set 1.0.0{LITERAL:#}
-
-  To see the active toolchain use `rustup show`. To remove the
-  override and use the default toolchain again, `rustup override
-  unset`."
-    )
-}
-
-pub(crate) fn override_unset_help() -> String {
-    format!(
-        r"{HEADER}Discussion:{HEADER:#}
-  If `--path` argument is present, removes the override toolchain
-  for the specified directory. If `--nonexistent` argument is
-  present, removes the override toolchain for all nonexistent
-  directories. Otherwise, removes the override toolchain for the
-  current directory."
-    )
-}
-
 pub(crate) fn run_help() -> String {
     format!(
         r"{HEADER}Discussion:{HEADER:#}
-  Configures an environment to use the given toolchain and then runs
-  the specified program. The command may be any program, not just
-  rustc or cargo. This can be used for testing arbitrary toolchains
-  without setting an override.
+  Runs the given program with the toolchain's bin directory and
+  library path set. The command may be any program, not just rustc
+  or cargo.
 
-  Commands explicitly proxied by `rustup` (such as `rustc` and
-  `cargo`) also have a shorthand for this available. The toolchain
-  can be set by using `+toolchain` as the first argument. These are
-  equivalent:
+  The toolchain is the +toolchain argument on this command, if one
+  was given. Otherwise it is the nearest rust-toolchain.toml, found
+  by walking from the current directory toward the filesystem root.
+  If neither is present, the command exits with an error. A missing
+  channel from that selection is installed.
 
-    {LITERAL}$ cargo +nightly build{LITERAL:#}
+    {LITERAL}$ rustover +nightly run cargo build{LITERAL:#}
 
-    {LITERAL}$ rustup run --install nightly cargo build{LITERAL:#}"
+    {LITERAL}$ rustover run cargo build{LITERAL:#}"
     )
 }
 
@@ -222,21 +168,6 @@ pub(crate) fn check_help() -> String {
   {LITERAL}0{LITERAL:#}   Everything is up to date.
   {LITERAL}100{LITERAL:#} At least one update is available.
   {LITERAL}1{LITERAL:#}   An error occurred."
-    )
-}
-
-pub(crate) fn doc_help() -> String {
-    format!(
-        r"{HEADER}Discussion:{HEADER:#}
-  Opens the documentation for the currently active toolchain with
-  the default browser.
-
-  By default, it opens the documentation index. Use the various
-  flags to open specific pieces of documentation.
-
-  If your browser is sandboxed (e.g. installed via Snap or Flatpak) it
-  may be unable to open `file://` URLs under `~/.rustup`. Pass `--serve`
-  to serve the documentation over a local HTTP server instead."
     )
 }
 
@@ -261,7 +192,7 @@ pub(crate) fn completions_help() -> String {
   Run the command:
 
     {LITERAL}$ mkdir -p ~/.local/share/bash-completion/completions{LITERAL:#}
-    {LITERAL}$ rustup completions bash > ~/.local/share/bash-completion/completions/rustup{LITERAL:#}
+    {LITERAL}$ rustover completions bash > ~/.local/share/bash-completion/completions/rustover{LITERAL:#}
 
   This installs the completion script. You may have to log out and
   log back in to your shell session for the changes to take effect.
@@ -272,7 +203,7 @@ pub(crate) fn completions_help() -> String {
   With the `bash-completion` brew formula installed, run the command:
 
     {LITERAL}$ mkdir -p $(brew --prefix)/etc/bash_completion.d{LITERAL:#}
-    {LITERAL}$ rustup completions bash > $(brew --prefix)/etc/bash_completion.d/rustup.bash-completion{LITERAL:#}
+    {LITERAL}$ rustover completions bash > $(brew --prefix)/etc/bash_completion.d/rustover.bash-completion{LITERAL:#}
 
   {SUBHEADER}Fish:{SUBHEADER:#}
 
@@ -280,7 +211,7 @@ pub(crate) fn completions_help() -> String {
   `$HOME/.config/fish/completions`. Run the command:
 
     {LITERAL}$ mkdir -p ~/.config/fish/completions{LITERAL:#}
-    {LITERAL}$ rustup completions fish > ~/.config/fish/completions/rustup.fish{LITERAL:#}
+    {LITERAL}$ rustover completions fish > ~/.config/fish/completions/rustover.fish{LITERAL:#}
 
   This installs the completion script. You may have to log out and
   log back in to your shell session for the changes to take effect.
@@ -311,7 +242,7 @@ pub(crate) fn completions_help() -> String {
   Now you can install the completions script using the following
   command:
 
-    {LITERAL}$ rustup completions zsh > ~/.zfunc/_rustup{LITERAL:#}
+    {LITERAL}$ rustover completions zsh > ~/.zfunc/_rustover{LITERAL:#}
 
   You must then either log out and log back in, or simply run
 
@@ -349,61 +280,43 @@ pub(crate) fn completions_help() -> String {
   into a separate file and source it inside our profile. To save the
   completions into our profile simply use
 
-    {LITERAL}PS C:\> rustup completions powershell >> ${{env:USERPROFILE}}\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1{LITERAL:#}
+    {LITERAL}PS C:\> rustover completions powershell >> ${{env:USERPROFILE}}\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1{LITERAL:#}
 
   {SUBHEADER}Cargo:{SUBHEADER:#}
 
-  Rustup can also generate a completion script for `cargo`. The script output
-  by `rustup` will source the completion script distributed with your default
+  Rustover can also generate a completion script for `cargo`. The script output
+  by `rustover` will source the completion script distributed with your default
   toolchain. Not all shells are currently supported. Here are examples for
   the currently supported shells.
 
   {SUBHEADER}Bash:{SUBHEADER:#}
 
-    {LITERAL}$ rustup completions bash cargo >> ~/.local/share/bash-completion/completions/cargo{LITERAL:#}
+    {LITERAL}$ rustover completions bash cargo >> ~/.local/share/bash-completion/completions/cargo{LITERAL:#}
 
   {SUBHEADER}Zsh:{SUBHEADER:#}
 
-    {LITERAL}$ rustup completions zsh cargo > ~/.zfunc/_cargo{LITERAL:#}"
+    {LITERAL}$ rustover completions zsh cargo > ~/.zfunc/_cargo{LITERAL:#}"
     )
 }
 
 pub(crate) fn official_toolchain_arg_help() -> &'static str {
     "Toolchain name, such as 'stable', 'nightly', \
-                                       or '1.8.0'. For more information see `rustup \
+                                       or '1.8.0'. For more information see `rustover \
                                        help toolchain`"
-}
-pub(crate) fn resolvable_local_toolchain_arg_help() -> &'static str {
-    "Toolchain name, such as 'stable', 'nightly', \
-                                       '1.8.0', or a custom toolchain name, or an absolute path. For more \
-                                       information see `rustup help toolchain`"
 }
 pub(crate) fn resolvable_toolchain_arg_help() -> &'static str {
     "Toolchain name, such as 'stable', 'nightly', \
-                                       '1.8.0', or a custom toolchain name. For more information see `rustup \
+                                       '1.8.0', or a custom toolchain name. For more information see `rustover \
                                        help toolchain`"
 }
-pub(crate) fn maybe_resolvable_toolchain_arg_help() -> &'static str {
-    "'none', a toolchain name, such as 'stable', 'nightly', \
-                                       '1.8.0', or a custom toolchain name. For more information see `rustup \
-                                       help toolchain`"
-}
-
-pub(crate) fn topic_arg_help() -> &'static str {
-    "Topic such as 'core', 'fn', 'usize', 'eprintln!', \
-                                   'core::arch', 'alloc::format!', 'std::fs', \
-                                   'std::fs::read_dir', 'std::io::Bytes', \
-                                   'std::iter::Sum', 'std::io::error::Result' etc..."
-}
-
 const SUBHEADER: Style = Style::new().bold();
 
 const TOOLCHAIN_INSTALL_HINT: &str =
     "  Some environment variables allow you to customize certain parameters
   in toolchain installation, including:
 
-  - `RUSTUP_CONCURRENT_DOWNLOADS`: the number of concurrent downloads.
-  - `RUSTUP_DOWNLOAD_TIMEOUT`: the download timeout in seconds.
+  - `RUSTOVER_CONCURRENT_DOWNLOADS`: the number of concurrent downloads.
+  - `RUSTOVER_DOWNLOAD_TIMEOUT`: the download timeout in seconds.
 
   See <https://rust-lang.github.io/rustup/devel/environment-variables.html>
   for more info.";

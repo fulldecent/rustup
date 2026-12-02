@@ -23,7 +23,8 @@ use crate::{
     toolchain::{Toolchain, ToolchainName, ToolchainPath},
 };
 
-pub(crate) const DEFAULT_STABLE_HINT: &str = "help: run 'rustup default stable' to download the latest stable release of Rust and set it as your default toolchain.";
+pub(crate) const NO_TOOLCHAIN_HINT: &str =
+    "help: pass a +toolchain argument, or add a rust-toolchain.toml file.";
 
 #[derive(Debug, Clone)]
 pub enum TargetSuggestion {
@@ -75,7 +76,7 @@ impl fmt::Display for TargetSuggestion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Toolchain { name, target } => {
-                write!(f, "\nhelp: try `rustup +{name} target remove {target}`")
+                write!(f, "\nhelp: try `rustover +{name} target remove {target}`")
             }
             Self::Component(name) => write!(f, "\nhelp: did you mean '{name}'?"),
         }
@@ -135,7 +136,7 @@ impl fmt::Display for ComponentSuggestion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Toolchain { name, component } => {
-                write!(f, "try `rustup +{name} component remove {component}`")
+                write!(f, "try `rustover +{name} component remove {component}`")
             }
             Self::Component(name) => write!(f, "did you mean '{name}'?"),
         }
@@ -221,7 +222,7 @@ pub struct UnknownComponentInfo {
 }
 
 #[derive(ThisError, Debug)]
-pub enum RustupError {
+pub enum RustoverError {
     #[error("partially downloaded file may have been damaged and was removed, please try again")]
     BrokenPartialFile,
     #[error("partially downloaded file was kept for resumption, please try again")]
@@ -292,7 +293,7 @@ pub enum RustupError {
     RunningCommand { name: OsString },
     #[error(
         "toolchain '{toolchain}' may not be able to run on this system\n\
-        note: to build software for that platform, try `rustup target add {target_tuple}` instead\n\
+        note: to build software for that platform, try `rustover target add {target_tuple}` instead\n\
         note: add the `--force-non-host` flag to install the toolchain anyway"
     )]
     ToolchainIncompatible {
@@ -307,7 +308,7 @@ pub enum RustupError {
             ToolchainName::Channel(t) => {
                 let t = if *is_active { "" } else { &format!(" {t}") };
                 Cow::Owned(format!(
-                    "\nhelp: run `rustup toolchain install{t}` to install it",
+                    "\nhelp: run `rustover toolchain install{t}` to install it",
                 ))
             }
             ToolchainName::Custom(t) => maybe_suggest_toolchain(t),
@@ -320,8 +321,8 @@ pub enum RustupError {
     #[error("path '{0}' not found")]
     PathToolchainNotInstalled(ToolchainPath),
     #[error(
-        "rustup could not choose a version of {0} to run, because one wasn't specified explicitly, and no default is configured.\n{hint}",
-        hint = DEFAULT_STABLE_HINT
+        "rustover could not choose a version of {0} to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.\n{hint}",
+        hint = NO_TOOLCHAIN_HINT
     )]
     ToolchainNotSelected(String),
     #[error("{}", unknown_components_msg(.desc, .components))]
@@ -355,8 +356,8 @@ pub enum RustupError {
         suggestion: Option<TargetSuggestion>,
     },
     #[error(
-        "rustup executable proxies don't seem to work\n\
-        help: this might be a bug in rustup, please open a new issue here:\n\
+        "rustover executable proxies don't seem to work\n\
+        help: this might be a bug in rustover, please open a new issue here:\n\
         help: https://github.com/rust-lang/rustup/issues/new"
     )]
     BrokenProxy,

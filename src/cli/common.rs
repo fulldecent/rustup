@@ -5,13 +5,12 @@ use std::{
     fmt::Display,
     fs,
     io::{BufRead, Write},
-    path::Path,
     sync::LazyLock,
 };
 
 use anstyle::Style;
 use anyhow::{Context, anyhow};
-use clap_cargo::style::{CONTEXT, ERROR, UPDATE_ADDED, UPDATE_UNCHANGED, UPDATE_UPGRADED};
+use super::style::{CONTEXT, ERROR, UPDATE_ADDED, UPDATE_UNCHANGED, UPDATE_UPGRADED};
 use futures_util::future::join_all;
 use git_testament::{git_testament, render_testament};
 use tracing::{error, info, warn};
@@ -20,16 +19,16 @@ use tracing_subscriber::{EnvFilter, Registry, reload::Handle};
 use crate::{
     config::Cfg,
     dist::{ChannelToolchainName, DistOptions, TargetTuple},
-    errors::RustupError,
+    errors::RustoverError,
     install::{InstallMethod, UpdateStatus},
     process::Process,
     toolchain::{Toolchain, ToolchainName, ToolchainNameOrPath},
-    utils::{self, ExitCode},
+    utils::ExitCode,
 };
 
 pub(crate) const WARN_COMPLETE_PROFILE: &str = "\
 downloading with the `complete` profile is deprecated
-help: consider switching to the `default` profile with `rustup set profile default`";
+help: consider switching to the `default` profile with `rustover set profile default`";
 
 pub(crate) fn confirm(question: &str, default: bool, process: &Process) -> anyhow::Result<bool> {
     write!(process.stdout().lock(), "{question} ")?;
@@ -100,6 +99,7 @@ pub(crate) fn question_str(
     }
 }
 
+#[cfg(windows)]
 pub(crate) fn question_bool(
     question: &str,
     default: bool,
@@ -145,14 +145,12 @@ pub(crate) fn show_channel_update(
 }
 
 pub(crate) enum PackageUpdate {
-    Rustup,
     Toolchain(ChannelToolchainName),
 }
 
 impl Display for PackageUpdate {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Rustup => write!(f, "rustup"),
             Self::Toolchain(t) => write!(f, "{t}"),
         }
     }
@@ -171,19 +169,6 @@ fn show_channel_updates(
         };
 
         let (previous_version, version) = match &pkg {
-            PackageUpdate::Rustup => {
-                let previous_version: Option<String> = match result {
-                    Ok(UpdateStatus::Installed) | Ok(UpdateStatus::Unchanged) | Err(_) => None,
-                    _ => Some(env!("CARGO_PKG_VERSION").into()),
-                };
-                let version = match result {
-                    Err(_) | Ok(UpdateStatus::Installed) | Ok(UpdateStatus::Unchanged) => {
-                        env!("CARGO_PKG_VERSION").into()
-                    }
-                    Ok(UpdateStatus::Updated(v)) => v,
-                };
-                (previous_version, version)
-            }
             PackageUpdate::Toolchain(name) => {
                 // this is a bit strange: we don't supply the version we
                 // presumably had (for Installed and Unchanged), so we query it
@@ -326,7 +311,6 @@ pub(crate) async fn list_toolchains(
     if toolchains.is_empty() {
         info!("no installed toolchains");
     } else {
-        let default_toolchain_name = cfg.get_default()?;
         let active_toolchain_name: Option<ToolchainName> =
             if let Ok(Some((ToolchainNameOrPath::Named(toolchain), _source))) =
                 cfg.maybe_ensure_active_toolchain(None).await
@@ -338,13 +322,11 @@ pub(crate) async fn list_toolchains(
 
         toolchains.sort();
         for toolchain in toolchains {
-            let is_default_toolchain = default_toolchain_name.as_ref() == Some(&toolchain);
             let is_active_toolchain = active_toolchain_name.as_ref() == Some(&toolchain);
 
             print_toolchain(
                 cfg,
                 &toolchain.to_string(),
-                is_default_toolchain,
                 is_active_toolchain,
                 verbose,
                 quiet,
@@ -356,7 +338,6 @@ pub(crate) async fn list_toolchains(
     fn print_toolchain(
         cfg: &Cfg<'_>,
         toolchain: &str,
-        is_default: bool,
         is_active: bool,
         verbose: bool,
         quiet: bool,
@@ -366,12 +347,7 @@ pub(crate) async fn list_toolchains(
             return Ok(());
         }
 
-        let status_str = match (is_default, is_active) {
-            (true, true) => " (active, default)",
-            (true, false) => " (default)",
-            (false, true) => " (active)",
-            (false, false) => "",
-        };
+        let status_str = if is_active { " (active)" } else { "" };
 
         let toolchain_path = cfg.toolchains_dir.join(toolchain);
         let toolchain_meta = fs::symlink_metadata(&toolchain_path)?;
@@ -395,37 +371,6 @@ pub(crate) async fn list_toolchains(
     Ok(ExitCode::SUCCESS)
 }
 
-pub(crate) fn list_overrides(cfg: &Cfg<'_>) -> anyhow::Result<ExitCode> {
-    let overrides = cfg.settings_file.with(|s| Ok(s.overrides.clone()))?;
-
-    if overrides.is_empty() {
-        writeln!(cfg.process.stdout().lock(), "no overrides")?;
-    } else {
-        let mut any_not_exist = false;
-        for (k, v) in overrides {
-            let dir_exists = Path::new(&k).is_dir();
-            if !dir_exists {
-                any_not_exist = true;
-            }
-            writeln!(
-                cfg.process.stdout().lock(),
-                "{:<40}\t{:<20}",
-                utils::format_path_for_display(&k)
-                    + if dir_exists { "" } else { " (not a directory)" },
-                v
-            )?
-        }
-        if any_not_exist {
-            writeln!(cfg.process.stdout().lock())?;
-            info!(
-                "you may remove overrides for non-existent directories with
-`rustup override unset --nonexistent`"
-            );
-        }
-    }
-    Ok(ExitCode::SUCCESS)
-}
-
 git_testament!(TESTAMENT);
 
 pub(crate) fn version() -> &'static str {
@@ -440,7 +385,7 @@ pub(crate) fn dump_testament(process: &Process) -> anyhow::Result<ExitCode> {
     use git_testament::GitModification::*;
     writeln!(
         process.stdout().lock(),
-        "Rustup version renders as: {}",
+        "Rustover version renders as: {}",
         version()
     )?;
     writeln!(
@@ -490,7 +435,7 @@ pub(crate) fn dump_testament(process: &Process) -> anyhow::Result<ExitCode> {
 }
 
 fn show_backtrace(process: &Process) -> bool {
-    if let Ok(true) = process.var("RUSTUP_NO_BACKTRACE").map(|s| s == "1") {
+    if let Ok(true) = process.var("RUSTOVER_NO_BACKTRACE").map(|s| s == "1") {
         return false;
     }
 
@@ -520,23 +465,6 @@ pub fn report_error(e: &anyhow::Error, process: &Process) {
     }
 }
 
-pub(crate) fn ignorable_error(
-    error: &'static str,
-    no_prompt: bool,
-    process: &Process,
-) -> anyhow::Result<()> {
-    let error = anyhow!(error);
-    report_error(&error, process);
-    if no_prompt {
-        warn!("continuing (because the -y flag is set and the error is ignorable)");
-        Ok(())
-    } else if confirm("\nContinue? (y/N)", false, process).unwrap_or(false) {
-        Ok(())
-    } else {
-        Err(error)
-    }
-}
-
 /// Returns an error for a toolchain if both conditions are met:
 /// - The toolchain has an incompatible target tuple,
 ///   i.e. it might not be able to run on the host system.
@@ -550,27 +478,27 @@ pub(crate) fn check_non_host_toolchain(
     if force_non_host || host_arch.can_run(target_tuple)? {
         return Ok(());
     }
-    Err(RustupError::ToolchainIncompatible {
+    Err(RustoverError::ToolchainIncompatible {
         toolchain,
         target_tuple: target_tuple.clone(),
     }
     .into())
 }
 
-/// Warns if rustup is running under emulation, such as macOS Rosetta
+/// Warns if rustover is running under emulation, such as macOS Rosetta
 pub(crate) fn warn_if_host_is_emulated(process: &Process) {
-    // In rustup's own CI, we wouldn't want host emulation warnings to mess up the
+    // In rustover's own CI, we wouldn't want host emulation warnings to mess up the
     // end-to-end test results.
-    if process.var("RUSTUP_CI").is_ok() {
+    if process.var("RUSTOVER_CI").is_ok() {
         return;
     }
     if TargetTuple::is_host_emulated() {
         warn!(
-            "Rustup is not running natively. It's running under emulation of {}.",
+            "Rustover is not running natively. It's running under emulation of {}.",
             TargetTuple::from_host_or_build(process)
         );
         warn!(
-            "For best compatibility and performance you should reinstall rustup for your native CPU."
+            "For best compatibility and performance you should reinstall rustover for your native CPU."
         );
     }
 }
@@ -578,7 +506,7 @@ pub(crate) fn warn_if_host_is_emulated(process: &Process) {
 /// Updates the console logger level according to whether `quiet` or `verbose` is set to `true`.
 ///
 /// Does nothing if at least one of the following conditions is met:
-/// - The `RUSTUP_LOG` environment variable is set.
+/// - The `RUSTOVER_LOG` environment variable is set.
 /// - Both `quiet` and `verbose` are set to `true`.
 pub(super) fn update_console_filter(
     process: &Process,
@@ -586,13 +514,13 @@ pub(super) fn update_console_filter(
     quiet: bool,
     verbose: bool,
 ) {
-    if process.var("RUSTUP_LOG").is_ok() {
+    if process.var("RUSTOVER_LOG").is_ok() {
         return;
     }
 
     let maybe_directives = match (quiet, verbose) {
-        (true, _) => Some("rustup=WARN"),
-        (_, true) => Some("rustup=DEBUG"),
+        (true, _) => Some("rustover=WARN"),
+        (_, true) => Some("rustover=DEBUG"),
         (_, _) => None,
     };
 

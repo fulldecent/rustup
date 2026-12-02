@@ -9,6 +9,6 @@
 *~
 /**/target
 /home
-/local-rustup
+/local-rustover
 /snapcraft
 flake.lock

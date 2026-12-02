@@ -1,45 +1,45 @@
 # Developer tips and tricks
 
-## `cargo run-rustup`
+## `cargo run-rustover`
 
-This is the easiest way to build rustup from source and test it against your
-current rustup installation. Compared to `cargo run` which executes
-`rustup-init`, `cargo run-rustup` runs `rustup` directly.
+This is the easiest way to build rustover from source and test it against your
+current rustover installation. Compared to `cargo run` which executes
+`rustover-init`, `cargo run-rustover` runs `rustover` directly.
 
-For example, if you want to run `rustup show`, you may execute:
+For example, if you want to run `rustover show`, you may execute:
 
 ```console
-> cargo run-rustup -- show
+> cargo run-rustover -- show
 ```
 
-## `RUSTUP_FORCE_ARG0`
+## `RUSTOVER_FORCE_ARG0`
 
-Sometimes, you may want to test how rustup behaves when it's invoked with an
-executable name different from `rustup-init` and `rustup`, such as `rustc` or
-`cargo` when testing the proxy mode. In this case, `RUSTUP_FORCE_ARG0` can be
-used to force rustup into thinking it's being invoked with the given name.
-Similar to [`cargo run-rustup`], it directly runs on your existing rustup
+Sometimes, you may want to test how rustover behaves when it's invoked with an
+executable name different from `rustover-init` and `rustover`, such as `rustc` or
+`cargo` when testing the proxy mode. In this case, `RUSTOVER_FORCE_ARG0` can be
+used to force rustover into thinking it's being invoked with the given name.
+Similar to [`cargo run-rustover`], it directly runs on your existing rustover
 installation.
 
 For example, if you want to run `rustc --version`, you may execute:
 
 ```console
-> cargo run --config env.RUSTUP_FORCE_ARG0=\'rustc\' -- --version
+> cargo run --config env.RUSTOVER_FORCE_ARG0=\'rustc\' -- --version
 ```
 
-This command passes the `RUSTUP_FORCE_ARG0` environment variable to the
-`rustup-init` binary without influencing the `cargo run` command itself,
-which is very important since `cargo` could also be a rustup proxy.
+This command passes the `RUSTOVER_FORCE_ARG0` environment variable to the
+`rustover-init` binary without influencing the `cargo run` command itself,
+which is very important since `cargo` could also be a rustover proxy.
 
-In fact, [`cargo run-rustup`] is simply implemented as an alias of `cargo run
---config env.RUSTUP_FORCE_ARG0=\'rustup\'`.
+In fact, [`cargo run-rustover`] is simply implemented as an alias of `cargo run
+--config env.RUSTOVER_FORCE_ARG0=\'rustover\'`.
 
-[`cargo run-rustup`]: #cargo-run-rustup
+[`cargo run-rustover`]: #cargo-run-rustover
 
-## `RUSTUP_BACKTRACK_LIMIT`
+## `RUSTOVER_BACKTRACK_LIMIT`
 
 If it's necessary to alter the backtracking limit from the default of half
-a release cycle for some reason, you can set the `RUSTUP_BACKTRACK_LIMIT`
+a release cycle for some reason, you can set the `RUSTOVER_BACKTRACK_LIMIT`
 environment variable. If this is unparsable as an `i32` or if it's absent
 then the default of 21 days (half a cycle) is used. If it parses and is less
 than 1, it is clamped to 1 at minimum.
@@ -47,27 +47,27 @@ than 1, it is clamped to 1 at minimum.
 This is not meant for use by users, but can be suggested in diagnosing an issue
 should one arise with the backtrack limits.
 
-## `RUSTUP_MAX_RETRIES`
+## `RUSTOVER_MAX_RETRIES`
 
-When downloading a file, rustup will retry the download a number of times. The
+When downloading a file, rustover will retry the download a number of times. The
 default is 3 times, but if this variable is set to a valid usize then it is the
 max retry count. A value of `0` means no retries, thus the default of `3` will
 mean a download is tried a total of four times before failing out. Attempts
 that download at least 1 MiB of the file before failing are resumed by the
 next attempt and don't count towards this limit.
 
-## `RUSTUP_BACKTRACE`
+## `RUSTOVER_BACKTRACE`
 
 By default while running tests, we unset some environment variables that will
-break our testing (like `RUSTUP_TOOLCHAIN`, `SHELL`, `ZDOTDIR`, `RUST_BACKTRACE`).
-But if you want to debug locally, you may need backtrace. `RUSTUP_BACKTRACE`
+break our testing (like `RUSTOVER_TOOLCHAIN`, `SHELL`, `ZDOTDIR`, `RUST_BACKTRACE`).
+But if you want to debug locally, you may need backtrace. `RUSTOVER_BACKTRACE`
 is used like `RUST_BACKTRACE` to enable backtraces of failed tests.
 
 **NOTE**: This is a backtrace for the test, not for any subprocess invocation of
-rustup process running in the test
+rustover process running in the test
 
 ```bash
-$ RUSTUP_BACKTRACE=1 cargo test --release --test cli-v1 -- remove_toolchain_then_add_again
+$ RUSTOVER_BACKTRACE=1 cargo test --release --test cli-v1 -- remove_toolchain_then_add_again
     Finished release [optimized] target(s) in 0.38s
      Running target\release\deps\cli_v1-1f29f824792f6dc1.exe
 

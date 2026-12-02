@@ -97,20 +97,13 @@ impl Context {
     pub(crate) fn new_directory(&self) -> anyhow::Result<Dir> {
         self.create_root()?;
 
-        loop {
-            let temp_name = raw::random_string(16) + "_dir";
-
-            let temp_dir = self.root_directory.join(temp_name);
-
-            // This is technically racey, but the probability of getting the same
-            // random names at exactly the same time is... low.
-            if !raw::path_exists(&temp_dir) {
-                debug!(name = "temp", path = %temp_dir.display(), "creating directory");
-                fs::create_dir(&temp_dir)
-                    .with_context(|| CreatingError::Directory(PathBuf::from(&temp_dir)))?;
-                return Ok(Dir { path: temp_dir });
-            }
-        }
+        let temp_dir = tempfile::Builder::new()
+            .suffix("_dir")
+            .tempdir_in(&self.root_directory)
+            .with_context(|| CreatingError::Directory(self.root_directory.clone()))?;
+        let path = temp_dir.keep();
+        debug!(name = "temp", path = %path.display(), "creating directory");
+        Ok(Dir { path })
     }
 
     pub fn new_file(&self) -> anyhow::Result<File> {
@@ -120,20 +113,20 @@ impl Context {
     pub(crate) fn new_file_with_ext(&self, prefix: &str, ext: &str) -> anyhow::Result<File> {
         self.create_root()?;
 
-        loop {
-            let temp_name = prefix.to_owned() + &raw::random_string(16) + "_file" + ext;
-
-            let temp_file = self.root_directory.join(temp_name);
-
-            // This is technically racey, but the probability of getting the same
-            // random names at exactly the same time is... low.
-            if !raw::path_exists(&temp_file) {
-                debug!(path = %temp_file.display(), "creating temp file");
-                fs::File::create(&temp_file)
-                    .with_context(|| CreatingError::File(PathBuf::from(&temp_file)))?;
-                return Ok(File { path: temp_file });
-            }
+        let suffix = format!("_file{ext}");
+        let mut builder = tempfile::Builder::new();
+        if !prefix.is_empty() {
+            builder.prefix(prefix);
         }
+        let temp_file = builder
+            .suffix(&suffix)
+            .tempfile_in(&self.root_directory)
+            .with_context(|| CreatingError::File(self.root_directory.clone()))?;
+        let (_file, path) = temp_file
+            .keep()
+            .with_context(|| CreatingError::File(self.root_directory.clone()))?;
+        debug!(path = %path.display(), "creating temp file");
+        Ok(File { path })
     }
 
     pub(crate) fn clean(&self) {

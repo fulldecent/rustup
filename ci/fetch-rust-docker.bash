@@ -13,7 +13,7 @@ TARGET="$1"
 RUST_REPO="https://github.com/rust-lang/rust"
 ARTIFACTS_BASE_URL="https://ci-artifacts.rust-lang.org/rustc-builds"
 
-# A `Dockerfile` under `rustup`'s `ci/docker` directory may start with `FROM rust-$TARGET`.
+# A `Dockerfile` under `rustover`'s `ci/docker` directory may start with `FROM rust-$TARGET`.
 # This means it is using a Docker image fetched from a container registry provided by `rustc`'s CI.
 LOCAL_DOCKER_TAG="rust-$TARGET"
 # The following is a mapping from `$TARGET`s to cached Docker images built from `Dockerfile`s under

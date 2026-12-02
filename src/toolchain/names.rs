@@ -1,25 +1,17 @@
 //! Overview of toolchain modeling.
 //!
 //! From the user (including config files, toolchain files and manifests) we get
-//! a String. Strings are convertible into `MaybeChannelToolchainName`,
-//! `PartialToolchainName`, and `PartialToolchainNameOrPath`.
-//!
-//! `MaybeChannelToolchainName` represents a toolchain passed to rustup-init:
-//! 'none' to select no toolchain to install, and otherwise a partial toolchain
-//! description - channel and optional target tuple and optional date.
+//! a String. Strings are convertible into `PartialToolchainName` and
+//! `PartialToolchainNameOrPath`.
 //!
 //! `PartialToolchainName` represents a toolchain name from a user. Either a
 //! partial toolchain description or a single path component that is not 'none'.
 //!
-//! `MaybePartialToolchainName` is analogous to MaybeChannelToolchainName
-//! for both custom and official names.
-//!
 //! `ToolchainName` is the result of resolving `PartialToolchainName` with a
 //! host tuple, or parsing an installed toolchain name directly.
 //!
-//! `PartialToolchainNameOrPath` represents the values permittable in
-//! `RUSTUP_TOOLCHAIN`: resolved or not resolved official names, custom names,
-//! and absolute paths.
+//! `PartialToolchainNameOrPath` represents a `+toolchain` argument: resolved or
+//! not resolved official names, custom names, and absolute paths.
 //!
 //! `ToolchainNameOrPath` represents all the toolchain names that can make sense
 //! for referring to actually present toolchains. One of a `ToolchainName` or an
@@ -33,7 +25,7 @@
 //!
 //! CustomToolchainName can be used to link toolchains to local paths on disk.
 //!
-//! ToolchainPath can be obtained from rustup toolchain files.
+//! ToolchainPath can be obtained from an absolute `+toolchain` argument.
 //!
 //! State from toolchains on disk can be loaded in an InstalledToolchain struct
 //! and passed around and queried. The details on that are still vague :).
@@ -54,9 +46,9 @@ use thiserror::Error;
 use unicode_security::GeneralSecurityProfile;
 
 use crate::{
-    config::{Cfg, no_toolchain_error},
+    config::Cfg,
     dist::{ChannelToolchainName, PartialChannelToolchainName, TargetTuple},
-    errors::RustupError,
+    errors::RustoverError,
     utils::raw::open_dir_following_links,
 };
 
@@ -81,38 +73,9 @@ pub enum InvalidName {
     DashPrefix(String),
 }
 
-/// An alias for a toolchain name.
+/// A toolchain name parsed from a `+toolchain` argument or a toolchain file.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum ToolchainAlias {
-    /// Refers to rustup's configured default toolchain
-    Default,
-}
-
-impl FromStr for ToolchainAlias {
-    type Err = InvalidName;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "default" => Ok(Self::Default),
-            _ => Err(InvalidName::ToolchainName(value.into())),
-        }
-    }
-}
-
-impl Display for ToolchainAlias {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Default => write!(f, "default"),
-        }
-    }
-}
-
-/// A wrapper for types that can be overridden by an alias.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Override<T> {
-    Aliased(ToolchainAlias),
-    Explicit(T),
-}
+pub struct Override<T>(T);
 
 impl<T: FromStr> FromStr for Override<T>
 where
@@ -121,39 +84,19 @@ where
     type Err = InvalidName;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        if let Ok(alias) = ToolchainAlias::from_str(value) {
-            return Ok(Self::Aliased(alias));
-        }
-        match T::from_str(value) {
-            Ok(t) => Ok(Self::Explicit(t)),
-            Err(e) => Err(e.into()),
-        }
+        T::from_str(value).map(Self).map_err(Into::into)
     }
 }
 
 impl<T: Display> Display for Override<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Aliased(a) => write!(f, "{a}"),
-            Self::Explicit(t) => write!(f, "{t}"),
-        }
+        write!(f, "{}", self.0)
     }
 }
 
-impl<T> Override<T>
-where
-    T: From<PartialToolchainName>,
-{
-    pub(crate) fn resolve(self, cfg: &Cfg<'_>) -> anyhow::Result<T> {
-        match self {
-            Self::Aliased(ToolchainAlias::Default) => {
-                let default = cfg
-                    .get_default_resolvable()?
-                    .ok_or_else(|| no_toolchain_error(cfg.process))?;
-                Ok(T::from(default))
-            }
-            Self::Explicit(value) => Ok(value),
-        }
+impl<T> Override<T> {
+    pub(crate) fn resolve(self) -> T {
+        self.0
     }
 }
 
@@ -207,74 +150,6 @@ impl Display for PartialToolchainName {
     }
 }
 
-/// A toolchain name from user input. MaybeToolchainName accepts 'none' or a
-/// custom or resolvable official name. Possibly this should be an Option with a
-/// local trait for our needs.
-#[derive(Debug, Clone)]
-pub(crate) enum MaybePartialToolchainName {
-    Some(PartialToolchainName),
-    None,
-}
-
-impl FromStr for MaybePartialToolchainName {
-    type Err = InvalidName;
-
-    // If value could be resolved, return a ready to resolve version of it.
-    // Otherwise error.
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        Ok(match normalize_name(value)? {
-            "none" => Self::None,
-            candidate => Self::Some(PartialToolchainName::from_str(candidate)?),
-        })
-    }
-}
-
-impl Display for MaybePartialToolchainName {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Some(t) => write!(f, "{t}"),
-            Self::None => write!(f, "none"),
-        }
-    }
-}
-
-impl From<PartialToolchainName> for MaybePartialToolchainName {
-    fn from(value: PartialToolchainName) -> Self {
-        Self::Some(value)
-    }
-}
-
-/// PartialToolchainName + none, for overriding default-has-a-value
-/// situations in the CLI with an official toolchain name or none
-#[derive(Debug, Clone)]
-pub(crate) enum MaybeChannelToolchainName {
-    None,
-    Some(PartialChannelToolchainName),
-}
-
-impl FromStr for MaybeChannelToolchainName {
-    type Err = InvalidName;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        Ok(match validate_name(value)? {
-            "none" => Self::None,
-            candidate => Self::Some(
-                PartialChannelToolchainName::from_str(candidate)
-                    .map_err(|_| InvalidName::OfficialName(candidate.into()))?,
-            ),
-        })
-    }
-}
-
-impl Display for MaybeChannelToolchainName {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::None => write!(f, "none"),
-            Self::Some(t) => write!(f, "{t}"),
-        }
-    }
-}
-
 /// ToolchainName can be used in calls to Cfg that alter configuration,
 /// like setting overrides, or that depend on configuration, like calculating
 /// the toolchain directory.
@@ -324,9 +199,8 @@ impl Display for ToolchainName {
     }
 }
 
-/// PartialToolchainNameOrPath is used to process values set in
-/// RUSTUP_TOOLCHAIN: resolvable and resolved official names, custom names and
-/// absolute paths.
+/// A `+toolchain` argument: resolvable and resolved official names, custom
+/// names, and absolute paths.
 #[derive(Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 pub(crate) enum PartialToolchainNameOrPath {
     Named(PartialToolchainName),
@@ -392,9 +266,8 @@ impl From<PartialToolchainName> for PartialToolchainNameOrPath {
 
 /// ToolchainNameOrPath can be used in calls to Cfg that alter configuration,
 /// like setting overrides, or that depend on configuration, like calculating
-/// the toolchain directory. It is not used to model the RUSTUP_TOOLCHAIN
-/// variable, because that can take unresolved toolchain values that are not
-/// invalid for referring to an installed toolchain.
+/// the toolchain directory. A `+toolchain` argument can still name a toolchain
+/// that is not installed yet, so that form uses `PartialToolchainNameOrPath`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ToolchainNameOrPath {
     Named(ToolchainName),
@@ -554,11 +427,11 @@ pub trait ToolchainNameExt: Display {
     /// - `Ok(true)` if the toolchain exists.
     /// - `Ok(false)` if the toolchain or its containing directory don't exist.
     /// - `Err(_)` if there was an error checking for the toolchain's existence.
-    fn exists(&self, cfg: &Cfg<'_>) -> Result<bool, RustupError> {
+    fn exists(&self, cfg: &Cfg<'_>) -> Result<bool, RustoverError> {
         let path = self.path(cfg);
         // toolchain validation should have prevented a situation where there is
         // no base dir, but defensive programming is defensive.
-        let invalid_name = || RustupError::InvalidToolchainName(self.to_string());
+        let invalid_name = || RustoverError::InvalidToolchainName(self.to_string());
         let parent = path.parent().ok_or_else(invalid_name)?;
         let base_name = path.file_name().ok_or_else(invalid_name)?;
         let parent_dir = match open_dir_following_links(parent) {
@@ -627,7 +500,7 @@ fn normalize_name(candidate: &str) -> Result<&str, InvalidName> {
 
 /// Characters that UTS #39 permits in identifiers but that we reject anyway,
 /// because a named toolchain also has to work as a directory name under
-/// `.rustup/toolchains`: `:` would open an NTFS alternate data stream, and `'`
+/// `.rustover/toolchains`: `:` would open an NTFS alternate data stream, and `'`
 /// needs quoting in enough shells to be a nuisance.
 const EXCLUDED: &[char] = &[':', '\''];
 

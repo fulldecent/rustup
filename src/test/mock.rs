@@ -7,7 +7,7 @@ use std::{
     sync::Arc,
 };
 
-use super::{clitools::mock_bin, this_host_tuple, topical_doc_data};
+use super::{clitools::mock_bin, this_host_tuple};
 
 // Mock of the on-disk structure of rust-installer installers
 #[derive(Debug, PartialEq, Eq, Hash, Clone)]
@@ -86,14 +86,10 @@ impl MockInstallerBuilder {
     }
 
     pub(super) fn rust_doc() -> Self {
-        let mut files: Vec<MockFile> = topical_doc_data::unique_paths()
-            .map(|x| MockFile::new(x, b""))
-            .collect();
-        files.insert(0, MockFile::new("share/doc/rust/html/index.html", b""));
         Self {
             components: vec![MockComponentBuilder {
                 name: "rust-docs".to_string(),
-                files,
+                files: vec![MockFile::new("share/doc/rust/html/index.html", b"")],
             }],
         }
     }

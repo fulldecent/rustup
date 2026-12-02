@@ -3,11 +3,11 @@ use std::env;
 use platforms::Platform;
 
 fn from_build() -> Result<String, String> {
-    let tuple = if let Ok(tuple) = env::var("RUSTUP_OVERRIDE_BUILD_TUPLE") {
+    let tuple = if let Ok(tuple) = env::var("RUSTOVER_OVERRIDE_BUILD_TUPLE") {
         tuple
-    } else if let Ok(tuple) = env::var("RUSTUP_OVERRIDE_BUILD_TRIPLE") {
+    } else if let Ok(tuple) = env::var("RUSTOVER_OVERRIDE_BUILD_TRIPLE") {
         println!(
-            "cargo:warning=RUSTUP_OVERRIDE_BUILD_TRIPLE is deprecated; use RUSTUP_OVERRIDE_BUILD_TUPLE instead"
+            "cargo:warning=RUSTOVER_OVERRIDE_BUILD_TRIPLE is deprecated; use RUSTOVER_OVERRIDE_BUILD_TUPLE instead"
         );
         tuple
     } else if let Ok(tuple) = env::var("TARGET") {
@@ -25,8 +25,8 @@ fn from_build() -> Result<String, String> {
 }
 
 fn main() {
-    println!("cargo::rerun-if-env-changed=RUSTUP_OVERRIDE_BUILD_TUPLE");
-    println!("cargo::rerun-if-env-changed=RUSTUP_OVERRIDE_BUILD_TRIPLE");
+    println!("cargo::rerun-if-env-changed=RUSTOVER_OVERRIDE_BUILD_TUPLE");
+    println!("cargo::rerun-if-env-changed=RUSTOVER_OVERRIDE_BUILD_TRIPLE");
     println!("cargo::rerun-if-env-changed=TARGET");
     match from_build() {
         Ok(tuple) => eprintln!("Computed build based on target tuple: {tuple:#?}"),
@@ -53,7 +53,7 @@ fn main() {
     // This applies to DLLs loaded at load time. However, this setting is ignored
     // before Windows 10 RS1 (aka 1601).
     // https://learn.microsoft.com/en-us/cpp/build/reference/dependentloadflag?view=msvc-170
-    println!("cargo::rustc-link-arg-bin=rustup-init=/DEPENDENTLOADFLAG:0x800");
+    println!("cargo::rustc-link-arg-bin=rustover-init=/DEPENDENTLOADFLAG:0x800");
 
     // # Delay load
     //
@@ -65,13 +65,13 @@ fn main() {
     //
     // This will work on all supported Windows versions but it relies on
     // us using `SetDefaultDllDirectories` before any libraries are loaded.
-    // See also: src/bin/rustup-init.rs
+    // See also: src/bin/rustover-init.rs
     let delay_load_dlls = ["api-ms-win-core-synch-l1-2-0"];
     for dll in delay_load_dlls {
-        println!("cargo::rustc-link-arg-bin=rustup-init=/delayload:{dll}.dll");
+        println!("cargo::rustc-link-arg-bin=rustover-init=/delayload:{dll}.dll");
     }
     // Also delay load system DLLs that the proxies never call. Every `cargo`,
-    // `rustc` etc. started through rustup is a separate process on Windows, and
+    // `rustc` etc. started through rustover is a separate process on Windows, and
     // each of these DLLs (with what it pulls in, such as gdi32 for user32) costs
     // start-up time when it is loaded eagerly.
     //
@@ -83,22 +83,22 @@ fn main() {
             "user32", "shell32", "ole32", "oleaut32", "crypt32", "secur32", "ws2_32",
         ];
         for dll in delay_load_for_startup {
-            println!("cargo::rustc-link-arg-bin=rustup-init=/delayload:{dll}.dll");
+            println!("cargo::rustc-link-arg-bin=rustover-init=/delayload:{dll}.dll");
         }
     }
     // When using delayload, it's necessary to also link delayimp.lib
     // https://learn.microsoft.com/en-us/cpp/build/reference/dependentloadflag?view=msvc-170
-    println!("cargo::rustc-link-arg-bin=rustup-init=delayimp.lib");
+    println!("cargo::rustc-link-arg-bin=rustover-init=delayimp.lib");
 
     // # Turn linker warnings into errors
     //
     // Rust hides linker warnings meaning mistakes may go unnoticed.
     // Turning them into errors forces them to be displayed (and the build to fail).
     // If we do want to ignore specific warnings then `/IGNORE:` should be used.
-    println!("cargo::rustc-link-arg-bin=rustup-init=/WX");
+    println!("cargo::rustc-link-arg-bin=rustover-init=/WX");
 
     // Increase the stack size to 2 mb.
     // Works around issue with the clap parser using a lot of stack space in debug mode.
     // See https://github.com/clap-rs/clap/issues/5134
-    println!("cargo::rustc-link-arg-bin=rustup-init=/STACK:0x200000");
+    println!("cargo::rustc-link-arg-bin=rustover-init=/STACK:0x200000");
 }

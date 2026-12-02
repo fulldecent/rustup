@@ -1,4 +1,4 @@
-/// Disk IO abstraction for rustup.
+/// Disk IO abstraction for rustover.
 ///
 /// This exists to facilitate high performance extraction even though OS's are
 /// imperfect beasts. For detailed design notes see the module source.
@@ -385,21 +385,9 @@ fn write_file<P: AsRef<Path>, C: AsRef<[u8]>>(path: P, contents: C, mode: u32) -
         opts.mode(mode);
     }
     let path = path.as_ref();
-    let path_display = format!("{}", path.display());
-    let mut f = {
-        trace_scoped!("creat", "name": path_display);
-        opts.write(true).create(true).truncate(true).open(path)?
-    };
-    let contents = contents.as_ref();
-    let len = contents.len();
-    {
-        trace_scoped!("write", "name": path_display, "len": len);
-        f.write_all(contents)?;
-    }
-    {
-        trace_scoped!("close", "name:": path_display);
-        drop(f);
-    }
+    let mut f = opts.write(true).create(true).truncate(true).open(path)?;
+    f.write_all(contents.as_ref())?;
+    drop(f);
     Ok(())
 }
 
@@ -417,11 +405,7 @@ fn write_file_incremental<P: AsRef<Path>, F: Fn(usize)>(
         opts.mode(mode);
     }
     let path = path.as_ref();
-    let path_display = format!("{}", path.display());
-    let mut f = {
-        trace_scoped!("creat", "name": path_display);
-        opts.write(true).create(true).truncate(true).open(path)?
-    };
+    let mut f = opts.write(true).create(true).truncate(true).open(path)?;
     if let IncrementalFile::ThreadedReceiver(recv) = content_callback {
         loop {
             // We unwrap here because the documented only reason for recv to fail is a close by the sender, which is reading
@@ -430,12 +414,10 @@ fn write_file_incremental<P: AsRef<Path>, F: Fn(usize)>(
             let len = contents.len();
             // Length 0 vector is used for clean EOF signalling.
             if len == 0 {
-                trace_scoped!("EOF_chunk", "name": path_display, "len": len);
                 drop(contents);
                 chunk_complete_callback(len);
                 break;
             } else {
-                trace_scoped!("write_segment", "name": path_display, "len": len);
                 f.write_all(&contents)?;
                 drop(contents);
                 chunk_complete_callback(len);
@@ -444,17 +426,11 @@ fn write_file_incremental<P: AsRef<Path>, F: Fn(usize)>(
     } else {
         unreachable!();
     }
-    {
-        trace_scoped!("close", "name:": path_display);
-        drop(f);
-    }
+    drop(f);
     Ok(())
 }
 
 fn create_dir<P: AsRef<Path>>(path: P) -> io::Result<()> {
-    let path = path.as_ref();
-    let path_display = format!("{}", path.display());
-    trace_scoped!("create_dir", "name": path_display);
     std::fs::create_dir(path)
 }
 
@@ -475,7 +451,7 @@ fn effective_thread_count(ram_budget: usize, thread_count: IoThreadCount) -> usi
     match thread_count {
         IoThreadCount::Default(n) if n > 1 && ram_budget < LOW_MEMORY_THRESHOLD => {
             debug!(
-                "using single-threaded unpacking due to low memory (ram budget: {} < {} threshold), set RUSTUP_IO_THREADS to override",
+                "using single-threaded unpacking due to low memory (ram budget: {} < {} threshold), set RUSTOVER_IO_THREADS to override",
                 Size::new(ram_budget),
                 Size::new(LOW_MEMORY_THRESHOLD),
             );
@@ -486,14 +462,14 @@ fn effective_thread_count(ram_budget: usize, thread_count: IoThreadCount) -> usi
 }
 
 pub(super) fn unpack_ram(io_chunk_size: usize, budget: Option<usize>) -> usize {
-    const RAM_ALLOWANCE_FOR_RUSTUP_AND_BUFFERS: usize = 200 * 1024 * 1024;
+    const RAM_ALLOWANCE_FOR_RUSTOVER_AND_BUFFERS: usize = 200 * 1024 * 1024;
     let minimum_ram = io_chunk_size * 2;
 
     let default_max_unpack_ram = match effective_limits::memory_limit() {
         Ok(effective)
-            if effective as usize > minimum_ram + RAM_ALLOWANCE_FOR_RUSTUP_AND_BUFFERS =>
+            if effective as usize > minimum_ram + RAM_ALLOWANCE_FOR_RUSTOVER_AND_BUFFERS =>
         {
-            effective as usize - RAM_ALLOWANCE_FOR_RUSTUP_AND_BUFFERS
+            effective as usize - RAM_ALLOWANCE_FOR_RUSTOVER_AND_BUFFERS
         }
         Ok(_) => minimum_ram,
         Err(e) => {
@@ -506,13 +482,13 @@ pub(super) fn unpack_ram(io_chunk_size: usize, budget: Option<usize>) -> usize {
         Some(budget) => {
             if budget < minimum_ram {
                 warn!(
-                    "Ignoring RUSTUP_UNPACK_RAM ({}) less than minimum of {}.",
+                    "Ignoring RUSTOVER_UNPACK_RAM ({}) less than minimum of {}.",
                     budget, minimum_ram
                 );
                 minimum_ram
             } else if budget > default_max_unpack_ram {
                 warn!(
-                    "Ignoring RUSTUP_UNPACK_RAM ({}) greater than detected available RAM of {}.",
+                    "Ignoring RUSTOVER_UNPACK_RAM ({}) greater than detected available RAM of {}.",
                     budget, default_max_unpack_ram
                 );
                 default_max_unpack_ram
@@ -529,7 +505,7 @@ pub(super) fn unpack_ram(io_chunk_size: usize, budget: Option<usize>) -> usize {
     };
 
     if minimum_ram > unpack_ram {
-        panic!("RUSTUP_UNPACK_RAM must be larger than {minimum_ram}");
+        panic!("RUSTOVER_UNPACK_RAM must be larger than {minimum_ram}");
     } else {
         unpack_ram
     }

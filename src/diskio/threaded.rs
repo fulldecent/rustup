@@ -1,6 +1,6 @@
 /// Threaded IO model: A pool of threads is used so that syscall latencies
 /// due to (nonexhaustive list) Network file systems, virus scanners, and
-/// operating system design, do not cause rustup to be significantly slower
+/// operating system design, do not cause rustover to be significantly slower
 /// than desired. In particular the docs workload with 20K files requires
 /// very low latency per file, which even a few ms per syscall per file
 /// will cause minutes of wall clock time.

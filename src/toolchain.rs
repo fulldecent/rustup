@@ -1,23 +1,22 @@
 use std::{
-    env::{self, consts::EXE_SUFFIX},
+    env::consts::EXE_SUFFIX,
     ffi::{OsStr, OsString},
     fmt::Debug,
     fs,
-    io::{BufRead, BufReader},
+    io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Child, Command, ExitStatus, Stdio},
     str::FromStr,
-    time::Duration,
+    sync::mpsc,
+    thread,
+    time::{Duration, Instant},
 };
 
-use anyhow::{Context, anyhow, bail};
-use same_file::is_same_file;
+use anyhow::{anyhow, bail};
 use tracing::info;
-use url::Url;
-use wait_timeout::ChildExt;
 
 use crate::{
-    RustupError,
+    RustoverError,
     config::{ActiveSource, Cfg, EnsureInstalled, InstalledPath},
     dist::{
         DistOptions, PartialChannelToolchainName, TargetTuple,
@@ -34,10 +33,37 @@ pub(crate) use channels::ChannelToolchain;
 
 mod names;
 pub(crate) use names::{
-    CustomToolchainName, MaybeChannelToolchainName, MaybePartialToolchainName, Override,
-    PartialToolchainName, PartialToolchainNameOrPath, ToolchainName, ToolchainNameExt,
-    ToolchainNameOrPath, ToolchainPath,
+    CustomToolchainName, Override, PartialToolchainName, PartialToolchainNameOrPath, ToolchainName,
+    ToolchainNameExt, ToolchainNameOrPath, ToolchainPath,
 };
+
+/// Wait until `child` exits, or kill it after `timeout`.
+///
+/// `Ok(None)` means the wait timed out. If this thread cannot hear back from
+/// the waiter, the child is left running and the result is also `Ok(None)`.
+fn wait_for_child(mut child: Child, timeout: Duration) -> io::Result<Option<ExitStatus>> {
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let start = Instant::now();
+        let outcome = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break Ok(Some(status)),
+                Ok(None) if start.elapsed() >= timeout => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break Ok(None);
+                }
+                Ok(None) => thread::sleep(Duration::from_millis(50)),
+                Err(error) => break Err(error),
+            }
+        };
+        let _ = tx.send(outcome);
+    });
+    match rx.recv_timeout(timeout + Duration::from_secs(2)) {
+        Ok(outcome) => outcome,
+        Err(_) => Ok(None),
+    }
+}
 
 /// A toolchain installed on the local disk
 #[derive(Clone, Debug)]
@@ -55,7 +81,7 @@ impl<'a> Toolchain<'a> {
     ) -> anyhow::Result<EnsureInstalled<Toolchain<'a>>> {
         match Self::new(cfg, name) {
             Ok(tc) => Ok(EnsureInstalled::new(tc, UpdateStatus::Unchanged)),
-            Err(RustupError::ToolchainNotInstalled {
+            Err(RustoverError::ToolchainNotInstalled {
                 name: ToolchainName::Channel(desc),
                 ..
             }) if install_if_missing => {
@@ -75,45 +101,34 @@ impl<'a> Toolchain<'a> {
         source: &ActiveSource,
     ) -> anyhow::Result<Self> {
         match Self::new(cfg, name.clone()) {
-            Err(RustupError::ToolchainNotInstalled { .. }) => (),
+            Err(RustoverError::ToolchainNotInstalled { .. }) => (),
             result => {
                 return Ok(result?);
             }
         }
 
         let source_err = match source {
-            ActiveSource::Environment => {
-                "the RUSTUP_TOOLCHAIN environment variable specifies an uninstalled toolchain"
-                    .to_string()
-            }
             ActiveSource::CommandLine => {
                 "the +toolchain on the command line specifies an uninstalled toolchain".to_string()
             }
-            ActiveSource::OverrideDb(path) => format!(
-                "the directory override for '{}' specifies an uninstalled toolchain",
-                utils::canonicalize_path(path).display(),
-            ),
             ActiveSource::ToolchainFile(path) => format!(
                 "the toolchain file at '{}' specifies an uninstalled toolchain",
                 utils::canonicalize_path(path).display(),
             ),
-            ActiveSource::Default => {
-                "the default toolchain does not describe an installed toolchain".to_string()
-            }
         };
 
         Err(anyhow!(source_err).context(format!("override toolchain '{name}' is not installed")))
     }
 
-    pub(crate) fn new(cfg: &'a Cfg<'a>, name: ToolchainNameOrPath) -> Result<Self, RustupError> {
+    pub(crate) fn new(cfg: &'a Cfg<'a>, name: ToolchainNameOrPath) -> Result<Self, RustoverError> {
         let path = name.path(cfg);
         if !name.exists(cfg)? {
             return Err(match name {
                 ToolchainNameOrPath::Named(name) => {
                     let is_active = matches!(cfg.active_toolchain(), Ok(Some((t, _))) if t == name);
-                    RustupError::ToolchainNotInstalled { name, is_active }
+                    RustoverError::ToolchainNotInstalled { name, is_active }
                 }
-                ToolchainNameOrPath::Path(name) => RustupError::PathToolchainNotInstalled(name),
+                ToolchainNameOrPath::Path(name) => RustoverError::PathToolchainNotInstalled(name),
             });
         }
         Ok(Self { cfg, name, path })
@@ -141,18 +156,17 @@ impl<'a> Toolchain<'a> {
         self.set_ldpath(cmd);
 
         // Older versions of Cargo used a slightly different definition of
-        // cargo home. Rustup does not read HOME on Windows whereas the older
-        // versions of Cargo did. Rustup and Cargo should be in sync now (both
+        // cargo home. Rustover does not read HOME on Windows whereas the older
+        // versions of Cargo did. Rustover and Cargo should be in sync now (both
         // using the same `home` crate), but this is retained to ensure cargo
-        // and rustup agree in older versions.
+        // and rustover agree in older versions.
         if let Ok(cargo_home) = self.cfg.process.cargo_home() {
             cmd.env("CARGO_HOME", &cargo_home);
         }
 
         env_var::inc("RUST_RECURSION_COUNT", cmd, self.cfg.process);
 
-        cmd.env("RUSTUP_TOOLCHAIN", format!("{}", self.name));
-        cmd.env("RUSTUP_HOME", &self.cfg.rustup_dir);
+        cmd.env("RUSTOVER_HOME", &self.cfg.rustover_dir);
     }
 
     /// Apply the appropriate LD path for a command being run from a toolchain.
@@ -200,59 +214,18 @@ impl<'a> Toolchain<'a> {
 
         env_var::insert_path(sysenv::LOADER_PATH, new_path, None, cmd, self.cfg.process);
 
-        // Prepend CARGO_HOME/bin to the PATH variable so that we're sure to run
-        // cargo/rustc via the proxy bins. There is no fallback case for if the
-        // proxy bins don't exist. We'll just be running whatever happens to
-        // be on the PATH.
-        let mut path_entries = vec![];
-        if let Ok(cargo_home) = self.cfg.process.cargo_home() {
-            path_entries.push(cargo_home.join("bin"));
-        }
-
-        // On Windows, we append the "bin" directory to PATH by default.
-        // Windows loads DLLs from PATH and the "bin" directory contains DLLs
-        // that proc macros and other tools not in the sysroot use.
-        // It's appended rather than prepended so that the exe files in "bin"
-        // do not take precedence over anything else in PATH.
-        //
-        // Historically rustup prepended the bin directory in PATH but doing so causes
-        // problems because calling tools recursively (like `cargo
-        // +nightly metadata` from within a cargo subcommand). The
-        // recursive call won't work because it is not executing the
-        // proxy, so the `+` toolchain override doesn't work.
-        // See: https://github.com/rust-lang/rustup/pull/3178
-        //
-        // This behaviour was then changed to not add the bin directory at all.
-        // But this caused another set of problems due to the sysroot DLLs
-        // not being found by the loader, e.g. for proc macros.
-        // See: https://github.com/rust-lang/rustup/issues/3825
-        //
-        // Which is how we arrived at the current default described above.
-        //
-        // The `RUSTUP_WINDOWS_PATH_ADD_BIN` environment variable allows
-        // users to opt-in to one of the old behaviours in case the new
-        // default causes any new issues.
-        //
-        // FIXME: The `RUSTUP_WINDOWS_PATH_ADD_BIN` environment variable can
-        // be removed once we're confident that the default behaviour works.
-        let append = if cfg!(target_os = "windows") {
-            let add_bin = self.cfg.process.var("RUSTUP_WINDOWS_PATH_ADD_BIN");
-            match add_bin.as_deref().unwrap_or("append") {
-                // Don't add to PATH at all
-                "0" => None,
-                // Prepend to PATH
-                "1" => {
-                    path_entries.push(self.path.join("bin"));
-                    None
-                }
-                // Append to PATH (the default)
-                _ => Some(self.path.join("bin")),
-            }
-        } else {
-            None
-        };
-
-        env_var::insert_path("PATH", path_entries, append, cmd, self.cfg.process);
+        // The child must see this toolchain's binaries and, on Windows, its
+        // DLLs. Those directories come first. Cargo's bin directory is appended
+        // so a `cargo install` binary can still be found, without a rustover
+        // proxy shadowing the toolchain.
+        let path_entries = vec![self.path.join("bin")];
+        let cargo_bin = self
+            .cfg
+            .process
+            .cargo_home()
+            .ok()
+            .map(|cargo_home| cargo_home.join("bin"));
+        env_var::insert_path("PATH", path_entries, cargo_bin, cmd, self.cfg.process);
     }
 
     /// Infallible function that describes the version of rustc in an installed distribution
@@ -273,20 +246,19 @@ impl<'a> Toolchain<'a> {
                 let mut line1 = None;
                 if let Ok(mut child) = cmd.spawn() {
                     let timeout = Duration::new(10, 0);
-                    match child.wait_timeout(timeout) {
+                    let stdout = child.stdout.take();
+                    match wait_for_child(child, timeout) {
                         Ok(Some(status)) if status.success() => {
-                            let out = child
-                                .stdout
-                                .expect("Child::stdout requested but not present");
-                            let mut line = String::new();
-                            if BufReader::new(out).read_line(&mut line).is_ok() {
-                                let lineend = line.trim_end_matches(&['\r', '\n'][..]).len();
-                                line.truncate(lineend);
-                                line1 = Some(line);
+                            if let Some(out) = stdout {
+                                let mut line = String::new();
+                                if BufReader::new(out).read_line(&mut line).is_ok() {
+                                    let lineend = line.trim_end_matches(&['\r', '\n'][..]).len();
+                                    line.truncate(lineend);
+                                    line1 = Some(line);
+                                }
                             }
                         }
                         Ok(None) => {
-                            let _ = child.kill();
                             return String::from("(timeout reading rustc version)");
                         }
                         Ok(Some(_)) | Err(_) => {}
@@ -306,19 +278,10 @@ impl<'a> Toolchain<'a> {
     pub(crate) fn command(&self, binary: &str) -> anyhow::Result<Command> {
         // Should push the cargo fallback into a custom toolchain type? And then
         // perhaps a trait that create command layers on?
-        if let "cargo" | "cargo.exe" = binary {
-            if let Some(cmd) = self.maybe_do_cargo_fallback()? {
-                info!("`cargo` is unavailable for the active toolchain");
-                info!(
-                    r#"falling back to "{}""#,
-                    Path::new(cmd.get_program()).display()
-                );
-                return Ok(cmd);
-            }
-        } else if let "rust-analyzer" | "rust-analyzer.exe" = binary
-            && let Some(cmd) = self.maybe_do_rust_analyzer_fallback(binary)?
+        if let "cargo" | "cargo.exe" = binary
+            && let Some(cmd) = self.maybe_do_cargo_fallback()?
         {
-            info!("`rust-analyzer` is unavailable for the active toolchain");
+            info!("`cargo` is unavailable for the active toolchain");
             info!(
                 r#"falling back to "{}""#,
                 Path::new(cmd.get_program()).display()
@@ -361,75 +324,6 @@ impl<'a> Toolchain<'a> {
         Ok(None)
     }
 
-    /// Tries to find `rust-analyzer` on the PATH when the active toolchain does
-    /// not have `rust-analyzer` installed.
-    ///
-    /// This happens from time to time often because the user wants to use a
-    /// more recent build of RA than the one shipped with rustup, or because
-    /// rustup isn't shipping RA on their host platform at all.
-    ///
-    /// See the following issues for more context:
-    /// - <https://github.com/rust-lang/rustup/issues/3299>
-    /// - <https://github.com/rust-lang/rustup/issues/3846>
-    fn maybe_do_rust_analyzer_fallback(&self, binary: &str) -> anyhow::Result<Option<Command>> {
-        if self.binary_file("rust-analyzer").exists() {
-            return Ok(None);
-        }
-
-        let proc = self.cfg.process;
-        let Some(path) = proc.var_os("PATH") else {
-            return Ok(None);
-        };
-
-        let me = env::current_exe()?;
-
-        // Try to find the first `rust-analyzer` under the `$PATH` that:
-        // - Is an existing file.
-        // - Is not the same file as `me`, i.e. not a rustup proxy.
-        // - Can be executed with `--version` while `RUST_RECURSION_COUNT` is set to
-        //   `RUST_RECURSION_COUNT_MAX + 1`, i.e. doesn't redirect to rustup.
-        for mut p in env::split_paths(&path) {
-            p.push(binary);
-            let is_external_ra = p.is_file()
-                // We report `true` on `is_same_file()` error to prevent an invalid `p`
-                // from becoming the candidate.
-                && !is_same_file(&me, &p).unwrap_or(true);
-            if !is_external_ra {
-                continue;
-            }
-
-            let mut ra = Command::new(&p);
-            self.set_env(&mut ra);
-            ra.arg("--version")
-                .env(
-                    "RUST_RECURSION_COUNT",
-                    (env_var::RUST_RECURSION_COUNT_MAX + 1).to_string(),
-                )
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .stdin(Stdio::null());
-
-            let Ok(mut child) = ra.spawn() else {
-                continue;
-            };
-            match child.wait_timeout(Duration::from_secs(10)) {
-                Ok(Some(s)) if s.success() => (),
-                Ok(Some(_)) | Err(_) => continue,
-                Ok(None) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    continue;
-                }
-            };
-
-            let mut ra = Command::new(p);
-            self.set_env(&mut ra);
-            return Ok(Some(ra));
-        }
-        Ok(None)
-    }
-
-    #[cfg_attr(feature="otel", tracing::instrument(err, fields(binary, recursion = self.cfg.process.var("RUST_RECURSION_COUNT").ok())))]
     fn create_command<T: AsRef<OsStr> + Debug>(&self, binary: T) -> Result<Command, anyhow::Error> {
         // Create the path to this binary within the current toolchain sysroot
         let binary = if let Some(binary_str) = binary.as_ref().to_str() {
@@ -444,18 +338,16 @@ impl<'a> Toolchain<'a> {
         };
 
         let bin_path = self.path.join("bin").join(&binary);
-        let path = if utils::is_file(&bin_path) {
-            &bin_path
-        } else {
-            let recursion_count = self
-                .cfg
-                .process
-                .var("RUST_RECURSION_COUNT")
-                .ok()
-                .and_then(|s| s.parse().ok())
-                .unwrap_or(0);
-            if recursion_count > env_var::RUST_RECURSION_COUNT_MAX - 1 {
-                let binary_lossy: String = binary.to_string_lossy().into();
+        if !utils::is_file(&bin_path) {
+            let binary_lossy: String = binary.to_string_lossy().into();
+            let stem = match EXE_SUFFIX {
+                "" => binary_lossy.as_str(),
+                suffix => binary_lossy.strip_suffix(suffix).unwrap_or(&binary_lossy),
+            };
+            // A missing proxy (rustc, cargo, …) must not be launched by name.
+            // PATH would find this rustover and re-enter it. Any other command is
+            // an ordinary program and is resolved from PATH.
+            if crate::is_proxyable_tools(stem).is_ok() {
                 if matches!(
                     &self.name,
                     ToolchainNameOrPath::Named(ToolchainName::Channel(_))
@@ -470,62 +362,30 @@ impl<'a> Toolchain<'a> {
                 } else {
                     let t = &self.name;
                     return Err(anyhow!(
-                        "'{binary_lossy}' is not installed for the custom toolchain '{t}'.\nnote: this is a custom toolchain, which cannot use `rustup component add`\n\
-                        help: if you built this toolchain from source, and used `rustup toolchain link`, then you may be able to build the component with `x.py`"
+                        "'{binary_lossy}' is not installed for the custom toolchain '{t}'.\nnote: this is a custom toolchain, which cannot use `rustover component add`\n\
+                        help: if you built this toolchain from source, and used `rustover toolchain link`, then you may be able to build the component with `x.py`"
                     ));
                 }
             }
-            Path::new(&binary)
-        };
-        let mut cmd = Command::new(path);
+            let mut cmd = Command::new(&binary_lossy);
+            self.set_env(&mut cmd);
+            return Ok(cmd);
+        }
+        let mut cmd = Command::new(&bin_path);
         self.set_env(&mut cmd);
 
         // If we're running cargo and the `CARGO` environment variable is set
-        // to a rustup proxy then change `CARGO` to be the real cargo binary,
+        // to a rustover proxy then change `CARGO` to be the real cargo binary,
         // but only if we know the absolute path to cargo.
         // This works around an issue with old versions of cargo not updating
         // the environment variable itself.
         if Path::new(&binary).file_stem() == Some("cargo".as_ref())
-            && path.is_absolute()
             && let Some(cargo) = self.cfg.process.var_os("CARGO")
-            && fs::read_link(&cargo).is_ok_and(|p| p.file_stem() == Some("rustup".as_ref()))
+            && fs::read_link(&cargo).is_ok_and(|p| p.file_stem() == Some("rustover".as_ref()))
         {
-            cmd.env("CARGO", path);
+            cmd.env("CARGO", &bin_path);
         }
         Ok(cmd)
-    }
-
-    #[cfg(not(windows))]
-    pub(crate) fn man_path(&self) -> PathBuf {
-        let mut buf = PathBuf::from(&self.path);
-        buf.extend(["share", "man"]);
-        buf
-    }
-
-    pub fn doc_path(&self, relative: impl AsRef<Path>) -> PathBuf {
-        let relative = relative.as_ref();
-        if relative.is_absolute() {
-            return relative.to_owned();
-        }
-
-        let mut doc_dir = self.path.clone();
-        doc_dir.extend(["share", "doc", "rust", "html"]);
-        doc_dir.push(relative);
-
-        doc_dir
-    }
-
-    pub fn open_docs(
-        &self,
-        relative: impl AsRef<Path>,
-        fragment: Option<&str>,
-    ) -> anyhow::Result<()> {
-        let relative = relative.as_ref();
-        let mut doc_url = Url::from_file_path(self.doc_path(relative))
-            .ok()
-            .with_context(|| anyhow!("invalid doc file absolute path `{}`", relative.display()))?;
-        doc_url.set_fragment(fragment);
-        utils::open_browser(doc_url.to_string())
     }
 
     /// Remove the toolchain from disk
@@ -565,7 +425,7 @@ impl<'a> Toolchain<'a> {
                     info!("no toolchain installed for '{name}'");
                     if name == "self" {
                         info!(
-                            "if you meant to uninstall rustup itself, use `rustup self uninstall`"
+                            "if you meant to uninstall rustover itself, use `rustover self uninstall`"
                         );
                     }
                     false

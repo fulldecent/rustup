@@ -6,7 +6,7 @@ import sys
 USAGE = """
 Usage:
   python changelog_helper.py replace-nums CHANGELOG_MARKDOWN
-    Replace Rustup PR numbers or links with `[pr#1234]`, moving the actual links to the bottom
+    Replace Rustover PR numbers or links with `[pr#1234]`, moving the actual links to the bottom
 
   python changelog_helper.py usernames GITHUB_GENERATED_CHANGELOG
     Generate a Markdown list of contributors to be pasted below the line `Thanks go to:`

@@ -26,10 +26,10 @@ use crate::{
         temp,
     },
     download::DownloadOptions,
-    errors::RustupError,
+    errors::RustoverError,
     process::TestProcess,
     test::{
-        Env, RustupHome,
+        Env, RustoverHome,
         dist::*,
         mock::{MockComponentBuilder, MockFile, MockInstallerBuilder},
         test_dir,
@@ -246,7 +246,7 @@ fn bonus_component(name: &'static str, contents: Arc<Vec<u8>>) -> MockPackage {
 
 #[test]
 fn mock_dist_server_smoke_test() {
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+    let tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
     let path = tempdir.path();
 
     create_mock_dist_server(path, None).write(&[MockManifestVersion::V2], false, false);
@@ -287,7 +287,7 @@ fn mock_dist_server_smoke_test() {
 // the next day to the new name.
 #[tokio::test]
 async fn rename_component() {
-    let dist_tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+    let dist_tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
     let url = Url::parse(&format!("file://{}", dist_tempdir.path().to_string_lossy())).unwrap();
 
     let edit_1 = &|_: &str, chan: &mut MockChannel| {
@@ -350,7 +350,7 @@ async fn rename_component() {
 // Test that a rename is ignored if the component with the old name was never installed.
 #[tokio::test]
 async fn rename_component_new() {
-    let dist_tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+    let dist_tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
     let url = Url::parse(&format!("file://{}", dist_tempdir.path().to_string_lossy())).unwrap();
 
     let date_2 = "2016-02-02";
@@ -440,7 +440,7 @@ impl TestContext {
         comps: Compressions,
         env: HashMap<String, String>,
     ) -> Self {
-        let dist_tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+        let dist_tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
         let mock_dist_server = create_mock_dist_server(dist_tempdir.path(), edit);
         let url = Url::parse(&format!("file://{}", dist_tempdir.path().to_string_lossy())).unwrap();
 
@@ -465,11 +465,11 @@ impl TestContext {
             comps.enable_zst(),
         );
 
-        let prefix_tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
-        let work_tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+        let prefix_tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
+        let work_tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
         let toolchain = ChannelToolchainName::from_str("nightly-x86_64-apple-darwin").unwrap();
         let prefix = InstallPrefix::from(prefix_tempdir.path());
-        let tp = TestProcess::new(env::current_dir().unwrap(), &["rustup"], env, "");
+        let tp = TestProcess::new(env::current_dir().unwrap(), &["rustover"], env, "");
 
         Self {
             url,
@@ -627,8 +627,8 @@ async fn unavailable_component() {
 
     // Update without bonus, should fail.
     let err = cx.update_from_dist(&[], &[], false).await.unwrap_err();
-    match err.downcast::<RustupError>() {
-        Ok(RustupError::RequestedComponentsUnavailable {
+    match err.downcast::<RustoverError>() {
+        Ok(RustoverError::RequestedComponentsUnavailable {
             components,
             manifest,
             toolchain,
@@ -672,8 +672,8 @@ async fn unavailable_component_from_profile() {
 
     // Update without rustc, should fail.
     let err = cx.update_from_dist(&[], &[], false).await.unwrap_err();
-    match err.downcast::<RustupError>() {
-        Ok(RustupError::RequestedComponentsUnavailable {
+    match err.downcast::<RustoverError>() {
+        Ok(RustoverError::RequestedComponentsUnavailable {
             components,
             manifest,
             toolchain,
@@ -726,8 +726,8 @@ async fn removed_component() {
     // Update without bonus, should fail with RequestedComponentsUnavailable
     change_channel_date(&cx.url, "nightly", "2016-02-02");
     let err = cx.update_from_dist(&[], &[], false).await.unwrap_err();
-    match err.downcast::<RustupError>() {
-        Ok(RustupError::RequestedComponentsUnavailable {
+    match err.downcast::<RustoverError>() {
+        Ok(RustoverError::RequestedComponentsUnavailable {
             components,
             manifest,
             toolchain,
@@ -782,8 +782,8 @@ async fn unavailable_components_is_target() {
     // Update without rust-std
     change_channel_date(&cx.url, "nightly", "2016-02-02");
     let err = cx.update_from_dist(&[], &[], false).await.unwrap_err();
-    match err.downcast::<RustupError>() {
-        Ok(RustupError::RequestedComponentsUnavailable {
+    match err.downcast::<RustoverError>() {
+        Ok(RustoverError::RequestedComponentsUnavailable {
             components,
             manifest,
             toolchain,
@@ -847,8 +847,8 @@ async fn unavailable_components_with_same_target() {
     // Update without rust-std and rustc
     change_channel_date(&cx.url, "nightly", "2016-02-02");
     let err = cx.update_from_dist(&[], &[], false).await.unwrap_err();
-    match err.downcast::<RustupError>() {
-        Ok(RustupError::RequestedComponentsUnavailable {
+    match err.downcast::<RustoverError>() {
+        Ok(RustoverError::RequestedComponentsUnavailable {
             components,
             manifest,
             toolchain,
@@ -1204,7 +1204,7 @@ async fn remove_extensions_does_not_hang_with_concurrent_downloads_override() {
     let cx = TestContext::with_env(
         None,
         GZOnly,
-        [("RUSTUP_CONCURRENT_DOWNLOADS".to_owned(), "2".to_owned())].into(),
+        [("RUSTOVER_CONCURRENT_DOWNLOADS".to_owned(), "2".to_owned())].into(),
     );
 
     let adds = vec![Component::std(TargetTuple::new("i686-apple-darwin"))];
@@ -1293,8 +1293,8 @@ async fn bad_component_hash() {
 
     let err = cx.update_from_dist(&[], &[], false).await.unwrap_err();
 
-    match err.downcast::<RustupError>() {
-        Ok(RustupError::ComponentDownloadFailed(..)) => (),
+    match err.downcast::<RustoverError>() {
+        Ok(RustoverError::ComponentDownloadFailed(..)) => (),
         _ => panic!(),
     }
 }
@@ -1309,8 +1309,8 @@ async fn unable_to_download_component() {
 
     let err = cx.update_from_dist(&[], &[], false).await.unwrap_err();
 
-    match err.downcast::<RustupError>() {
-        Ok(RustupError::ComponentDownloadFailed(..)) => (),
+    match err.downcast::<RustoverError>() {
+        Ok(RustoverError::ComponentDownloadFailed(..)) => (),
         _ => panic!(),
     }
 }
@@ -1329,7 +1329,7 @@ fn allow_installation(prefix: &InstallPrefix) {
 #[tokio::test]
 async fn reuse_downloaded_file() {
     let mut env = HashMap::default();
-    env.insert("RUSTUP_LOG".to_owned(), "debug".to_owned());
+    env.insert("RUSTOVER_LOG".to_owned(), "debug".to_owned());
     let cx = TestContext::with_env(None, GZOnly, env);
     const EXPECTED_LOG: &str = "reusing previously downloaded file";
 
@@ -1405,7 +1405,7 @@ async fn v2_manifest_checksum_mismatch_surfaces_error() {
         .unwrap();
 
     let root = test_dir().unwrap();
-    let rustup_home = RustupHome::new_in(root.path()).unwrap();
+    let rustover_home = RustoverHome::new_in(root.path()).unwrap();
     let cargo_home = tempfile::Builder::new()
         .prefix("cargo")
         .tempdir_in(root.path())
@@ -1416,15 +1416,15 @@ async fn v2_manifest_checksum_mismatch_surfaces_error() {
         .unwrap();
 
     let mut vars = HashMap::new();
-    rustup_home.apply(&mut vars);
+    rustover_home.apply(&mut vars);
     vars.env(
         "CARGO_HOME",
         cargo_home.path().to_string_lossy().to_string(),
     );
     vars.env("HOME", home.path().to_string_lossy().to_string());
-    vars.env("RUSTUP_DIST_SERVER", cx.url.as_str());
+    vars.env("RUSTOVER_DIST_SERVER", cx.url.as_str());
 
-    let tp = TestProcess::new(env::current_dir().unwrap(), &["rustup"], vars, "");
+    let tp = TestProcess::new(env::current_dir().unwrap(), &["rustover"], vars, "");
     let cfg = Cfg::from_env(tp.process.current_dir().unwrap(), false, true, &tp.process).unwrap();
 
     let dist_opts =
@@ -1437,8 +1437,8 @@ async fn v2_manifest_checksum_mismatch_surfaces_error() {
         .await
         .unwrap_err();
 
-    match err.downcast_ref::<RustupError>() {
-        Some(RustupError::ChecksumFailed { .. }) => {}
+    match err.downcast_ref::<RustoverError>() {
+        Some(RustoverError::ChecksumFailed { .. }) => {}
         e => {
             panic!("expected ChecksumFailed for corrupt v2 manifest, got {e:?} full error: {err:?}")
         }

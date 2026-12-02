@@ -14,13 +14,12 @@ use thiserror::Error as ThisError;
 use tracing::{debug, info, trace, warn};
 
 use crate::{
-    cli::{common, self_update::SelfUpdateMode},
+    cli::common,
     dist::{
         self, ChannelToolchainName, DistOptions, PartialChannelToolchainName, PartialTargetTuple,
         Profile, Switch, TargetTuple,
     },
-    errors::RustupError,
-    fallback_settings::FallbackSettings,
+    errors::RustoverError,
     install::{InstallMethod, UpdateStatus},
     process::Process,
     settings::{MetadataVersion, Settings, SettingsFile},
@@ -49,17 +48,12 @@ pub(crate) struct OverrideFile {
     pub toolchain: ToolchainSection,
 }
 
-impl OverrideFile {
-    fn is_empty(&self) -> bool {
-        self.toolchain.is_empty()
-    }
-}
-
 #[derive(Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub(crate) struct ToolchainSection {
     #[serde(skip_serializing_if = "Option::is_none")]
     channel: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Read so a file that sets `path` can be rejected. Never written.
+    #[serde(default, skip_serializing)]
     path: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub components: Option<Vec<String>>,
@@ -87,46 +81,49 @@ impl ToolchainSection {
     }
 }
 
-impl<T: Into<String>> From<T> for OverrideFile {
-    fn from(channel: T) -> Self {
-        let override_ = channel.into();
-        if Path::new(&override_).is_absolute() {
-            Self {
-                toolchain: ToolchainSection {
-                    path: Some(PathBuf::from(override_)),
-                    ..Default::default()
-                },
+impl OverrideFile {
+    fn is_empty(&self) -> bool {
+        self.toolchain.is_empty()
+    }
+
+    /// Writes a toolchain file. A path toolchain has no file spelling.
+    pub(crate) fn from_override(value: OverrideCfg) -> anyhow::Result<Self> {
+        let mut toolchain = ToolchainSection::default();
+        match value {
+            OverrideCfg::PathBased(path) => {
+                bail!(
+                    "a path toolchain cannot be written to rust-toolchain.toml ({path})\n\
+                     help: run `rustover toolchain link <name> {path}`, then `rustover +<name> toolchain pin`"
+                );
             }
-        } else {
-            Self {
-                toolchain: ToolchainSection {
-                    channel: Some(override_),
-                    ..Default::default()
-                },
+            OverrideCfg::Custom(name) => toolchain.channel = Some(name.to_string()),
+            OverrideCfg::Channel {
+                toolchain: channel,
+                components,
+                targets,
+                profile,
+            } => {
+                toolchain.channel = Some(channel.to_string());
+                toolchain.components = components;
+                toolchain.targets = targets;
+                toolchain.profile = profile.map(|p| p.to_string());
             }
         }
+        Ok(Self { toolchain })
     }
 }
 
 // Represents the source that determined the current active toolchain.
 #[derive(Clone, Debug)]
 pub(crate) enum ActiveSource {
-    Default,
-    Environment,
     CommandLine,
-    OverrideDb(PathBuf),
     ToolchainFile(PathBuf),
 }
 
 impl ActiveSource {
     pub fn to_reason(&self) -> String {
         match self {
-            Self::Default => String::from("it's the default toolchain"),
-            Self::Environment => {
-                String::from("overridden by environment variable RUSTUP_TOOLCHAIN")
-            }
             Self::CommandLine => String::from("overridden by +toolchain on the command line"),
-            Self::OverrideDb(path) => format!("directory override for '{}'", path.display()),
             Self::ToolchainFile(path) => format!("overridden by '{}'", path.display()),
         }
     }
@@ -135,10 +132,7 @@ impl ActiveSource {
 impl Display for ActiveSource {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::Default => "default",
-            Self::Environment => "env",
             Self::CommandLine => "cli",
-            Self::OverrideDb(_) => "path-override",
             Self::ToolchainFile(_) => "toolchain-file",
         })
     }
@@ -161,7 +155,7 @@ impl<T> EnsureInstalled<T> {
 }
 
 impl<T: Display> EnsureInstalled<T> {
-    fn warn_auto_install(&self, process: &Process) {
+    pub(crate) fn warn_auto_install(&self, process: &Process) {
         // If we're already in a recursion, or we haven't just installed the active toolchain, then
         // don't print the warning.
         let recursions = process.var("RUST_RECURSION_COUNT");
@@ -173,8 +167,8 @@ impl<T: Display> EnsureInstalled<T> {
             "the missing active toolchain `{}` has been auto-installed",
             self.inner,
         );
-        warn!("this might cause rustup commands to take longer time to finish than expected");
-        info!("you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`");
+        warn!("this might cause rustover commands to take longer time to finish than expected");
+        info!("you may opt out with `RUSTOVER_AUTO_INSTALL=0` or `rustover set auto-install disable`");
     }
 }
 
@@ -186,10 +180,9 @@ impl<T> Deref for EnsureInstalled<T> {
     }
 }
 
-// Represents a toolchain override from a +toolchain command line option,
-// RUSTUP_TOOLCHAIN environment variable, or rust-toolchain.toml file etc. Can
-// include components and targets from a rust-toolchain.toml that should be
-// downloaded and installed.
+// Represents a toolchain override from a +toolchain command line option
+// or a rust-toolchain.toml file. Can include components and targets from a
+// rust-toolchain.toml that should be downloaded and installed.
 #[derive(Clone, Debug)]
 pub(crate) enum OverrideCfg {
     PathBased(ToolchainPath),
@@ -207,39 +200,19 @@ pub(crate) enum OverrideCfg {
 }
 
 impl OverrideCfg {
-    fn from_file(cfg: &Cfg<'_>, file: OverrideFile) -> anyhow::Result<Self> {
-        let toolchain_name = match (file.toolchain.channel, file.toolchain.path) {
-            (Some(name), None) => Override::<PartialToolchainName>::from_str(&name)?,
-            (None, Some(path)) => {
-                if file.toolchain.targets.is_some()
-                    || file.toolchain.components.is_some()
-                    || file.toolchain.profile.is_some()
-                {
-                    bail!(
-                        "toolchain options are ignored for path toolchain ({})",
-                        path.display()
-                    )
-                }
-                // We -do not- support relative paths, they permit trivial
-                // completely arbitrary code execution in a directory.
-                // Longer term we'll not support path based toolchains at
-                // all, because they also permit arbitrary code execution,
-                // though with more challenges to exploit.
-                return Ok(Self::PathBased(ToolchainPath::try_from(&path as &Path)?));
-            }
-            (Some(channel), Some(path)) => {
-                bail!(
-                    "cannot specify both channel ({}) and path ({}) simultaneously",
-                    channel,
-                    path.display()
-                )
-            }
-            (None, None) => Override::Explicit(
-                cfg.get_default_resolvable()?
-                    .ok_or_else(|| no_toolchain_error(cfg.process))?,
-            ),
+    fn from_file(file: OverrideFile) -> anyhow::Result<Self> {
+        if let Some(path) = file.toolchain.path {
+            bail!(
+                "the 'path' key is not accepted in rust-toolchain.toml ({})\n\
+                 help: run `rustover toolchain link <name> {}`, then set channel to that name",
+                path.display(),
+                path.display(),
+            );
+        }
+        let Some(name) = file.toolchain.channel else {
+            bail!("rust-toolchain.toml must set 'channel'");
         };
-        let toolchain_name = toolchain_name.resolve(cfg)?;
+        let toolchain_name = Override::<PartialToolchainName>::from_str(&name)?.resolve();
         Ok(match toolchain_name {
             PartialToolchainName::Channel(desc) => Self::Channel {
                 toolchain: desc,
@@ -297,42 +270,15 @@ impl From<PartialToolchainNameOrPath> for OverrideCfg {
     }
 }
 
-impl From<OverrideCfg> for OverrideFile {
-    fn from(value: OverrideCfg) -> Self {
-        let mut ts = ToolchainSection::default();
-        match value {
-            OverrideCfg::PathBased(path) => ts.path = Some(path.into()),
-            OverrideCfg::Custom(name) => ts.channel = Some(name.to_string()),
-            OverrideCfg::Channel {
-                toolchain,
-                components,
-                targets,
-                profile,
-            } => {
-                ts.channel = Some(toolchain.to_string());
-                ts.components = components;
-                ts.targets = targets;
-                ts.profile = profile.map(|p| p.to_string());
-            }
-        };
-        Self { toolchain: ts }
-    }
-}
-
-#[cfg(unix)]
-pub(crate) const UNIX_FALLBACK_SETTINGS: &str = "/etc/rustup/settings.toml";
-
 pub(crate) struct Cfg<'a> {
     pub profile_override: Option<Profile>,
-    pub rustup_dir: PathBuf,
+    pub rustover_dir: PathBuf,
     pub settings_file: SettingsFile,
     state_file: StateFile,
-    fallback_settings: Option<FallbackSettings>,
     pub toolchains_dir: PathBuf,
     update_hash_dir: PathBuf,
     pub download_dir: PathBuf,
     pub toolchain_override: Option<Override<PartialToolchainNameOrPath>>,
-    env_override: Option<Override<PartialToolchainNameOrPath>>,
     pub(crate) dist_root_server: String,
     pub dist_root_url: String,
     pub quiet: bool,
@@ -342,8 +288,8 @@ pub(crate) struct Cfg<'a> {
     /// Allows the auto-installation of the active toolchain when it is missing.
     ///
     /// This flag should be set to `false` when auto-installation behavior is undesired, such as
-    /// when running `rustup component` and `rustup target` subcommands. In these cases, it has a
-    /// higher precedence than the `RUSTUP_AUTO_INSTALL` environment variable and the `rustup set
+    /// when running `rustover component` and `rustover target` subcommands. In these cases, it has a
+    /// higher precedence than the `RUSTOVER_AUTO_INSTALL` environment variable and the `rustover set
     /// auto-install` setting.
     pub allow_auto_install: bool,
 }
@@ -355,62 +301,42 @@ impl<'a> Cfg<'a> {
         allow_auto_install: bool,
         process: &'a Process,
     ) -> anyhow::Result<Self> {
-        // Set up the rustup home directory
-        let rustup_dir = process.rustup_home()?;
+        // Set up the rustover home directory
+        let rustover_dir = process.rustover_home()?;
 
-        utils::ensure_dir_exists("home", &rustup_dir)?;
+        utils::ensure_dir_exists("home", &rustover_dir)?;
 
-        let settings_file = SettingsFile::new(rustup_dir.join("settings.toml"));
+        let settings_file = SettingsFile::new(rustover_dir.join("settings.toml"));
         settings_file.with(|s| {
             debug!("read metadata version: {}", s.version);
             if s.version == MetadataVersion::default() {
                 Ok(())
             } else {
                 Err(anyhow!(
-                    "rustup's metadata is out of date. run `rustup self upgrade-data`"
+                    "rustover metadata version {} is not supported",
+                    s.version
                 ))
             }
         })?;
 
-        let state_file = StateFile::new(rustup_dir.join("state.toml"));
+        let state_file = StateFile::new(rustover_dir.join("state.toml"));
 
-        // Centralised file for multi-user systems to provide admin/distributor set initial values.
-        #[cfg(unix)]
-        let fallback_settings = FallbackSettings::new(
-            // If present, use the RUSTUP_OVERRIDE_UNIX_FALLBACK_SETTINGS environment
-            // variable as settings path, or UNIX_FALLBACK_SETTINGS otherwise
-            match process.var("RUSTUP_OVERRIDE_UNIX_FALLBACK_SETTINGS") {
-                Ok(s) => PathBuf::from(s),
-                Err(_) => PathBuf::from(UNIX_FALLBACK_SETTINGS),
-            },
-        )?;
-        #[cfg(windows)]
-        let fallback_settings = None;
-
-        let toolchains_dir = rustup_dir.join("toolchains");
-        let update_hash_dir = rustup_dir.join("update-hashes");
-        let download_dir = rustup_dir.join("downloads");
-
-        // Environment override
-        let env_override = match &process.var_opt("RUSTUP_TOOLCHAIN")? {
-            Some(tc) => Some(Override::<PartialToolchainNameOrPath>::from_str(tc)?),
-            None => None,
-        };
+        let toolchains_dir = rustover_dir.join("toolchains");
+        let update_hash_dir = rustover_dir.join("update-hashes");
+        let download_dir = rustover_dir.join("downloads");
 
         let dist_root_server = dist_root_server(process)?;
         let dist_root = dist_root_server.clone() + "/dist";
 
         let cfg = Self {
             profile_override: None,
-            rustup_dir,
+            rustover_dir,
             settings_file,
             state_file,
-            fallback_settings,
             toolchains_dir,
             update_hash_dir,
             download_dir,
             toolchain_override: None,
-            env_override,
             dist_root_server,
             dist_root_url: dist_root,
             quiet,
@@ -430,23 +356,6 @@ impl<'a> Cfg<'a> {
         Ok(cfg)
     }
 
-    pub(crate) fn set_default(
-        &self,
-        toolchain: Option<&PartialToolchainName>,
-    ) -> anyhow::Result<()> {
-        self.settings_file.with_mut(|s| {
-            s.default_toolchain = toolchain.map(|t| t.to_string());
-            Ok(())
-        })?;
-
-        match toolchain {
-            Some(t) => info!("default toolchain set to {t}"),
-            None => info!("default toolchain unset"),
-        }
-
-        Ok(())
-    }
-
     pub(crate) fn set_profile(&mut self, profile: Profile) -> anyhow::Result<()> {
         self.profile_override = None;
         self.settings_file.with_mut(|s| {
@@ -454,15 +363,6 @@ impl<'a> Cfg<'a> {
             Ok(())
         })?;
         info!("profile set to {}", profile.as_str());
-        Ok(())
-    }
-
-    pub(crate) fn set_auto_self_update(&self, mode: SelfUpdateMode) -> anyhow::Result<()> {
-        self.settings_file.with_mut(|s| {
-            s.auto_self_update = Some(mode);
-            Ok(())
-        })?;
-        info!("auto-self-update mode set to {}", mode.as_str());
         Ok(())
     }
 
@@ -489,7 +389,7 @@ impl<'a> Cfg<'a> {
             return Ok(false);
         }
 
-        if let Ok(mode) = self.process.var("RUSTUP_AUTO_INSTALL") {
+        if let Ok(mode) = self.process.var("RUSTOVER_AUTO_INSTALL") {
             Ok(mode != "0")
         } else {
             self.settings_file
@@ -502,8 +402,8 @@ impl<'a> Cfg<'a> {
     // Returns `Err` if the settings file could not be read or the profile is
     // invalid. Returns `Ok(...)` if there is a valid profile, and `Ok(Profile::Default)`
     // if there is no profile in the settings file. The last variant happens when
-    // a user upgrades from a version of Rustup without profiles to a version of
-    // Rustup with profiles.
+    // a user upgrades from a version of Rustover without profiles to a version of
+    // Rustover with profiles.
     pub(crate) fn get_profile(&self) -> anyhow::Result<Profile> {
         if let Some(p) = self.profile_override {
             return Ok(p);
@@ -543,54 +443,6 @@ impl<'a> Cfg<'a> {
         Ok(self.update_hash_dir.join(toolchain.to_string()))
     }
 
-    #[tracing::instrument(level = "trace", skip_all)]
-    pub(crate) fn upgrade_data(&self) -> anyhow::Result<()> {
-        let current_version = self.settings_file.with(|s| Ok(s.version))?;
-        if current_version == MetadataVersion::default() {
-            info!("nothing to upgrade: metadata version is already '{current_version}'");
-            return Ok(());
-        }
-
-        info!(
-            "upgrading metadata version from {current_version} to {}",
-            MetadataVersion::default()
-        );
-        match current_version {
-            MetadataVersion::V2 => {
-                // The toolchain installation format changed. Just delete them all.
-                warn!(
-                    "this upgrade will remove all existing toolchains; you will need to reinstall them"
-                );
-
-                let dirs = utils::read_dir("toolchains", &self.toolchains_dir)?;
-                for dir in dirs {
-                    let dir = dir.context("IO Error reading toolchains")?;
-                    utils::remove_dir("toolchain", &dir.path())?;
-                }
-
-                // Also delete the update hashes
-                let files = utils::read_dir("update hashes", &self.update_hash_dir)?;
-                for file in files {
-                    let file = file.context("IO Error reading update hashes")?;
-                    utils::remove_file("update hash", &file.path())?;
-                }
-
-                self.settings_file.with_mut(|s| {
-                    s.version = MetadataVersion::default();
-                    Ok(())
-                })
-            }
-            MetadataVersion::V12 => unreachable!(),
-        }
-    }
-
-    pub(crate) fn find_default(&self) -> anyhow::Result<Option<Toolchain<'_>>> {
-        Ok(self
-            .get_default()?
-            .map(|n| Toolchain::new(self, n.into()))
-            .transpose()?)
-    }
-
     pub(crate) async fn toolchain_from_partial(
         &self,
         toolchain: Option<(PartialChannelToolchainName, ActiveSource)>,
@@ -627,8 +479,8 @@ impl<'a> Cfg<'a> {
                 tc.warn_auto_install(self.process);
                 Ok(Some((tc.inner, source)))
             }
-            Err(e) => match e.downcast_ref::<RustupError>() {
-                Some(RustupError::ToolchainNotSelected(_)) => Ok(None),
+            Err(e) => match e.downcast_ref::<RustoverError>() {
+                Some(RustoverError::ToolchainNotSelected(_)) => Ok(None),
                 _ => Err(e),
             },
         }
@@ -637,17 +489,14 @@ impl<'a> Cfg<'a> {
     pub(crate) fn active_toolchain(
         &self,
     ) -> anyhow::Result<Option<(ToolchainNameOrPath, ActiveSource)>> {
-        Ok(
-            if let Some((override_config, source)) = self.find_override_config()? {
-                Some((
-                    override_config.into_local_toolchain_name(&self.default_host_tuple()?)?,
-                    source,
-                ))
-            } else {
-                self.get_default()?
-                    .map(|x| (x.into(), ActiveSource::Default))
-            },
-        )
+        if let Some((override_config, source)) = self.find_override_config()? {
+            Ok(Some((
+                override_config.into_local_toolchain_name(&self.default_host_tuple()?)?,
+                source,
+            )))
+        } else {
+            Ok(None)
+        }
     }
 
     pub(crate) fn find_override_config(
@@ -656,19 +505,9 @@ impl<'a> Cfg<'a> {
         let override_config: Option<(OverrideCfg, ActiveSource)> =
             // First check +toolchain override from the command line
             if let Some(name) = &self.toolchain_override {
-                Some((name.clone().resolve(self)?.into(), ActiveSource::CommandLine))
+                Some((name.clone().resolve().into(), ActiveSource::CommandLine))
             }
-            // Then check the RUSTUP_TOOLCHAIN environment variable
-            else if let Some(name) = &self.env_override {
-                // Because path based toolchain files exist, this has to support
-                // custom, distributable, and absolute path toolchains otherwise
-                // rustup's export of a RUSTUP_TOOLCHAIN when running a process will
-                // error when a nested rustup invocation occurs
-                Some((name.clone().resolve(self)?.into(), ActiveSource::Environment))
-            }
-            // Then walk up the directory tree from 'path' looking for either the
-            // directory in the override database, or a `rust-toolchain{.toml}` file,
-            // in that order.
+            // Then walk up the directory tree looking for a `rust-toolchain.toml` file.
             else if let Some((override_cfg, active_source)) = self.settings_file.with(|s| {
                     self.find_override_from_dir_walk(&self.current_dir, s)
                 })? {
@@ -687,66 +526,21 @@ impl<'a> Cfg<'a> {
         dir: &Path,
         settings: &Settings,
     ) -> anyhow::Result<Option<(OverrideCfg, ActiveSource)>> {
-        let overrides = settings.overrides_by_dir();
         let mut dir = Some(dir);
 
         while let Some(d) = dir {
-            // First check the override database
-            if let Some(name) = overrides.get(d) {
-                let source = ActiveSource::OverrideDb(d.to_owned());
-                return Ok(Some((
-                    Override::<PartialToolchainName>::from_str(name)?
-                        .resolve(self)?
-                        .into(),
-                    source,
-                )));
-            }
+            // Look for `rust-toolchain.toml`. A plain `rust-toolchain` file is not a pin.
+            let toolchain_file = d.join("rust-toolchain.toml");
 
-            // Then look for 'rust-toolchain' or 'rust-toolchain.toml'
-            let path_rust_toolchain = d.join("rust-toolchain");
-            let path_rust_toolchain_toml = d.join("rust-toolchain.toml");
-
-            let (toolchain_file, contents, parse_mode) = match (
-                utils::read_file("toolchain file", &path_rust_toolchain),
-                utils::read_file("toolchain file", &path_rust_toolchain_toml),
-            ) {
-                (contents, Err(_)) => {
-                    // no `rust-toolchain.toml` exists
-                    (path_rust_toolchain, contents, ParseMode::Both)
-                }
-                (Err(_), Ok(contents)) => {
-                    // only `rust-toolchain.toml` exists
-                    (path_rust_toolchain_toml, Ok(contents), ParseMode::OnlyToml)
-                }
-                (Ok(contents), Ok(_)) => {
-                    // both `rust-toolchain` and `rust-toolchain.toml` exist
-
-                    warn!(
-                        "both {} and {} exist; using contents of {0}",
-                        path_rust_toolchain
-                            .canonicalize()
-                            .unwrap_or_else(|_| PathBuf::from(&path_rust_toolchain))
-                            .display(),
-                        path_rust_toolchain_toml
-                            .canonicalize()
-                            .unwrap_or_else(|_| PathBuf::from(&path_rust_toolchain_toml))
-                            .display(),
-                    );
-
-                    (path_rust_toolchain, Ok(contents), ParseMode::Both)
-                }
-            };
-
-            if let Ok(contents) = contents {
+            if let Ok(contents) = utils::read_file("toolchain file", &toolchain_file) {
                 // XXX Should not return the unvalidated contents; but a new
                 // internal only safe struct
-                let override_file =
-                    Cfg::parse_override_file(contents, parse_mode).with_context(|| {
-                        RustupError::ParsingFile {
-                            name: "override",
-                            path: toolchain_file.clone(),
-                        }
-                    })?;
+                let override_file = Cfg::parse_override_file(contents).with_context(|| {
+                    RustoverError::ParsingFile {
+                        name: "override",
+                        path: toolchain_file.clone(),
+                    }
+                })?;
                 if let Some(toolchain_name_str) = &override_file.toolchain.channel {
                     let toolchain_override =
                         Override::<PartialToolchainName>::from_str(toolchain_name_str.as_str())
@@ -756,7 +550,7 @@ impl<'a> Cfg<'a> {
                                     toolchain_file.display()
                                 )
                             })?;
-                    let toolchain_name = toolchain_override.resolve(self)?;
+                    let toolchain_name = toolchain_override.resolve();
                     let default_host = default_host_tuple(settings, self.process);
                     // Do not permit architecture/os selection in channels as
                     // these are host specific and toolchain files are portable.
@@ -790,7 +584,7 @@ impl<'a> Cfg<'a> {
                 }
 
                 let source = ActiveSource::ToolchainFile(toolchain_file);
-                let override_cfg = OverrideCfg::from_file(self, override_file)?;
+                let override_cfg = OverrideCfg::from_file(override_file)?;
                 return Ok(Some((override_cfg, source)));
             }
 
@@ -800,33 +594,20 @@ impl<'a> Cfg<'a> {
         Ok(None)
     }
 
-    fn parse_override_file<S: AsRef<str>>(
-        contents: S,
-        parse_mode: ParseMode,
-    ) -> anyhow::Result<OverrideFile> {
+    fn parse_override_file<S: AsRef<str>>(contents: S) -> anyhow::Result<OverrideFile> {
         let contents = contents.as_ref();
 
-        match (contents.lines().count(), parse_mode) {
-            (0, _) => Err(anyhow!(OverrideFileConfigError::Empty)),
-            (1, ParseMode::Both) => {
-                let channel = contents.trim();
+        if contents.lines().count() == 0 || contents.trim().is_empty() {
+            return Err(anyhow!(OverrideFileConfigError::Empty));
+        }
 
-                if channel.is_empty() {
-                    Err(anyhow!(OverrideFileConfigError::Empty))
-                } else {
-                    Ok(channel.into())
-                }
-            }
-            _ => {
-                let override_file = toml::from_str::<OverrideFile>(contents)
-                    .context(OverrideFileConfigError::Parsing)?;
+        let override_file =
+            toml::from_str::<OverrideFile>(contents).context(OverrideFileConfigError::Parsing)?;
 
-                if override_file.is_empty() {
-                    Err(anyhow!(OverrideFileConfigError::Invalid))
-                } else {
-                    Ok(override_file)
-                }
-            }
+        if override_file.is_empty() {
+            Err(anyhow!(OverrideFileConfigError::Invalid))
+        } else {
+            Ok(override_file)
         }
     }
 
@@ -885,17 +666,6 @@ impl<'a> Cfg<'a> {
                 UpdateStatus::Unchanged
             };
             Ok((EnsureInstalled::new(toolchain, status), source))
-        } else if let Some(toolchain) = self.get_default()? {
-            let source = ActiveSource::Default;
-            let status = if let ToolchainName::Channel(desc) = &toolchain {
-                self.ensure_installed(desc, vec![], vec![], None, force_non_host, verbose)
-                    .await?
-                    .status
-            } else {
-                Toolchain::with_source(self, toolchain.clone().into(), &source)?;
-                UpdateStatus::Unchanged
-            };
-            Ok((EnsureInstalled::new(toolchain.into(), status), source))
         } else {
             Err(no_toolchain_error(self.process))
         }
@@ -937,7 +707,7 @@ impl<'a> Cfg<'a> {
         )?;
 
         Ok(match ChannelToolchain::new(self, toolchain.clone()) {
-            Err(RustupError::ToolchainNotInstalled { .. }) => {
+            Err(RustoverError::ToolchainNotInstalled { .. }) => {
                 let tc = ChannelToolchain::install(options).await?;
                 EnsureInstalled::new(tc.inner.into(), tc.status)
             }
@@ -957,39 +727,6 @@ impl<'a> Cfg<'a> {
             }
             Err(e) => return Err(e.into()),
         })
-    }
-
-    /// Gets the configured default toolchain name in its resolved form, if any.
-    ///
-    /// This is essentially [`Cfg::get_default_resolvable()`] with an extra resolution step.
-    pub(crate) fn get_default(&self) -> anyhow::Result<Option<ToolchainName>> {
-        let Some(toolchain) = self.get_default_resolvable()? else {
-            return Ok(None);
-        };
-        Ok(Some(toolchain.complete(&self.default_host_tuple()?)?))
-    }
-
-    /// Gets the configured default toolchain name in its unresolved form, if any.
-    ///
-    /// # Errors
-    ///
-    /// This function returns an error if:
-    /// - The configuration file is invalid.
-    /// - The configuration file contains an illegal default toolchain name.
-    pub(crate) fn get_default_resolvable(&self) -> anyhow::Result<Option<PartialToolchainName>> {
-        let user_opt = self.settings_file.with(|s| Ok(s.default_toolchain.clone()));
-        let toolchain_maybe_str = if let Some(fallback_settings) = &self.fallback_settings {
-            match user_opt {
-                Err(_) | Ok(None) => Ok(fallback_settings.default_toolchain.clone()),
-                o => o,
-            }
-        } else {
-            user_opt
-        }?;
-        let Some(toolchain) = &toolchain_maybe_str else {
-            return Ok(None);
-        };
-        Ok(Some(PartialToolchainName::from_str(toolchain)?))
     }
 
     /// Lists all the installed toolchains.
@@ -1061,18 +798,6 @@ impl<'a> Cfg<'a> {
         Ok(channels)
     }
 
-    /// Create an override for a toolchain
-    pub(crate) fn make_override(
-        &self,
-        path: &Path,
-        toolchain: &impl Display,
-    ) -> anyhow::Result<()> {
-        self.settings_file.with_mut(|s| {
-            s.add_override(path, toolchain.to_string());
-            Ok(())
-        })
-    }
-
     pub(crate) fn set_default_host_tuple(&self, host_tuple: String) -> anyhow::Result<()> {
         // Ensure that the provided host tuple is capable of resolving
         // against the 'stable' toolchain.  This provides early errors
@@ -1118,7 +843,7 @@ impl<'a> Cfg<'a> {
         let stable = match ChannelToolchain::new(self, stable_desc) {
             Ok(stable) => stable,
             // If the `stable` toolchain is not installed, we don't notify the user.
-            Err(RustupError::ToolchainNotInstalled { .. }) => return Ok(()),
+            Err(RustoverError::ToolchainNotInstalled { .. }) => return Ok(()),
             Err(e) => return Err(anyhow!(e).context("while looking for local stable toolchain")),
         };
         let release_date_str = match stable.get_manifestation() {
@@ -1155,7 +880,7 @@ impl<'a> Cfg<'a> {
 
         writeln!(
             self.process.stderr().lock(),
-            "hint: a new stable Rust release is available, run `rustup update stable` to install it"
+            "hint: a new stable Rust release is available, run `rustover update stable` to install it"
         )?;
 
         Ok(())
@@ -1165,17 +890,17 @@ impl<'a> Cfg<'a> {
 /// The root path of the release server, without the `/dist` suffix.
 /// By default, it points to [`dist::DEFAULT_DIST_SERVER`].
 fn dist_root_server(process: &Process) -> anyhow::Result<String> {
-    if let Some(s) = process.var_opt("RUSTUP_DIST_SERVER")? {
-        trace!("`RUSTUP_DIST_SERVER` has been set to `{s}`");
+    if let Some(s) = process.var_opt("RUSTOVER_DIST_SERVER")? {
+        trace!("`RUSTOVER_DIST_SERVER` has been set to `{s}`");
         return Ok(s);
     }
 
     // For backwards compatibility
-    let Some(mut root) = process.var_opt("RUSTUP_DIST_ROOT")? else {
+    let Some(mut root) = process.var_opt("RUSTOVER_DIST_ROOT")? else {
         return Ok(dist::DEFAULT_DIST_SERVER.to_owned());
     };
 
-    trace!("`RUSTUP_DIST_ROOT` has been set to `{root}`");
+    trace!("`RUSTOVER_DIST_ROOT` has been set to `{root}`");
     if let Some(stripped) = root.strip_suffix("/dist") {
         root.truncate(stripped.len());
     }
@@ -1186,15 +911,13 @@ impl Debug for Cfg<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self {
             profile_override,
-            rustup_dir,
+            rustover_dir,
             settings_file,
             state_file,
-            fallback_settings,
             toolchains_dir,
             update_hash_dir,
             download_dir,
             toolchain_override,
-            env_override,
             dist_root_server,
             dist_root_url,
             quiet,
@@ -1205,15 +928,13 @@ impl Debug for Cfg<'_> {
 
         f.debug_struct("Cfg")
             .field("profile_override", profile_override)
-            .field("rustup_dir", rustup_dir)
+            .field("rustover_dir", rustover_dir)
             .field("settings_file", settings_file)
             .field("state_file", state_file)
-            .field("fallback_settings", fallback_settings)
             .field("toolchains_dir", toolchains_dir)
             .field("update_hash_dir", update_hash_dir)
             .field("download_dir", download_dir)
             .field("toolchain_override", toolchain_override)
-            .field("env_override", env_override)
             .field("dist_root_server", dist_root_server)
             .field("dist_root_url", dist_root_url)
             .field("quiet", quiet)
@@ -1224,7 +945,7 @@ impl Debug for Cfg<'_> {
 }
 
 /// Contrary to `settings.toml`, this file is not intended to be user-facing
-/// and is intended to merely persistently story rustup's internal state.
+/// and is intended to merely persistently story rustover's internal state.
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct StateFile {
     path: PathBuf,
@@ -1240,7 +961,7 @@ impl StateFile {
             return Ok(State::default());
         }
         let content = utils::read_locked_file("state", &self.path)?;
-        State::parse(&content).with_context(|| RustupError::ParsingFile {
+        State::parse(&content).with_context(|| RustoverError::ParsingFile {
             name: "state",
             path: self.path.clone(),
         })
@@ -1287,21 +1008,7 @@ pub(crate) fn default_host_tuple(s: &Settings, process: &Process) -> TargetTuple
 }
 
 pub(crate) fn no_toolchain_error(process: &Process) -> anyhow::Error {
-    RustupError::ToolchainNotSelected(process.name().unwrap_or_else(|| "Rust".into())).into()
-}
-
-/// Specifies how a `rust-toolchain`/`rust-toolchain.toml` configuration file should be parsed.
-enum ParseMode {
-    /// Only permit TOML format in a configuration file.
-    ///
-    /// This variant is used for `rust-toolchain.toml` files (with `.toml` extension).
-    OnlyToml,
-    /// Permit both the legacy format (i.e. just the channel name) and the TOML format in
-    /// a configuration file.
-    ///
-    /// This variant is used for `rust-toolchain` files (no file extension) for backwards
-    /// compatibility.
-    Both,
+    RustoverError::ToolchainNotSelected(process.name().unwrap_or_else(|| "Rust".into())).into()
 }
 
 /// Installed paths
@@ -1319,22 +1026,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_legacy_toolchain_file() {
-        let contents = "nightly-2020-07-10";
-
-        let result = Cfg::parse_override_file(contents, ParseMode::Both);
-        assert_eq!(
-            result.unwrap(),
-            OverrideFile {
-                toolchain: ToolchainSection {
-                    channel: Some(contents.into()),
-                    path: None,
-                    components: None,
-                    targets: None,
-                    profile: None,
-                }
-            }
-        );
+    fn parse_bare_channel_name_is_rejected() {
+        let result = Cfg::parse_override_file("nightly-2020-07-10");
+        assert!(matches!(
+            result.unwrap_err().downcast::<OverrideFileConfigError>(),
+            Ok(OverrideFileConfigError::Parsing)
+        ));
     }
 
     #[test]
@@ -1346,7 +1043,7 @@ targets = [ "wasm32-unknown-unknown", "thumbv2-none-eabi" ]
 profile = "default"
 "#;
 
-        let result = Cfg::parse_override_file(contents, ParseMode::Both);
+        let result = Cfg::parse_override_file(contents);
         assert_eq!(
             result.unwrap(),
             OverrideFile {
@@ -1370,7 +1067,7 @@ profile = "default"
 channel = "nightly-2020-07-10"
 "#;
 
-        let result = Cfg::parse_override_file(contents, ParseMode::Both);
+        let result = Cfg::parse_override_file(contents);
         assert_eq!(
             result.unwrap(),
             OverrideFile {
@@ -1386,24 +1083,32 @@ channel = "nightly-2020-07-10"
     }
 
     #[test]
-    fn parse_toml_toolchain_file_only_path() {
+    fn path_key_in_toolchain_file_is_rejected() {
         let contents = r#"[toolchain]
 path = "foobar"
 "#;
 
-        let result = Cfg::parse_override_file(contents, ParseMode::Both);
+        let file = Cfg::parse_override_file(contents).unwrap();
         assert_eq!(
-            result.unwrap(),
-            OverrideFile {
-                toolchain: ToolchainSection {
-                    channel: None,
-                    path: Some("foobar".into()),
-                    components: None,
-                    targets: None,
-                    profile: None,
-                }
-            }
+            file.toolchain.path.as_deref(),
+            Some(Path::new("foobar"))
         );
+        let err = OverrideCfg::from_file(file).unwrap_err().to_string();
+        assert!(
+            err.contains("the 'path' key is not accepted"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn profile_only_toolchain_file_must_set_channel() {
+        let contents = r#"[toolchain]
+profile = "minimal"
+"#;
+
+        let file = Cfg::parse_override_file(contents).unwrap();
+        let err = OverrideCfg::from_file(file).unwrap_err().to_string();
+        assert!(err.contains("must set 'channel'"), "{err}");
     }
 
     #[test]
@@ -1412,7 +1117,7 @@ path = "foobar"
 profile = "minimal"
 "#;
 
-        let result = Cfg::parse_override_file(contents, ParseMode::OnlyToml);
+        let result = Cfg::parse_override_file(contents);
         assert_eq!(
             result.unwrap(),
             OverrideFile {
@@ -1434,7 +1139,7 @@ channel = "nightly-2020-07-10"
 components = []
 "#;
 
-        let result = Cfg::parse_override_file(contents, ParseMode::Both);
+        let result = Cfg::parse_override_file(contents);
         assert_eq!(
             result.unwrap(),
             OverrideFile {
@@ -1456,7 +1161,7 @@ channel = "nightly-2020-07-10"
 targets = []
 "#;
 
-        let result = Cfg::parse_override_file(contents, ParseMode::Both);
+        let result = Cfg::parse_override_file(contents);
         assert_eq!(
             result.unwrap(),
             OverrideFile {
@@ -1477,7 +1182,7 @@ targets = []
 components = [ "rustfmt" ]
 "#;
 
-        let result = Cfg::parse_override_file(contents, ParseMode::Both);
+        let result = Cfg::parse_override_file(contents);
         assert_eq!(
             result.unwrap(),
             OverrideFile {
@@ -1498,7 +1203,7 @@ components = [ "rustfmt" ]
 [toolchain]
 "#;
 
-        let result = Cfg::parse_override_file(contents, ParseMode::Both);
+        let result = Cfg::parse_override_file(contents);
         assert!(matches!(
             result.unwrap_err().downcast::<OverrideFileConfigError>(),
             Ok(OverrideFileConfigError::Invalid)
@@ -1509,7 +1214,7 @@ components = [ "rustfmt" ]
     fn parse_empty_toolchain_file() {
         let contents = "";
 
-        let result = Cfg::parse_override_file(contents, ParseMode::Both);
+        let result = Cfg::parse_override_file(contents);
         assert!(matches!(
             result.unwrap_err().downcast::<OverrideFileConfigError>(),
             Ok(OverrideFileConfigError::Empty)
@@ -1520,7 +1225,7 @@ components = [ "rustfmt" ]
     fn parse_whitespace_toolchain_file() {
         let contents = "   ";
 
-        let result = Cfg::parse_override_file(contents, ParseMode::Both);
+        let result = Cfg::parse_override_file(contents);
         assert!(matches!(
             result.unwrap_err().downcast::<OverrideFileConfigError>(),
             Ok(OverrideFileConfigError::Empty)
@@ -1533,7 +1238,7 @@ components = [ "rustfmt" ]
 channel = nightly
 "#;
 
-        let result = Cfg::parse_override_file(contents, ParseMode::Both);
+        let result = Cfg::parse_override_file(contents);
         assert!(matches!(
             result.unwrap_err().downcast::<OverrideFileConfigError>(),
             Ok(OverrideFileConfigError::Parsing)

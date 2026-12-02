@@ -1,5 +1,5 @@
 name: I am experiencing a panic on WSL
-description: Report a panic when using Rustup on WSL
+description: Report a panic when using Rustover on WSL
 labels: [bug]
 body:
   - type: markdown
@@ -16,9 +16,9 @@ body:
               left: `22`,
              right: `4`', src/libstd/sys/unix/thread.rs:166:21
 
-        This is a bug, but it's a bug in WSL, not in Rust/Rustup and will
+        This is a bug, but it's a bug in WSL, not in Rust/Rustover and will
         affect other programs built with Rust too.  Working around it
-        with Rustup will not help you until WSL (or glibc) is fixed.
+        with Rustover will not help you until WSL (or glibc) is fixed.
 
         This is known to affect:
 
@@ -73,8 +73,8 @@ body:
   - type: textarea
     id: version
     attributes:
-      label: Rustup version
-      description: Output of `rustup --version`
+      label: Rustover version
+      description: Output of `rustover --version`
       render: console
     validations:
       required: true
@@ -83,7 +83,7 @@ body:
     id: toolchains
     attributes:
       label: Installed toolchains
-      description: Output of `rustup show`
+      description: Output of `rustover show`
       render: console
     validations:
       required: true

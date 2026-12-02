@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     dist::{ChannelToolchainName, DistError, Profile, TargetTuple, config::Config},
-    errors::RustupError,
+    errors::RustoverError,
     toolchain::ChannelToolchain,
 };
 
@@ -274,7 +274,7 @@ pub struct Component {
     pub pkg: String,
     #[serde(with = "component_target")]
     pub target: Option<TargetTuple>,
-    // Older Rustup distinguished between components (which are essential) and
+    // Older Rustover distinguished between components (which are essential) and
     // extensions (which are not).
     #[serde(default)]
     pub is_extension: bool,
@@ -409,10 +409,10 @@ impl Manifest {
     fn validate_targeted_package(&self, tpkg: &TargetedPackage) -> anyhow::Result<()> {
         for c in tpkg.components.iter() {
             let cpkg = self.get_package(&c.pkg).with_context(|| {
-                RustupError::MissingPackageForComponent(self.short_name(c).to_owned())
+                RustoverError::MissingPackageForComponent(self.short_name(c).to_owned())
             })?;
             let _ctpkg = cpkg.get_target(c.target.as_ref()).with_context(|| {
-                RustupError::MissingPackageForComponent(self.short_name(c).to_owned())
+                RustoverError::MissingPackageForComponent(self.short_name(c).to_owned())
             })?;
         }
         Ok(())
@@ -613,7 +613,7 @@ impl Component {
             true
         } else if self.target.is_none() {
             // We weren't in the given component set, but we're a package
-            // which targets "*" and as such older rustups might have
+            // which targets "*" and as such older rustovers might have
             // accidentally made us target specific due to a bug in profiles.
             components
                 .iter()
@@ -646,12 +646,12 @@ impl ManifestVersion {
 }
 
 impl FromStr for ManifestVersion {
-    type Err = RustupError;
+    type Err = RustoverError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "2" => Ok(Self::V2),
-            _ => Err(RustupError::UnsupportedVersion(s.to_owned())),
+            _ => Err(RustoverError::UnsupportedVersion(s.to_owned())),
         }
     }
 }
@@ -665,7 +665,7 @@ impl fmt::Display for ManifestVersion {
 #[cfg(test)]
 mod tests {
     use crate::{
-        RustupError,
+        RustoverError,
         dist::{TargetTuple, manifest::Manifest},
     };
 
@@ -764,8 +764,8 @@ date = "2015-10-10"
 
         let err = Manifest::parse(manifest).unwrap_err();
 
-        match err.downcast::<RustupError>().unwrap() {
-            RustupError::MissingPackageForComponent(_) => {}
+        match err.downcast::<RustoverError>().unwrap() {
+            RustoverError::MissingPackageForComponent(_) => {}
             _ => panic!(),
         }
     }

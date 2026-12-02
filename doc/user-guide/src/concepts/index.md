@@ -1,18 +1,29 @@
 # Concepts
 
-## How rustup works
+## How rustover works
 
-`rustup` is a _toolchain multiplexer_. It installs and manages many Rust
-toolchains and presents them all through a single set of tools installed to
-`~/.cargo/bin`. The [`rustc`] and [`cargo`] executables installed in
-`~/.cargo/bin` are _[proxies]_ that delegate to the real toolchain. `rustup`
-then provides mechanisms to easily change the active toolchain by
-reconfiguring the behavior of the proxies.
+`rustover` installs and manages many Rust toolchains. A rustover command selects
+one toolchain in this order:
 
-So when `rustup` is first installed, running `rustc` will run the proxy in
-`$HOME/.cargo/bin/rustc`, which in turn will run the stable compiler. If you
-later _change the default toolchain_ to nightly with `rustup default nightly`,
-then that same proxy will run the `nightly` compiler instead.
+1. An in-line specification on that command, such as
+   `rustover +nightly run cargo build`.
+2. The nearest `rust-toolchain.toml`, walking from the current directory
+   toward the filesystem root.
+
+If neither is present, the command exits with an error.
+
+`rustover run` installs a missing channel from that selection and puts the
+toolchain's binaries and libraries on the child process path. With no
+`+toolchain` argument, as in `rustover run cargo build`, the file walk above
+supplies the toolchain.
+
+The installer copies only the `rustover` binary. Run a program with
+`rustover +toolchain run`.
+
+The same binary can be started under another name, such as [`rustc`] or
+[`cargo`]. That name is a [shim][proxies]. A shim is possible. These
+instructions run programs with the `rustover` command. The installer does not
+create a shim.
 
 This is similar to Ruby's [rbenv], Python's [pyenv], or Node's [nvm].
 
@@ -37,7 +48,7 @@ This is similar to Ruby's [rbenv], Python's [pyenv], or Node's [nvm].
   "target" specifies the platform that the code will be generated for. By
   default, `cargo` and `rustc` use the host toolchain's platform as the
   target. To build for a different target, usually the target's standard
-  library needs to be installed first via the `rustup target` command. See the
+  library needs to be installed first via the `rustover target` command. See the
   [Cross-compilation] chapter for more details.
 
 - **component** --- Each release of Rust includes several "components", some of
@@ -48,8 +59,10 @@ This is similar to Ruby's [rbenv], Python's [pyenv], or Node's [nvm].
   "profile" defines a grouping of components. See the [Profiles] chapter for
   more details.
 
-- **proxy** --- A wrapper for a common Rust component (like `rustc`), built to forward
-  CLI invocations to the active Rust toolchain. See the [Proxies] chapter for more details.
+- **shim** --- The rustover binary invoked under the name of a Rust tool, such as
+  `rustc` or `cargo`. It forwards that command to the selected toolchain. A
+  shim is possible. Run programs with the `rustover` command. See the [Proxies]
+  chapter for the names rustover recognizes.
 
 [`clippy`]: https://github.com/rust-lang/rust-clippy
 [components]: components.md

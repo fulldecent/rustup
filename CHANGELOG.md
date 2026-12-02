@@ -2,28 +2,28 @@
 
 ## [1.29.0] - 2026-03-05
 
-This new release of rustup comes with significant changes.
+This new release of rustover comes with significant changes.
 
 The headline feature is better concurrency for certain operations,
 implemented by @FranciscoTGouveia with the help from the team as a part of
 the GSoC 2025 event:
 
-- Improved the UX for the `rustup update` and `rustup toolchain` subcommands by
+- Improved the UX for the `rustover update` and `rustover toolchain` subcommands by
   downloading components concurrently and unpacking during downloads, which
   should speed up the toolchain installation process. Meanwhile, progress bars
   have been updated accordingly to and provide better feedback about where time
   is being spent. [pr#4426] [pr#4436] [pr#4471] [pr#4605]
 
-  - You can use the `RUSTUP_CONCURRENT_DOWNLOADS` environment variable to
+  - You can use the `RUSTOVER_CONCURRENT_DOWNLOADS` environment variable to
     adjust the number of concurrent downloads to better reflect the needs of
     your specific environment (the current default is `2`). Particularly, you
     may set the value to `1` to restore the sequential downloading behavior.
     [pr#4455]
 
-- Improved the UX for the `rustup check` subcommand by checking for toolchain
+- Improved the UX for the `rustover check` subcommand by checking for toolchain
   updates concurrently and updating the progress reporting UI. [pr#4388]
 
-rustup now officially supports the following host platforms:
+rustover now officially supports the following host platforms:
 
 - `sparcv9-sun-solaris` [pr#4380]
 - `x86_64-pc-solaris` [pr#4380]
@@ -35,21 +35,21 @@ In addition, basic support for more shells has been added, including:
 
 This release also comes with other quality-of-life improvements, to name a few:
 
-- When running rust-analyzer via a proxy, rustup will consider the
-  `rust-analyzer` binary from `PATH` when the rustup-managed one is not found.
+- When running rust-analyzer via a proxy, rustover will consider the
+  `rust-analyzer` binary from `PATH` when the rustover-managed one is not found.
   [pr#4324]
 
 - Empty environment variables are now treated as unset. This should help with
   resetting configuration values to default when an override is present.
   [pr#4422]
 
-- `rustup check` will use different exit codes based on whether new updates
+- `rustover check` will use different exit codes based on whether new updates
   have been found: it will exit with `100` on any updates or `0` for no
   updates. [pr#4694]
 
 Furthermore, @FranciscoTGouveia has joined the team. He has shown his talent,
 enthusiasm and commitment to the project since the first interactions with
-rustup, so we are thrilled to have him on board and are actively looking
+rustover, so we are thrilled to have him on board and are actively looking
 forward to what we can achieve together.
 
 [1.29.0]: https://github.com/rust-lang/rustup/releases/tag/1.29.0
@@ -77,11 +77,11 @@ forward to what we can achieve together.
 - Fix cargo lints on Windows by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4335
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4341
 - Log versions during self updates by @djc in https://github.com/rust-lang/rustup/pull/4331
-- feat(custom-toolchains): `rustup show` now reporting installed targets by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4333
+- feat(custom-toolchains): `rustover show` now reporting installed targets by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4333
 - refactor(test): add new APIs for easier snapshot testing by @rami3l in https://github.com/rust-lang/rustup/pull/4334
 - style(test): clarify uses of `snapbox::str![]` by @rami3l in https://github.com/rust-lang/rustup/pull/4342
 - feat(self_update): add proxy sanity checks by @manyinsects in https://github.com/rust-lang/rustup/pull/4338
-- rustup check: add exit status and no-self-update logic by @tjkirch in https://github.com/rust-lang/rustup/pull/4340
+- rustover check: add exit status and no-self-update logic by @tjkirch in https://github.com/rust-lang/rustup/pull/4340
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4348
 - fix(deps): update rust crate opener to 0.8.0 by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4346
 - Skip manifest loading if there are no components/targets to check by @Kobzol in https://github.com/rust-lang/rustup/pull/4350
@@ -89,7 +89,7 @@ forward to what we can achieve together.
 - Custom list tweaks by @djc in https://github.com/rust-lang/rustup/pull/4351
 - test(cli-self-upd): migrate to `.expect()` APIs by @rami3l in https://github.com/rust-lang/rustup/pull/4343
 - test(cli-paths): migrate to `.expect()` APIs by @rami3l in https://github.com/rust-lang/rustup/pull/4354
-- Unset RUSTUP_AUTO_INSTALL for tests by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4360
+- Unset RUSTOVER_AUTO_INSTALL for tests by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4360
 - test(cli-inst-interactive): migrate to `.expect()` APIs by @rami3l in https://github.com/rust-lang/rustup/pull/4353
 - Increase Windows main thread stack size to 2mb by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4362
 - Clean up installed components/targets list tweaks by @djc in https://github.com/rust-lang/rustup/pull/4361
@@ -97,7 +97,7 @@ forward to what we can achieve together.
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4357
 - Update platforms to 3.6 by @djc in https://github.com/rust-lang/rustup/pull/4364
 - Fix CI image names for downloading ARM and PowerPC artifacts by @Kobzol in https://github.com/rust-lang/rustup/pull/4368
-- test(cli-rustup): migrate to `.expect()` APIs by @rami3l in https://github.com/rust-lang/rustup/pull/4365
+- test(cli-rustover): migrate to `.expect()` APIs by @rami3l in https://github.com/rust-lang/rustup/pull/4365
 - fix(deps): update opentelemetry by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4371
 - test(download): serialize tests with proxy-sensitive URLs by @cuviper in https://github.com/rust-lang/rustup/pull/4372
 - test(cli-misc): migrate to `.expect()` APIs by @rami3l in https://github.com/rust-lang/rustup/pull/4363
@@ -109,7 +109,7 @@ forward to what we can achieve together.
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4379
 - test: finish migration to `.expect()` APIs by @rami3l in https://github.com/rust-lang/rustup/pull/4376
 - add Solaris support by @psumbera in https://github.com/rust-lang/rustup/pull/4380
-- Fix rustup-init.sh cputype check for sparcv9 by @psumbera in https://github.com/rust-lang/rustup/pull/4382
+- Fix rustover-init.sh cputype check for sparcv9 by @psumbera in https://github.com/rust-lang/rustup/pull/4382
 - docs(README): update CI status badge by @rami3l in https://github.com/rust-lang/rustup/pull/4383
 - Emphasize that `llvm-tools` dist component is not subject to compiler stability guarantees by @jieyouxu in https://github.com/rust-lang/rustup/pull/4384
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4386
@@ -126,7 +126,7 @@ forward to what we can achieve together.
 - Check for updates concurrently by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4388
 - Bump `toml` to 0.9 by @Kobzol in https://github.com/rust-lang/rustup/pull/4405
 - Limit the default number of I/O threads by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4407
-- Introduce `RUSTUP_TERM_WIDTH` and `RUSTUP_TERM_PROGRESS_WHEN` by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4406
+- Introduce `RUSTOVER_TERM_WIDTH` and `RUSTOVER_TERM_PROGRESS_WHEN` by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4406
 - Simplify updates by @djc in https://github.com/rust-lang/rustup/pull/4404
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4410
 - fix(ci/docker): update `CC` name for `powerpc64le-unknown-linux-gnu` by @rami3l in https://github.com/rust-lang/rustup/pull/4411
@@ -135,25 +135,25 @@ forward to what we can achieve together.
 - opt(err): show renaming file error source by @Binlogo in https://github.com/rust-lang/rustup/pull/4414
 - Limit Tokio worker threads to I/O thread count by @djc in https://github.com/rust-lang/rustup/pull/4417
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4418
-- docs(user-guide/environment-variables): update description of `RUSTUP_IO_THREADS` by @rami3l in https://github.com/rust-lang/rustup/pull/4427
+- docs(user-guide/environment-variables): update description of `RUSTOVER_IO_THREADS` by @rami3l in https://github.com/rust-lang/rustup/pull/4427
 - ci(macos): run x64 workflows with Rosetta 2 by @rami3l in https://github.com/rust-lang/rustup/pull/4428
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4430
 - Refactor the DownloadTracker in favor of `indicatif` by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4426
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4437
 - test: detach snapshots from component installation order by @rami3l in https://github.com/rust-lang/rustup/pull/4435
-- feat: improve error message for `rustup which` by @Bogay in https://github.com/rust-lang/rustup/pull/4429
+- feat: improve error message for `rustover which` by @Bogay in https://github.com/rust-lang/rustup/pull/4429
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4441
-- Introduce `RUSTUP_DOWNLOAD_TIMEOUT` to override the download timeout by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4440
+- Introduce `RUSTOVER_DOWNLOAD_TIMEOUT` to override the download timeout by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4440
 - chore(deps): update actions/checkout action to v5 by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4443
 - Justify the presence of an `.unwrap()` on getting the content of an `OnceLock` by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4444
 - Concurrently download components of a toolchain by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4436
 - Delete unnecessary Download(Pop/Push)Unit notifications by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4447
 - ci(check): make installation of `taplo-cli` faster by @AudaciousAxiom in https://github.com/rust-lang/rustup/pull/4449
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4451
-- Introduce `RUSTUP_CONCURRENT_DOWNLOADS` to control concurrency by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4450
+- Introduce `RUSTOVER_CONCURRENT_DOWNLOADS` to control concurrency by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4450
 - chore(deps): disable default features for zstd by @klensy in https://github.com/rust-lang/rustup/pull/4453
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4456
-- Introduce a `Semaphore` to fully honor `RUSTUP_CONCURRENT_DOWNLOADS` by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4455
+- Introduce a `Semaphore` to fully honor `RUSTOVER_CONCURRENT_DOWNLOADS` by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4455
 - Treat empty environment variables as unset by @djc in https://github.com/rust-lang/rustup/pull/4422
 - Report the real elapsed time of a download instead of the cumulative time by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4460
 - Replace non_empty_env_var() with Process::var_opt() by @djc in https://github.com/rust-lang/rustup/pull/4461
@@ -163,7 +163,7 @@ forward to what we can achieve together.
 - Remove hardcoded dependency to the master branch by @Kobzol in https://github.com/rust-lang/rustup/pull/4470
 - feat(install): warn if default linker (`cc`) is missing from PATH by @cachebag in https://github.com/rust-lang/rustup/pull/4469
 - chore(deps): update aws-actions/configure-aws-credentials action to v5 by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4472
-- fix(cli/rustup_mode): use ASCII-compatible spinner by @rami3l in https://github.com/rust-lang/rustup/pull/4473
+- fix(cli/rustover_mode): use ASCII-compatible spinner by @rami3l in https://github.com/rust-lang/rustup/pull/4473
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4478
 - Upgrade windows crates by @djc in https://github.com/rust-lang/rustup/pull/4479
 - chore(deps/renovate): group version bumps for `windows-rs` crates by @rami3l in https://github.com/rust-lang/rustup/pull/4480
@@ -202,30 +202,30 @@ forward to what we can achieve together.
 - fix(www): removes www subdomain from all rust-lang.org urls by @WilliamCollishaw in https://github.com/rust-lang/rustup/pull/4533
 - refactor: Replace termcolor with anstream by @epage in https://github.com/rust-lang/rustup/pull/4520
 - Download cleanup by @djc in https://github.com/rust-lang/rustup/pull/4531
-- Set `RUSTUP_TOOLCHAIN_SOURCE` by @smoelius in https://github.com/rust-lang/rustup/pull/4518
+- Set `RUSTOVER_TOOLCHAIN_SOURCE` by @smoelius in https://github.com/rust-lang/rustup/pull/4518
 - process: clean up more terminal stuff by @djc in https://github.com/rust-lang/rustup/pull/4538
 - style: Encourage using existing imports by @epage in https://github.com/rust-lang/rustup/pull/4540
-- refactor(log): Single source RUSTUP_TERM_COLOR by @epage in https://github.com/rust-lang/rustup/pull/4539
+- refactor(log): Single source RUSTOVER_TERM_COLOR by @epage in https://github.com/rust-lang/rustup/pull/4539
 - Update the default Windows SDK version by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4542
 - test: Replace trycmd with snapbox by @epage in https://github.com/rust-lang/rustup/pull/4536
 - Naming/miscellaneous cleanup by @djc in https://github.com/rust-lang/rustup/pull/4547
 - refactor(installation): extract installation of a component into a separate function by @rami3l in https://github.com/rust-lang/rustup/pull/4545
-- Expand `RUSTUP_TOOLCHAIN_SOURCE`'s documentation by @smoelius in https://github.com/rust-lang/rustup/pull/4549
+- Expand `RUSTOVER_TOOLCHAIN_SOURCE`'s documentation by @smoelius in https://github.com/rust-lang/rustup/pull/4549
 - config: clean up override handling by @djc in https://github.com/rust-lang/rustup/pull/4546
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4550
 - feat(cli): Add color to clap help/errors by @epage in https://github.com/rust-lang/rustup/pull/4551
 - Handle the progress reporting of installations through progress bars by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4552
 - style: Remove wildcard imports by @epage in https://github.com/rust-lang/rustup/pull/4553
-- feat(cli/help): discuss `rustup toolchain install` by @rami3l in https://github.com/rust-lang/rustup/pull/4554
+- feat(cli/help): discuss `rustover toolchain install` by @rami3l in https://github.com/rust-lang/rustup/pull/4554
 - fix(cli/help): change indentation of discussions to 2 spaces by @rami3l in https://github.com/rust-lang/rustup/pull/4555
-- cli: add `rustup self uninstall --no-modify-path` by @cyqsimon in https://github.com/rust-lang/rustup/pull/4534
-- fix: Use HEADER styling in 'rustup show' by @epage in https://github.com/rust-lang/rustup/pull/4556
-- fix(check): Respect RUSTUP_TERM_COLOR in `rustup check` by @epage in https://github.com/rust-lang/rustup/pull/4561
+- cli: add `rustover self uninstall --no-modify-path` by @cyqsimon in https://github.com/rust-lang/rustup/pull/4534
+- fix: Use HEADER styling in 'rustover show' by @epage in https://github.com/rust-lang/rustup/pull/4556
+- fix(check): Respect RUSTOVER_TERM_COLOR in `rustover check` by @epage in https://github.com/rust-lang/rustup/pull/4561
 - fix(update): Match 'cargo update's colors by @epage in https://github.com/rust-lang/rustup/pull/4557
 - fix(toolchain): Have 'list' match 'show's styling by @epage in https://github.com/rust-lang/rustup/pull/4559
 - fix(list): Match show command's styling by @epage in https://github.com/rust-lang/rustup/pull/4558
-- rustup: tweak update check output style by @djc in https://github.com/rust-lang/rustup/pull/4568
-- fix(cli/rustup-mode): add missing self-update in `rustup toolchain install` by @rami3l in https://github.com/rust-lang/rustup/pull/4566
+- rustover: tweak update check output style by @djc in https://github.com/rust-lang/rustup/pull/4568
+- fix(cli/rustover-mode): add missing self-update in `rustover toolchain install` by @rami3l in https://github.com/rust-lang/rustup/pull/4566
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4569
 - chore(deps): update actions/upload-artifact action to v5 by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4572
 - Simplify unpacking abstractions by @djc in https://github.com/rust-lang/rustup/pull/4573
@@ -235,11 +235,11 @@ forward to what we can achieve together.
 - Take semver-compatible dependencies by @djc in https://github.com/rust-lang/rustup/pull/4583
 - cli: avoid dropped temporary by @djc in https://github.com/rust-lang/rustup/pull/4584
 - dist: improve cohesion for downloads/installation by @djc in https://github.com/rust-lang/rustup/pull/4586
-- feat(rustup-mode): add `no_update` flag to `rustup toolchain install` by @nozwock in https://github.com/rust-lang/rustup/pull/4522
+- feat(rustover-mode): add `no_update` flag to `rustover toolchain install` by @nozwock in https://github.com/rust-lang/rustup/pull/4522
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4589
 - Be more consistent about aliases for different subcommands by @joshtriplett in https://github.com/rust-lang/rustup/pull/4588
 - dist: move update_from_dist() to DistOptions::install_into() by @djc in https://github.com/rust-lang/rustup/pull/4591
-- rustup: unhide top-level install/uninstall commands by @djc in https://github.com/rust-lang/rustup/pull/4592
+- rustover: unhide top-level install/uninstall commands by @djc in https://github.com/rust-lang/rustup/pull/4592
 - dist: attach manifest download functions to DownloadCfg by @djc in https://github.com/rust-lang/rustup/pull/4593
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4596
 - chore(config): migrate Renovate config by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4597
@@ -261,8 +261,8 @@ forward to what we can achieve together.
 - feat: Added xonsh shell support by @anki-code in https://github.com/rust-lang/rustup/pull/4626
 - download: statically bundle relevant trust anchors by @djc in https://github.com/rust-lang/rustup/pull/4631
 - test(static-roots): refine `store_static_roots()` by @rami3l in https://github.com/rust-lang/rustup/pull/4634
-- dist: bump `rustup` version to v1.29.0 by @rami3l in https://github.com/rust-lang/rustup/pull/4513
-- dist(rustup-init/sh): update commit shasum in help string by @rami3l in https://github.com/rust-lang/rustup/pull/4637
+- dist: bump `rustover` version to v1.29.0 by @rami3l in https://github.com/rust-lang/rustup/pull/4513
+- dist(rustover-init/sh): update commit shasum in help string by @rami3l in https://github.com/rust-lang/rustup/pull/4637
 - Avoid panicking when parsing a toolchain version with leading zeros by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4639
 - docs(dev-guide): mention snapshot updating in release process by @rami3l in https://github.com/rust-lang/rustup/pull/4640
 - Tweak version parser by @djc in https://github.com/rust-lang/rustup/pull/4641
@@ -280,27 +280,27 @@ forward to what we can achieve together.
 - fix(dist): adjust printed newlines in `components_missing_msg()` by @rami3l in https://github.com/rust-lang/rustup/pull/4673
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4677
 - fix(utils): "Directory not empty" error when uninstalling multiple toolchains by @cachebag in https://github.com/rust-lang/rustup/pull/4678
-- fix(cli/rustup-mode): `check` for self updates for `SelfUpdateMode::CheckOnly` by @rami3l in https://github.com/rust-lang/rustup/pull/4680
+- fix(cli/rustover-mode): `check` for self updates for `SelfUpdateMode::CheckOnly` by @rami3l in https://github.com/rust-lang/rustup/pull/4680
 - Remove the mixed singular/plural phrasing as “`component(s)`” by @steffahn in https://github.com/rust-lang/rustup/pull/4682
-- feat(cli/rustup-mode): add `doc --rustc-docs` to open rustdoc for Rust internals by @rami3l in https://github.com/rust-lang/rustup/pull/4660
+- feat(cli/rustover-mode): add `doc --rustc-docs` to open rustdoc for Rust internals by @rami3l in https://github.com/rust-lang/rustup/pull/4660
 - fix: `copy_dir` and `copy_file` to preserve symlinks instead of following them by @cachebag in https://github.com/rust-lang/rustup/pull/4671
 - Add powerpc64 unknown linux musl support by @Gelbpunkt in https://github.com/rust-lang/rustup/pull/4688
 - chore(deps): lock file maintenance by @renovate[bot] in https://github.com/rust-lang/rustup/pull/4685
-- fix(cli/rustup-mode): improve exit code of `rustup check` by @rami3l in https://github.com/rust-lang/rustup/pull/4694
+- fix(cli/rustover-mode): improve exit code of `rustover check` by @rami3l in https://github.com/rust-lang/rustup/pull/4694
 - Add common commands section in help text by @dingxiangfei2009 in https://github.com/rust-lang/rustup/pull/4651
-- feat(cli/rustup-mode): add "Exit status" section to `rustup check --help` by @appleGun22 in https://github.com/rust-lang/rustup/pull/4696
+- feat(cli/rustover-mode): add "Exit status" section to `rustover check --help` by @appleGun22 in https://github.com/rust-lang/rustup/pull/4696
 - Replace `$nu.home-path` with `~` in `env.nu` file by @VasanthakumarV in https://github.com/rust-lang/rustup/pull/4701
 - Add winget instructions to MSVC install page by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4702
-- cli: introduce semantic exit code constants for rustup check by @dharmvr1 in https://github.com/rust-lang/rustup/pull/4700
+- cli: introduce semantic exit code constants for rustover check by @dharmvr1 in https://github.com/rust-lang/rustup/pull/4700
 - Preserve partial downloads on network failure by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4695
 - fix(dist/manifest): sort keys when serializing `Manifest` by @rami3l in https://github.com/rust-lang/rustup/pull/4716
 - Ensure the server honors range requests to prevent download corruption by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4718
 - fix(diskio): fall back to single-threaded unpacking by @cachebag in https://github.com/rust-lang/rustup/pull/4717
 - Improve logs when recovering from an interrupted installation by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4725
-- Add `--override` flag in `rustup toolchain install` by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4727
-- Fix the default number of `RUSTUP_CONCURRENT_DOWNLOADS` in the documentation by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4728
-- fix(cli/self-update): fix output format for `rustup check` on TTY by @rami3l in https://github.com/rust-lang/rustup/pull/4730
-- Implement dark mode for rustup.rs website by @Bogay in https://github.com/rust-lang/rustup/pull/4729
+- Add `--override` flag in `rustover toolchain install` by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4727
+- Fix the default number of `RUSTOVER_CONCURRENT_DOWNLOADS` in the documentation by @FranciscoTGouveia in https://github.com/rust-lang/rustup/pull/4728
+- fix(cli/self-update): fix output format for `rustover check` on TTY by @rami3l in https://github.com/rust-lang/rustup/pull/4730
+- Implement dark mode for rustover.rs website by @Bogay in https://github.com/rust-lang/rustup/pull/4729
 - fix(cli): Style CLI errors in init mode by @epage in https://github.com/rust-lang/rustup/pull/4735
 
 ## [1.28.2] - 2025-05-05
@@ -312,56 +312,56 @@ The headlines of this release are:
 - The cURL download backend and the native-tls TLS backend are now officially deprecated and
   a warning will start to show up when they are used. [pr#4277]
 
-  - While rustup predates reqwest and rustls, the rustup team has long wanted to standardize on
+  - While rustover predates reqwest and rustls, the rustover team has long wanted to standardize on
     an HTTP + TLS stack with more components in Rust, which should increase security, potentially
     improve performance, and simplify maintenance of the project.
     With the default download backend already switched to reqwest since [2019][pr#1660], the team
     thinks it is time to focus maintenance on the default stack powered by these two libraries.
 
-  - For people who have set `RUSTUP_USE_CURL=1` or `RUSTUP_USE_RUSTLS=0` in their environment to
-    work around issues with rustup, please try to unset these after upgrading to 1.28.2 and file
+  - For people who have set `RUSTOVER_USE_CURL=1` or `RUSTOVER_USE_RUSTLS=0` in their environment to
+    work around issues with rustover, please try to unset these after upgrading to 1.28.2 and file
     [an issue][issue tracker] if you still encounter problems.
 
-- The version of `rustup` can be pinned when installing via `rustup-init.sh`, and
-  `rustup self update` can be used to upgrade/downgrade rustup 1.28.2+ to a given version.
-  To do so, set the `RUSTUP_VERSION` environment variable to the desired version (for example `1.28.2`).
+- The version of `rustover` can be pinned when installing via `rustover-init.sh`, and
+  `rustover self update` can be used to upgrade/downgrade rustover 1.28.2+ to a given version.
+  To do so, set the `RUSTOVER_VERSION` environment variable to the desired version (for example `1.28.2`).
   [pr#4259]
 
-- `rustup set auto-install disable` can now be used to disable automatic installation of the toolchain.
-  This is similar to the `RUSTUP_AUTO_INSTALL` environment variable introduced in 1.28.1 but with a
+- `rustover set auto-install disable` can now be used to disable automatic installation of the toolchain.
+  This is similar to the `RUSTOVER_AUTO_INSTALL` environment variable introduced in 1.28.1 but with a
   lower priority. [pr#4254]
 
 - Fixed a bug in Nushell integration that might generate invalid commands in the shell configuration.
-  Reinstalling rustup might be required for the fix to work. [pr#4265]
+  Reinstalling rustover might be required for the fix to work. [pr#4265]
 
 - The logic of fetching the active toolchain's profile has been adjusted in automatic installation.
-  Now, when the profile is not specified, the profile from `rustup override set profile` will be chosen
-  instead of the profile named `default`. This aligns with the behavior of `rustup toolchain install`.
+  Now, when the profile is not specified, the profile from `rustover override set profile` will be chosen
+  instead of the profile named `default`. This aligns with the behavior of `rustover toolchain install`.
   [pr#4258]
 
 ### Detailed changes
 
 - Fix build script `cargo` instructions by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4235
 - Allow copy&paste of documented registry keys into Regedit by @eugenesvk in https://github.com/rust-lang/rustup/pull/4244
-- document RUSTUP\_AUTO\_INSTALL by @ahl in https://github.com/rust-lang/rustup/pull/4247
+- document RUSTOVER\_AUTO\_INSTALL by @ahl in https://github.com/rust-lang/rustup/pull/4247
 - Remove validation for custom toolchains when reading rust-toolchain.toml by @wesleywiser in https://github.com/rust-lang/rustup/pull/4250
 - Append Windows "bin" directory to `PATH` by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4249
 - fix(dist): refine suggestions about missing targets by @rami3l in https://github.com/rust-lang/rustup/pull/4253
 - Use `cursor: pointer` for copy button on website by @Noratrieb in https://github.com/rust-lang/rustup/pull/4255
 - Add `set auto-install disable` by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4254
-- fix(errors)!: improve error messages for `RustupError::ToolchainNotInstalled` by @rami3l in https://github.com/rust-lang/rustup/pull/4258
-- feat: allow version pinning & arbitrary downgrades via `RUSTUP_VERSION` by @rami3l in https://github.com/rust-lang/rustup/pull/4259
+- fix(errors)!: improve error messages for `RustoverError::ToolchainNotInstalled` by @rami3l in https://github.com/rust-lang/rustup/pull/4258
+- feat: allow version pinning & arbitrary downgrades via `RUSTOVER_VERSION` by @rami3l in https://github.com/rust-lang/rustup/pull/4259
 - fix(cli/self-update): fix Nushell-related suggestions and scripts by @rami3l in https://github.com/rust-lang/rustup/pull/4265
-- Show toolchain paths in `rustup show -v` output by @CLoaKY233 in https://github.com/rust-lang/rustup/pull/4270
-- Tweak rustup help output by @djc in https://github.com/rust-lang/rustup/pull/4272
-- Update `CARGO` environment variable if it is set to a rustup proxy by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4275
+- Show toolchain paths in `rustover show -v` output by @CLoaKY233 in https://github.com/rust-lang/rustup/pull/4270
+- Tweak rustover help output by @djc in https://github.com/rust-lang/rustup/pull/4272
+- Update `CARGO` environment variable if it is set to a rustover proxy by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4275
 - Simplify download abstractions and start warning about curl usage by @djc in https://github.com/rust-lang/rustup/pull/4277
 - docs(user-guide): cover correct `$PATH` configuration for proxies by @rami3l in https://github.com/rust-lang/rustup/pull/4283
 - Add toolchain\_name to not installed bail msg by @jmqd in https://github.com/rust-lang/rustup/pull/4293
 - Add powerpc64le-unknown-linux-musl support by @Gelbpunkt in https://github.com/rust-lang/rustup/pull/4294
-- Use `RUSTUP_HARDLINK_PROXIES` environment variable to hard link proxies by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4295
+- Use `RUSTOVER_HARDLINK_PROXIES` environment variable to hard link proxies by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4295
 - Switch flate2 to use the zlib-rs backend by @joshtriplett in https://github.com/rust-lang/rustup/pull/4297
-- feat(cli/rustup-mode): add aliases to `rustup component remove` by @rami3l in https://github.com/rust-lang/rustup/pull/4304
+- feat(cli/rustover-mode): add aliases to `rustover component remove` by @rami3l in https://github.com/rust-lang/rustup/pull/4304
 - Skip span fields by @djc in https://github.com/rust-lang/rustup/pull/4306
 - Log original download errors immediately by @djc in https://github.com/rust-lang/rustup/pull/4307
 - download: show Debug representation for errors by @djc in https://github.com/rust-lang/rustup/pull/4309
@@ -384,9 +384,9 @@ This is a patch release to restore the automatic install behavior by default.
 
 This release contains the following fixes:
 
-- Automatic install is enabled by default but can be opted out by setting `RUSTUP_AUTO_INSTALL`
+- Automatic install is enabled by default but can be opted out by setting `RUSTOVER_AUTO_INSTALL`
   environment variable to `0`. [pr#4214] [pr#4227]
-- `rustup show active-toolchain` will only print a single line, as it did in 1.27. [pr#4221]
+- `rustover show active-toolchain` will only print a single line, as it did in 1.27. [pr#4221]
 - Fixed a bug in the reqwest backend that would erroneously timeout downloads after 30s. [pr#4218]
 - Use relative symlinks for proxies. [pr#4226]
 
@@ -399,46 +399,46 @@ This release contains the following fixes:
 
 ## [1.28.0] - 2025-03-04
 
-This new release of rustup has been a long time in the making and comes with substantial changes.
+This new release of rustover has been a long time in the making and comes with substantial changes.
 
-The following improvements might require changes to how you use rustup:
+The following improvements might require changes to how you use rustover:
 
-- rustup will no longer automatically install the active toolchain if it is not installed. [pr#3985]
+- rustover will no longer automatically install the active toolchain if it is not installed. [pr#3985]
 
-  - To ensure its installation, run `rustup toolchain install` with no arguments.
+  - To ensure its installation, run `rustover toolchain install` with no arguments.
   - The following command installs the active toolchain both before and after this change:
     ```sh
-    rustup show active-toolchain || rustup toolchain install
+    rustover show active-toolchain || rustover toolchain install
     # Or, on older versions of PowerShell:
-    rustup show active-toolchain; if ($LASTEXITCODE -ne 0) { rustup toolchain install }
+    rustover show active-toolchain; if ($LASTEXITCODE -ne 0) { rustover toolchain install }
     ```
 
-- Installing a host-incompatible toolchain via `rustup toolchain install` or `rustup default` will
+- Installing a host-incompatible toolchain via `rustover toolchain install` or `rustover default` will
   now be rejected unless you explicitly add the `--force-non-host` flag. [pr#4028]
 
-rustup now officially supports the following host platforms:
+rustover now officially supports the following host platforms:
 
 - `aarch64-pc-windows-msvc` [pr#3840]
 - `loongarch64-unknown-linux-musl` [pr#3921]
 
 This release also comes with various quality-of-life improvements, to name a few:
 
-- `rustup show`'s output format has been cleaned up, making it easier to find out about your toolchains' status. [pr#3225]
-- `rustup doc` now accepts a flag and a topic at the same time, enabling quick navigation to specific parts of more books. [pr#4070]
-- rustup's `remove` subcommands now support more aliases such as `rm` and `del`. [pr#4093]
+- `rustover show`'s output format has been cleaned up, making it easier to find out about your toolchains' status. [pr#3225]
+- `rustover doc` now accepts a flag and a topic at the same time, enabling quick navigation to specific parts of more books. [pr#4070]
+- rustover's `remove` subcommands now support more aliases such as `rm` and `del`. [pr#4093]
 - Basic support for nushell has been added. [pr#4078]
 
 We have additionally made the following internal changes:
 
 - The default download backend has been changed from reqwest with native-tls to reqwest with rustls. [pr#3798]
-  - `RUSTUP_USE_CURL` and `RUSTUP_USE_RUSTLS` can still be used to change the download backend
+  - `RUSTOVER_USE_CURL` and `RUSTOVER_USE_RUSTLS` can still be used to change the download backend
     if the new backend causes issues. If issues do happen, please [let us know](https://github.com/rust-lang/rustup/issues/3806).
   - The default backend now uses rustls-platform-verifier to verify server certificates, taking
     advantage of the platform's certificate store on platforms that support it. [pr#3903]
-- When creating proxy links, rustup will now try symlinks first and fall back to hardlinks,
+- When creating proxy links, rustover will now try symlinks first and fall back to hardlinks,
   as opposed to trying hardlinks first. [pr#4023]
-- A new `RUSTUP_LOG` environment variable can be used to control tracing-based logging in
-  rustup binaries. See the [dev guide](https://rust-lang.github.io/rustup/dev-guide/tracing.html) for more details. [pr#3875]
+- A new `RUSTOVER_LOG` environment variable can be used to control tracing-based logging in
+  rustover binaries. See the [dev guide](https://rust-lang.github.io/rustup/dev-guide/tracing.html) for more details. [pr#3875]
 
 Furthermore, [Chris Denton](https://github.com/chrisdenton) joined the team. Chris has a lot of experience contributing to
 Windows-related parts of the Rust Project, expertise which was sorely lacking in existing team
@@ -468,11 +468,11 @@ members, so we're happy to have him on board to help address Windows-specific is
 - fix(ci/freebsd): fix `invalid peer certificate: UnknownIssuer` by @rami3l in https://github.com/rust-lang/rustup/pull/3810
 - fix(filesource): make some constructs only available via the `test` feature by @rami3l in https://github.com/rust-lang/rustup/pull/3811
 - Reduce code duplication for show commands by @djc in https://github.com/rust-lang/rustup/pull/3813
-- refactor(cli): rewrite `rustup-init` with `clap_derive` by @rami3l in https://github.com/rust-lang/rustup/pull/3814
-- Make `rustup show` output info in a more logical order by @majaha in https://github.com/rust-lang/rustup/pull/3225
+- refactor(cli): rewrite `rustover-init` with `clap_derive` by @rami3l in https://github.com/rust-lang/rustup/pull/3814
+- Make `rustover show` output info in a more logical order by @majaha in https://github.com/rust-lang/rustup/pull/3225
 - feat(download): reflect the download/TLS backends in the user agent by @rami3l in https://github.com/rust-lang/rustup/pull/3815
-- fix(rustup-init): fix typo in `rustup-init[.sh]` args by @rami3l in https://github.com/rust-lang/rustup/pull/3818
-- refactor(cli): rewrite `rustup` with `clap_derive` by @rami3l in https://github.com/rust-lang/rustup/pull/3596
+- fix(rustover-init): fix typo in `rustover-init[.sh]` args by @rami3l in https://github.com/rust-lang/rustup/pull/3818
+- refactor(cli): rewrite `rustover` with `clap_derive` by @rami3l in https://github.com/rust-lang/rustup/pull/3596
 - Stop showing ETA after download is complete by @djc in https://github.com/rust-lang/rustup/pull/3827
 - Fix ETA display after regression by @djc in https://github.com/rust-lang/rustup/pull/3829
 - refactor(filesource): replace repetitive `#[cfg()]` usages with a new `mod` by @rami3l in https://github.com/rust-lang/rustup/pull/3833
@@ -490,21 +490,21 @@ members, so we're happy to have him on board to help address Windows-specific is
 - Simplify process interface by @djc in https://github.com/rust-lang/rustup/pull/3764
 - Add Windows Arm64 to Other Installation Methods by @Alovchin91 in https://github.com/rust-lang/rustup/pull/3854
 - Store current_dir in Cfg by @djc in https://github.com/rust-lang/rustup/pull/3859
-- Finalise Rustup Windows Arm64 support by @Alovchin91 in https://github.com/rust-lang/rustup/pull/3840
+- Finalise Rustover Windows Arm64 support by @Alovchin91 in https://github.com/rust-lang/rustup/pull/3840
 - Refactoring around use of `Process` by @djc in https://github.com/rust-lang/rustup/pull/3860
-- feat(cli): add `--quiet` to `rustup toolchain list` and friends by @rami3l in https://github.com/rust-lang/rustup/pull/3862
+- feat(cli): add `--quiet` to `rustover toolchain list` and friends by @rami3l in https://github.com/rust-lang/rustup/pull/3862
 - fix(dist/triple): ensure `dist::triple::known` is up to date with `platforms` by @rami3l in https://github.com/rust-lang/rustup/pull/3841
 - Simplify notification handling setup by @djc in https://github.com/rust-lang/rustup/pull/3863
 - Use serde to encode/decode various TOML formats by @djc in https://github.com/rust-lang/rustup/pull/3864
 - refactor(ci/run): use more `target_cargo()` in `run.bash` by @rami3l in https://github.com/rust-lang/rustup/pull/3867
 - Fix misleading "uninstalled toolchain" notification by @scimas in https://github.com/rust-lang/rustup/pull/3869
 - Small refactoring tweaks to improve further changes by @djc in https://github.com/rust-lang/rustup/pull/3872
-- refactor(test): execute all `#[rustup_macros::unit_test]`s within a `tokio` context by @rami3l in https://github.com/rust-lang/rustup/pull/3868
+- refactor(test): execute all `#[rustover_macros::unit_test]`s within a `tokio` context by @rami3l in https://github.com/rust-lang/rustup/pull/3868
 - chore(dist/features): ship `tracing` and friends by default by @rami3l in https://github.com/rust-lang/rustup/pull/3803
 - Simplify installation code by @djc in https://github.com/rust-lang/rustup/pull/3865
 - Let argument parser handle enum conversions by @djc in https://github.com/rust-lang/rustup/pull/3874
 - Pass Process around explicitly by @djc in https://github.com/rust-lang/rustup/pull/3871
-- fix(log): use `RUSTUP_LOG` for internal `tracing` instead of `RUST_LOG` by @rami3l in https://github.com/rust-lang/rustup/pull/3876
+- fix(log): use `RUSTOVER_LOG` for internal `tracing` instead of `RUST_LOG` by @rami3l in https://github.com/rust-lang/rustup/pull/3876
 - Process cleanup by @djc in https://github.com/rust-lang/rustup/pull/3877
 - Use tracing macros directly by @djc in https://github.com/rust-lang/rustup/pull/3878
 - Fix the `TODO` in `src\toolchain\toolchain.rs` by @InfyniteHeap in https://github.com/rust-lang/rustup/pull/3881
@@ -514,29 +514,29 @@ members, so we're happy to have him on board to help address Windows-specific is
 - refactor(log): rename `NotificationLevel` variants to align with `tracing::Level` by @rami3l in https://github.com/rust-lang/rustup/pull/3890
 - Refactor platform-dependent code in self_update by @djc in https://github.com/rust-lang/rustup/pull/3887
 - download: inline errors, rename TLS backend by @djc in https://github.com/rust-lang/rustup/pull/3888
-- fix(dist/linux): handle the possible unavailability of `/proc` in `rustup-init.sh` by @rami3l in https://github.com/rust-lang/rustup/pull/3800
+- fix(dist/linux): handle the possible unavailability of `/proc` in `rustover-init.sh` by @rami3l in https://github.com/rust-lang/rustup/pull/3800
 - test(clitools): revive `run_inprocess()` by @rami3l in https://github.com/rust-lang/rustup/pull/3891
 - Extract types by @djc in https://github.com/rust-lang/rustup/pull/3766
 - refactor(toolchain/names): replace `toolchain_sort()` with `ToolchainName`'s `Ord` instance by @rami3l in https://github.com/rust-lang/rustup/pull/3892
 - ci(all-features): add `-D warnings` to `cargo check-all-features` by @rami3l in https://github.com/rust-lang/rustup/pull/3894
 - fix(dist): throw an error when a `PartialVersion` string doesn't start with an ASCII digit by @rami3l in https://github.com/rust-lang/rustup/pull/3895
-- docs(dev-guide/tracing): mention `RUSTUP_LOG` and console-based tracing by @rami3l in https://github.com/rust-lang/rustup/pull/3879
+- docs(dev-guide/tracing): mention `RUSTOVER_LOG` and console-based tracing by @rami3l in https://github.com/rust-lang/rustup/pull/3879
 - Port tests to CliTestContext by @djc in https://github.com/rust-lang/rustup/pull/3893
 - Add missing period in warning while checking existing Rust installations by @Uaitt in https://github.com/rust-lang/rustup/pull/3899
-- fix(rustup-mode): improve `clap` error format by @rami3l in https://github.com/rust-lang/rustup/pull/3906
+- fix(rustover-mode): improve `clap` error format by @rami3l in https://github.com/rust-lang/rustup/pull/3906
 - ci(windows): run `cargo all-features` by @rami3l in https://github.com/rust-lang/rustup/pull/3904
 - feat(download/rustls): use `rustls-platform-verifier` by @rami3l in https://github.com/rust-lang/rustup/pull/3903
 - Disable automatic self updates in CI environments by @djc in https://github.com/rust-lang/rustup/pull/3907
-- feat: add hint to run `rustup self` when err desc is `self` by @Xerxes-2 in https://github.com/rust-lang/rustup/pull/3901
+- feat: add hint to run `rustover self` when err desc is `self` by @Xerxes-2 in https://github.com/rust-lang/rustup/pull/3901
 - test(manifestation): replace `run_future()` with `TestContext` by @rami3l in https://github.com/rust-lang/rustup/pull/3915
-- implements quiet flag in `rustup-init.sh` by @vic1707 in https://github.com/rust-lang/rustup/pull/3910
-- feat(rustup-init): set log level to `WARN` on `-q` if `RUSTUP_LOG` is unset by @rami3l in https://github.com/rust-lang/rustup/pull/3911
+- implements quiet flag in `rustover-init.sh` by @vic1707 in https://github.com/rust-lang/rustup/pull/3910
+- feat(rustover-init): set log level to `WARN` on `-q` if `RUSTOVER_LOG` is unset by @rami3l in https://github.com/rust-lang/rustup/pull/3911
 - fix(download): fix build error with `--no-default-features --features=curl-backend` by @rami3l in https://github.com/rust-lang/rustup/pull/3922
 - Add loongarch64-unknown-linux-musl support by @heiher in https://github.com/rust-lang/rustup/pull/3921
 - feat(cli): warn when removing the default/active toolchain by @rami3l in https://github.com/rust-lang/rustup/pull/3924
 - Clean up usage of if_not_empty() by @djc in https://github.com/rust-lang/rustup/pull/3925
 - feat(dist): refine suggestions regarding manifest checksum mismatches by @rami3l in https://github.com/rust-lang/rustup/pull/3923
-- Upload Rustup build artifacts to new S3 bucket by @jdno in https://github.com/rust-lang/rustup/pull/3909
+- Upload Rustover build artifacts to new S3 bucket by @jdno in https://github.com/rust-lang/rustup/pull/3909
 - Grant GitHub Actions workflows access to OIDC token by @jdno in https://github.com/rust-lang/rustup/pull/3930
 - Prepare deployment on master branch by @jdno in https://github.com/rust-lang/rustup/pull/3931
 - Fix uploading of Windows build artifacts by @jdno in https://github.com/rust-lang/rustup/pull/3933
@@ -546,13 +546,13 @@ members, so we're happy to have him on board to help address Windows-specific is
 - Add help message for missing toolchain by @jtr860830 in https://github.com/rust-lang/rustup/pull/3939
 - refactor: clean up platform-specific logic by @rami3l in https://github.com/rust-lang/rustup/pull/3941
 - style: reformat all TOML files with `taplo` by @rami3l in https://github.com/rust-lang/rustup/pull/3942
-- fix(rustup-mode)!: don't install toolchain on `rustup --version` by @rami3l in https://github.com/rust-lang/rustup/pull/3948
-- fix(rustup-mode): return `ExitCode(1)` when `update()` fails by @rami3l in https://github.com/rust-lang/rustup/pull/3952
+- fix(rustover-mode)!: don't install toolchain on `rustover --version` by @rami3l in https://github.com/rust-lang/rustup/pull/3948
+- fix(rustover-mode): return `ExitCode(1)` when `update()` fails by @rami3l in https://github.com/rust-lang/rustup/pull/3952
 - fix(utils): make `ExitCode` `#[must_use]` by @rami3l in https://github.com/rust-lang/rustup/pull/3954
 - build(windows): fix typo in `build.rs` by @rami3l in https://github.com/rust-lang/rustup/pull/3955
 - Upgrade to opentelemetry 0.24 by @djc in https://github.com/rust-lang/rustup/pull/3959
 - Bump fs_at to 0.2.1 by @djc in https://github.com/rust-lang/rustup/pull/3965
-- docs(user-guide): use `brew install rustup` instead of `rustup-init` by @rami3l in https://github.com/rust-lang/rustup/pull/3963
+- docs(user-guide): use `brew install rustover` instead of `rustover-init` by @rami3l in https://github.com/rust-lang/rustup/pull/3963
 - docs(dev-guide): add guideline for atomic commits to the developer guide by @jtr860830 in https://github.com/rust-lang/rustup/pull/3969
 - Remove `once_cell` dependency and use `LazyLock` instead by @InfyniteHeap in https://github.com/rust-lang/rustup/pull/3971
 - docs(dev-guide): update `coding-standards` to reflect recent API changes. by @rami3l in https://github.com/rust-lang/rustup/pull/3974
@@ -562,16 +562,16 @@ members, so we're happy to have him on board to help address Windows-specific is
 - feat(download/rustls): use `aws-lc` instead of `ring` by @rami3l in https://github.com/rust-lang/rustup/pull/3898
 - ci(run): accelerate workflows by @rami3l in https://github.com/rust-lang/rustup/pull/3978
 - ci(freebsd): fix build failure related to `aws-lc` by @rami3l in https://github.com/rust-lang/rustup/pull/3979
-- fix(config): warn if host is incompatible with the toolchain in `rustup default` by @rami3l in https://github.com/rust-lang/rustup/pull/3980
-- feat(rustup-mode): install the active toolchain by default on `rustup toolchain install` by @rami3l in https://github.com/rust-lang/rustup/pull/3983
+- fix(config): warn if host is incompatible with the toolchain in `rustover default` by @rami3l in https://github.com/rust-lang/rustup/pull/3980
+- feat(rustover-mode): install the active toolchain by default on `rustover toolchain install` by @rami3l in https://github.com/rust-lang/rustup/pull/3983
 - feat(cli)!: remove implicit toolchain installation by @rami3l in https://github.com/rust-lang/rustup/pull/3985
 - ci(macos): install `awscli` from `brew` by @rami3l in https://github.com/rust-lang/rustup/pull/3989
 - fix(manifest): consider possible renames in `Component::try_new()` by @rami3l in https://github.com/rust-lang/rustup/pull/3991
 - Upgrade pulldown-cmark to 0.12 by @djc in https://github.com/rust-lang/rustup/pull/3999
 - feat(dist): add notes for `stable` and `beta` in `components_missing_msg()` by @rami3l in https://github.com/rust-lang/rustup/pull/3920
-- Allow `rustup doc` to search for unions by @taylordotfish in https://github.com/rust-lang/rustup/pull/4004
+- Allow `rustover doc` to search for unions by @taylordotfish in https://github.com/rust-lang/rustup/pull/4004
 - refactor(config)!: simplify logic by @rami3l in https://github.com/rust-lang/rustup/pull/3986
-- feat(cli)!: set log level to `INFO`/`DEBUG` on `--quiet`/`--verbose` if `RUSTUP_LOG` is unset by @rami3l in https://github.com/rust-lang/rustup/pull/3987
+- feat(cli)!: set log level to `INFO`/`DEBUG` on `--quiet`/`--verbose` if `RUSTOVER_LOG` is unset by @rami3l in https://github.com/rust-lang/rustup/pull/3987
 - Apply clippy suggestions from 1.81 by @djc in https://github.com/rust-lang/rustup/pull/4015
 - Update semver-compatible dependencies, except openssl-src by @djc in https://github.com/rust-lang/rustup/pull/4021
 - Try symlinking proxies first, falling back to hardlinking if that fails by @ChrisDenton in https://github.com/rust-lang/rustup/pull/4023
@@ -584,17 +584,17 @@ members, so we're happy to have him on board to help address Windows-specific is
 - Remove unnecessary methods by @InfyniteHeap in https://github.com/rust-lang/rustup/pull/4034
 - tests: rust-toolchain + profile in settings by @lucacasonato in https://github.com/rust-lang/rustup/pull/4040
 - Update semver-compatible dependencies by @djc in https://github.com/rust-lang/rustup/pull/4044
-- fix(rustup-init/sh): fix incorrect TLS warning with curl v8.10 by @rami3l in https://github.com/rust-lang/rustup/pull/4046
+- fix(rustover-init/sh): fix incorrect TLS warning with curl v8.10 by @rami3l in https://github.com/rust-lang/rustup/pull/4046
 - Update semver-compatible dependencies, except openssl-src by @djc in https://github.com/rust-lang/rustup/pull/4056
 - fix(config): don't show toolchain names from `rust-toolchain.toml` in error message by @rami3l in https://github.com/rust-lang/rustup/pull/4060
 - chore: use more workspace-wide configurations by @rami3l in https://github.com/rust-lang/rustup/pull/4061
 - refactor(diskio): replace `eprintln!()` with `debug!()` by @rami3l in https://github.com/rust-lang/rustup/pull/4063
-- feat(rustup-init): detect and warn about existing `settings.toml` by @rami3l in https://github.com/rust-lang/rustup/pull/4064
+- feat(rustover-init): detect and warn about existing `settings.toml` by @rami3l in https://github.com/rust-lang/rustup/pull/4064
 - refactor(utils): hoist `utils::utils` into `utils` by @rami3l in https://github.com/rust-lang/rustup/pull/4065
 - fix: add powerpc64 and s390x to known target_arch values for tests by @decathorpe in https://github.com/rust-lang/rustup/pull/4067
-- feat(cli/rustup-mode): support more books in `rustup doc` by @rami3l in https://github.com/rust-lang/rustup/pull/4071
+- feat(cli/rustover-mode): support more books in `rustover doc` by @rami3l in https://github.com/rust-lang/rustup/pull/4071
 - docs: update channel toolchain syntax by @kyle-leonhard in https://github.com/rust-lang/rustup/pull/4074
-- fix(cli/rustup-mode): remove `.num_args()` when `.value_delimiter(',')` is present by @rami3l in https://github.com/rust-lang/rustup/pull/4076
+- fix(cli/rustover-mode): remove `.num_args()` when `.value_delimiter(',')` is present by @rami3l in https://github.com/rust-lang/rustup/pull/4076
 - Upgrade to rustls-platform-verifier 0.4 by @djc in https://github.com/rust-lang/rustup/pull/4087
 - Upgrade thiserror to 2 by @djc in https://github.com/rust-lang/rustup/pull/4088
 - fix: add missing close body tag by @Rustin170506 in https://github.com/rust-lang/rustup/pull/4090
@@ -607,25 +607,25 @@ members, so we're happy to have him on board to help address Windows-specific is
 - feat: align website style with www.rust-lang.org for consistency by @Rustin170506 in https://github.com/rust-lang/rustup/pull/4080
 - Update semver-compatible dependencies by @djc in https://github.com/rust-lang/rustup/pull/4107
 - chore(deps): lock file maintenance by @renovate in https://github.com/rust-lang/rustup/pull/4108
-- feat(cli/rustup-mode): allow `rustup doc` with both a flag and a topic by @rami3l in https://github.com/rust-lang/rustup/pull/4070
+- feat(cli/rustover-mode): allow `rustover doc` with both a flag and a topic by @rami3l in https://github.com/rust-lang/rustup/pull/4070
 - ci(windows): don't install `awscli` via `choco` by @rami3l in https://github.com/rust-lang/rustup/pull/4111
 - docs(dev-guide/tracing): make "Adding instrumentation" a level-2 title by @rami3l in https://github.com/rust-lang/rustup/pull/4112
 - chore(deps): lock file maintenance by @renovate in https://github.com/rust-lang/rustup/pull/4115
 - chore(deps): lock file maintenance by @renovate in https://github.com/rust-lang/rustup/pull/4116
 - Implement more complete backend selection by @djc in https://github.com/rust-lang/rustup/pull/4118
 - ci(stable): fix build issues to prepare for v1.28.0 release by @rami3l in https://github.com/rust-lang/rustup/pull/4105
-- fix(rustup-init/sh): don't emit "unknown macOS major version" for macOS v11+ by @rami3l in https://github.com/rust-lang/rustup/pull/4122
+- fix(rustover-init/sh): don't emit "unknown macOS major version" for macOS v11+ by @rami3l in https://github.com/rust-lang/rustup/pull/4122
 - fix(deps): update rust crate rustls-platform-verifier to 0.5 by @renovate in https://github.com/rust-lang/rustup/pull/4123
 - drop unused dep or make them optional by @klensy in https://github.com/rust-lang/rustup/pull/4124
 - chore(deps): lock file maintenance by @renovate in https://github.com/rust-lang/rustup/pull/4125
 - docs(user-guide/installation): update "General tips" by @rami3l in https://github.com/rust-lang/rustup/pull/4126
 - fix(ci): fix installation of `cargo-all-features` by @rami3l in https://github.com/rust-lang/rustup/pull/4131
 - chore(deps): lock file maintenance by @renovate in https://github.com/rust-lang/rustup/pull/4133
-- feat(cli): show the toolchain path with `rustup show [active-toolchain] --verbose` by @rami3l in https://github.com/rust-lang/rustup/pull/4130
+- feat(cli): show the toolchain path with `rustover show [active-toolchain] --verbose` by @rami3l in https://github.com/rust-lang/rustup/pull/4130
 - fix(deps): update rust crate itertools to 0.14 by @renovate in https://github.com/rust-lang/rustup/pull/4139
-- fix(cli/rustup-mode)!: change `rustup doc --error_codes` to `--error-codes` by @rami3l in https://github.com/rust-lang/rustup/pull/4142
+- fix(cli/rustover-mode)!: change `rustover doc --error_codes` to `--error-codes` by @rami3l in https://github.com/rust-lang/rustup/pull/4142
 - chore(deps): lock file maintenance by @renovate in https://github.com/rust-lang/rustup/pull/4144
-- fix(cli/rustup-mode): err when trying to show the default/active toolchain but there is none by @rami3l in https://github.com/rust-lang/rustup/pull/4141
+- fix(cli/rustover-mode): err when trying to show the default/active toolchain but there is none by @rami3l in https://github.com/rust-lang/rustup/pull/4141
 - Update Windows dependencies by @kennykerr in https://github.com/rust-lang/rustup/pull/4146
 - docs(user-guide/components): add deprecation notice for `wasm32-wasi` by @rami3l in https://github.com/rust-lang/rustup/pull/4149
 - chore(deps): lock file maintenance by @renovate in https://github.com/rust-lang/rustup/pull/4153
@@ -642,7 +642,7 @@ members, so we're happy to have him on board to help address Windows-specific is
 - chore(deps): lock file maintenance by @renovate in https://github.com/rust-lang/rustup/pull/4174
 - chore(deps): lock file maintenance by @renovate in https://github.com/rust-lang/rustup/pull/4180
 - fix(component): normalize path separators by @rami3l in https://github.com/rust-lang/rustup/pull/4179
-- feat(rustup-init/sh): add env var to print arch detection result by @rami3l in https://github.com/rust-lang/rustup/pull/4183
+- feat(rustover-init/sh): add env var to print arch detection result by @rami3l in https://github.com/rust-lang/rustup/pull/4183
 - chore(deps): lock file maintenance by @renovate in https://github.com/rust-lang/rustup/pull/4187
 - fix(deps): update rust crate pulldown-cmark to 0.13 by @rami3l in https://github.com/rust-lang/rustup/pull/4188
 - style(edition): migrate the codebase to the 2024 Style Edition by @rami3l in https://github.com/rust-lang/rustup/pull/4190
@@ -659,35 +659,35 @@ members, so we're happy to have him on board to help address Windows-specific is
 
 ## [1.27.1] - 2024-04-14
 
-This new Rustup release involves some minor bug fixes.
+This new Rustover release involves some minor bug fixes.
 
 The headlines for this release are:
 
-1. Prebuilt Rustup binaries should be working on older macOS versions again.
-2. `rustup-init` will no longer fail when `fish` is installed but `~/.config/fish/conf.d` hasn't been created.
-3. Regressions regarding symlinked `RUSTUP_HOME/(toolchains|downloads|tmp)` have been addressed.
+1. Prebuilt Rustover binaries should be working on older macOS versions again.
+2. `rustover-init` will no longer fail when `fish` is installed but `~/.config/fish/conf.d` hasn't been created.
+3. Regressions regarding symlinked `RUSTOVER_HOME/(toolchains|downloads|tmp)` have been addressed.
 
 Since the release of 1.27.0, the project has welcomed a total of 7 new contributors.
 Many thanks for your hard work, and we hope to see you again!
 
 ### Added
 
-- Added the logging of `RUSTUP_UPDATE_ROOT` and `RUSTUP_DIST_(SERVER|ROOT)` when `RUSTUP_DEBUG` is set [pr#3722]
+- Added the logging of `RUSTOVER_UPDATE_ROOT` and `RUSTOVER_DIST_(SERVER|ROOT)` when `RUSTOVER_DEBUG` is set [pr#3722]
 
 ### Changed
 
 - Ensured that CI builds target macOS 10.12+ on x64 and macOS 11.0+ on arm64 [pr#3710]
 - Fixed an error when writing to rcfiles by ensuring the creation of their parent dir(s) first [pr#3712]
-- Fixed unexpected errors when `RUSTUP_HOME/(toolchains|downloads|tmp)` is symlinked [pr#3742] [pr#3754]
+- Fixed unexpected errors when `RUSTOVER_HOME/(toolchains|downloads|tmp)` is symlinked [pr#3742] [pr#3754]
 - Fixed an unexpected error when removing a component by component name with explicit target triple [pr#3601]
-- Changed `RUSTUP_WINDOWS_PATH_ADD_BIN` to be false by default [pr#3703]
+- Changed `RUSTOVER_WINDOWS_PATH_ADD_BIN` to be false by default [pr#3703]
 - Fixed incorrect color state after `ColorableTerminal::reset` [pr#3711]
 - Replaced `.` with `source` in fish shell's `source_string` [pr#3715]
 - Fixed "component add" error message format [pr#3724]
 - Fixed file paths in CI-generated `*.sha256` files on *nix [pr#3730]
 - Removed an unnecessary debug print [pr#3734]
-- Disabled the "doc opening" output on `rustup doc --path` [pr#3748]
-- Fixed the update of `DisplayVersion` in the Windows registry on `rustup self update` [pr#3770]
+- Disabled the "doc opening" output on `rustover doc --path` [pr#3748]
+- Fixed the update of `DisplayVersion` in the Windows registry on `rustover self update` [pr#3770]
 - Bumped a lot of dependencies to their latest versions [pr#renovate-bot]
 
 Thanks go to:
@@ -729,8 +729,8 @@ Thanks go to:
 
 ## [1.27.0] - 2024-03-08
 
-This long-awaited Rustup release has gathered all the new features and fixes since April 2023.
-These changes include improvements in Rustup's maintainability, user experience, compatibility and documentation quality.
+This long-awaited Rustover release has gathered all the new features and fixes since April 2023.
+These changes include improvements in Rustover's maintainability, user experience, compatibility and documentation quality.
 
 The headlines of this release are:
 
@@ -744,8 +744,8 @@ Finally, the project seems to have attracted a total of 23 new contributors with
 ### Added
 
 - Add basic support for `fish` shell [pr#3108]
-- Add the `RUSTUP_TERM_COLOR` environment variable to force the use of colored output [pr#3435]
-- Improve `rustup-init.sh`'s compatibility with `ksh` and `zsh` [pr#3475]
+- Add the `RUSTOVER_TERM_COLOR` environment variable to force the use of colored output [pr#3435]
+- Improve `rustover-init.sh`'s compatibility with `ksh` and `zsh` [pr#3475]
 - Add a warning when running under Rosetta 2 [pr#3068]
 - Add browser detection for RISC-V 64 platform [pr#3642]
 - Add a warning when removing the last/host target for a toolchain [pr#3637]
@@ -822,16 +822,16 @@ Thanks go to:
 
 ## [1.26.0] - 2023-04-05
 
-This version of Rustup involves a significant number of internal refactors, both in terms
-of the Rustup code and its tests.
+This version of Rustover involves a significant number of internal refactors, both in terms
+of the Rustover code and its tests.
 
 The headlines for this release are:
 
-1. Add [rust-analyzer] as a [proxy] of rustup. Now you can call `rust-analyzer` and it will
+1. Add [rust-analyzer] as a [proxy] of rustover. Now you can call `rust-analyzer` and it will
    be proxied to the rust-analyzer component for the current toolchain.
 2. Bump the [clap] dependency from 2.x to 3.x. It's a major version bump, so there are some
    help text changes, but the command line interface is unchanged.
-3. Remove experimental GPG signature validation and the `rustup show keys` command. Due to its
+3. Remove experimental GPG signature validation and the `rustover show keys` command. Due to its
    experimental status, validating the integrity of downloaded binaries did not rely on it, and there was no option to abort the installation if a signature mismatch happened.
    Multiple problems with its implementation were discovered in the recent months, which led to the decision to remove the experimental code. The team is working on the design of a new signature validation scheme, which will be implemented in the future.
 
@@ -844,13 +844,13 @@ please review the repository.
 
 ### Added
 
-- Added `rust-analyzer` as a proxy of rustup [pr#3022]
-- Added DisplayVersion for rustup to registry on Windows [pr#3047]
-- Build Rustup for Windows arm64 on stable [pr#3232]
+- Added `rust-analyzer` as a proxy of rustover [pr#3022]
+- Added DisplayVersion for rustover to registry on Windows [pr#3047]
+- Build Rustover for Windows arm64 on stable [pr#3232]
 - Added `up` as an alias of the `update` command [pr#3044]
 - Added details of each setting in the toolchain file in the documentation [pr#3067]
 - Added automatic resume flag when retrying download with curl [pr#3089]
-- Added UI tests for rustup [pr#3209]
+- Added UI tests for rustover [pr#3209]
 
 ### Changed
 
@@ -860,12 +860,12 @@ please review the repository.
 - Remove use of hard links to symlinks on macOS [pr#3137]
 - Avoid deduplicate PATH entries added during build [pr#2848]
 - The toolchain name cannot be left blank [pr#2993]
-- Correctly propagate subshell failures in rustup-init.sh [pr#3012]
+- Correctly propagate subshell failures in rustover-init.sh [pr#3012]
 - Enhanced warning message for Rust installation already present [pr#3038]
 - Improved error message when there is an error caused by override file [pr#3041]
 - Explain [proxy] in terminology documentation [pr#3091]
 - Recommend tracking `Cargo.lock` with rust-toolchain file [pr#3054]
-- Fix RUSTUP_PERMIT_COPY_RENAME condition so it is actually used [pr#3292]
+- Fix RUSTOVER_PERMIT_COPY_RENAME condition so it is actually used [pr#3292]
 - Bump a lot of dependencies to their latest versions [pr#renovate-bot]
 
 [1.26.0]: https://github.com/rust-lang/rustup/releases/tag/1.26.0
@@ -933,11 +933,11 @@ Thanks go to:
 
 ## [1.25.2] - 2023-02-01
 
-This version of Rustup changes the signature verification code to continue
+This version of Rustover changes the signature verification code to continue
 accepting Rust's release signature key, which previously caused warnings due to
 a time-based check.
 
-Note that signature verification in Rustup is still an experimental feature,
+Note that signature verification in Rustover is still an experimental feature,
 and there is intentionally no way to enforce signature verification due to the
 feature being incomplete.
 
@@ -950,7 +950,7 @@ Thanks go to:
 
 ## [1.25.1] - 2022-07-12
 
-This version of Rustup reverts a single PR from 1.25.1 and tidies a couple of internal
+This version of Rustover reverts a single PR from 1.25.1 and tidies a couple of internal
 bits of code.
 
 In brief, it turns out that our optimisation for `RUSTC` and `RUSTDOC` cause problems
@@ -969,8 +969,8 @@ Thanks go to:
 
 ## [1.25.0] - 2022-07-11
 
-This version of Rustup involves a significant number of internal cleanups, both in terms
-of the Rustup code and its documentation. In addition to a lot of work on the codebase
+This version of Rustover involves a significant number of internal cleanups, both in terms
+of the Rustover code and its documentation. In addition to a lot of work on the codebase
 itself, due to the length of time since the last release this one has a record number
 of contributors and we thank you all for your efforts and time.
 
@@ -981,26 +981,26 @@ please review the repository.
 ### Added
 
 - Added `rust-gdbgui` to the proxy list [pr#2811]
-- Support `rustup default none` as a way to unset the default toolchain [pr#2831]
-- Build Rustup for Windows arm64 [pr#2835]
+- Support `rustover default none` as a way to unset the default toolchain [pr#2831]
+- Build Rustover for Windows arm64 [pr#2835]
 - Support Illumos/OpenIndiana platform check on website [pr#2839]
 - Add info message if self-update is disabled during update [pr#2845]
 - Added `RUSTC` and `RUSTDOC` environment variables for proxied child processes [pr#2958]
 - Added offer to auto-install VS 2022 [pr#2954]
-- Added `--verbose` mode for `rustup show` [pr#2992]
+- Added `--verbose` mode for `rustover show` [pr#2992]
 - Added support for `--force-non-host` to more subcommands [pr#2968]
 
 ### Changed
 
-- Updated the `opener` crate used for `rustup-doc` [pr#2792]
+- Updated the `opener` crate used for `rustover-doc` [pr#2792]
 - Changed the recursion limit for tool/proxy invocation to 20 [pr#2812]
 - Updated to newer `effective-limits` crate to reduce "sysinfo not supported" errors [pr#2817]
-- Handle `-y` more robustly in `rustup-init.sh` [pr#2815]
+- Handle `-y` more robustly in `rustover-init.sh` [pr#2815]
 - Fix infinite recursion in bash completion when rustc not on PATH [pr#2833]
 - Update macOS aarch64 CI to newer xcode [pr#2877]
 - Update website to load TTF fonts more effectively [pr#2862]
-- Retry curl invocations in `rustup-init.sh` [pr#2869]
-- Better handle busybox's wget in `rustup-init.sh` [pr#2885]
+- Retry curl invocations in `rustover-init.sh` [pr#2869]
+- Better handle busybox's wget in `rustover-init.sh` [pr#2885]
 - Improve target matching to reduce spurious deprecation warnings [pr#2854]
 - Parse channel manifest only once to improve performance [pr#2898]
 - Remove trailing slashes from toolchain names [pr#2897]
@@ -1095,14 +1095,14 @@ rate and reduce worry among Windows users in particular.
 ### Added
 
 - Added the ability to configure the auto-self-update functionality. This will
-  be of most use when people are testing unreleased versions of Rustup and wish
+  be of most use when people are testing unreleased versions of Rustover and wish
   to ensure they don't accidentally lose the test version, without having to
   remember to run with `--no-self-update` all the time. [pr#2763]
 
 ### Changed
 
-- We no longer delete the top level of `$RUSTUP_HOME/tmp` and
-  `$RUSTUP_HOME/download` meaning that if you have these set up as symlinks to
+- We no longer delete the top level of `$RUSTOVER_HOME/tmp` and
+  `$RUSTOVER_HOME/download` meaning that if you have these set up as symlinks to
   another place, or bind mounts, etc. things should work. [pr#2433]
 - We more gracefully handle outlier situations with unpack-RAM, panicing less
   often, clamping settings into viable ranges and warning instead. [pr#2780]
@@ -1131,7 +1131,7 @@ Thanks go to:
 This patch release primarily exists to work around a
 [problem discovered][issue#2748] on some Windows (and potentially other) systems
 where a combination of factors, including suspected allocator behaviour, led to
-Rustup failing to install certain toolchains. The symptom users observed was a
+Rustover failing to install certain toolchains. The symptom users observed was a
 failure to allocate 1677732 bytes: a chunk used for unpacking very large files.
 We hope this is fixed in a combination of [pr#2750][] and [pr#2756][].
 
@@ -1141,7 +1141,7 @@ In addition to that, we also:
 
 - SHA256 links on the download page so that you can verify your downloads if you
   want to be certain. [pr#2719][]
-- Added `--verbose` to `rustup show active-toolchain` to also display the version
+- Added `--verbose` to `rustover show active-toolchain` to also display the version
   of the compiler for the toolchain. [pr#2710]
 - We now support `1.x` installation channel names for versions 1.0 through 1.8
   by hardcoding `1.x.0` since they lack patch releases. [pr#2758][]
@@ -1209,7 +1209,7 @@ explicit `.toml` extensions on things like `.cargo/config.toml` it was
 considered sensible to also do this for `rust-toolchain` - at least the `toml`
 variant thereof.
 
-This release of `rustup` has seen a significant number of new contributors to
+This release of `rustover` has seen a significant number of new contributors to
 the project, and we hope to see many of you again in the future.
 
 ### Added
@@ -1217,7 +1217,7 @@ the project, and we hope to see many of you again in the future.
 - Optional use of RUSTLS as TLS backend for Reqwest [pr#2517][]
 - We now support some corner cases in tarballs to permit unpacking early Rust
   versions [pr#2502][]
-- When running `rustup check` we now report possible `rustup` upgrades too.
+- When running `rustover check` we now report possible `rustover` upgrades too.
   [pr#2615][]
 - We detect and warn if you try and install on an `x32` system since for now
   Rust isn't hostable on that. [pr#2622][]
@@ -1232,7 +1232,7 @@ the project, and we hope to see many of you again in the future.
 - _Experimental_ support for `zstd` compressed tarballs in channels. NOTE, this
   does not mean channels will magically gain `zstd` compressed component files
   any time soon. [pr#2676][]
-- Register `rustup` with the Windows installed programs list when installing.
+- Register `rustover` with the Windows installed programs list when installing.
   This is another experiment into whether this is useful for Windows users.
   [pr#2670][]
 - Added the ability to specify a `path` rather than a toolchain channel in the
@@ -1240,7 +1240,7 @@ the project, and we hope to see many of you again in the future.
 
 ### Changed
 
-- `rustup-init` now detects tls1.2 for cURL 7.73+ [pr#2604][]
+- `rustover-init` now detects tls1.2 for cURL 7.73+ [pr#2604][]
 - Installation now indicates the defaults on all questions [pr#2605][]
 - We now support the Big Sur major OS version [pr#2607][]
 - You can now specify `profile` in `rust-toolchain`'s TOML form [pr#2586][]
@@ -1250,7 +1250,7 @@ the project, and we hope to see many of you again in the future.
   [pr#2602][]
 - Our website now has a favicon [pr#2419][]
 - We no longer rely on a broken `mktemp` invocation, this should make
-  `rustup-init.sh` more compatible [pr#2650][]
+  `rustover-init.sh` more compatible [pr#2650][]
 - We now do a better job of reporting non-installable toolchains [pr#2562][]
 - We cope better when modifying RC files which lack a trailing newline
   [pr#2667][]
@@ -1260,7 +1260,7 @@ the project, and we hope to see many of you again in the future.
   capability is the `rust-embedded/cross` project which we are working with
   to ensure this doesn't cause problems in the future. [pr#2672][]
 - Support streaming large files during unpack phase. [pr#2707][]
-- We report when you call `rustup` with an unsupported `arg0` -- for example
+- We report when you call `rustover` with an unsupported `arg0` -- for example
   if you make a symlink or hard link to the binary with a name other than one
   of the proxies. [pr#2716][]
 
@@ -1271,8 +1271,8 @@ toolchain name [pr#2613][], a better message when no toolchain is installed
 ### Documented
 
 - Added notes about Powershell to proxies documentation [pr#2592][]
-- Various updates to the `rustup` manual build process including [pr#2628][]
-- Small fixes on how to build `rustup` documentation [pr#2641][]
+- Various updates to the `rustover` manual build process including [pr#2628][]
+- Small fixes on how to build `rustover` documentation [pr#2641][]
 - We clarified the message around restarting the shell when installing
   [pr#2684][]
 
@@ -1341,7 +1341,7 @@ Thanks go to:
 ## [1.23.1] - 2020-12-01
 
 This point release is mostly to correct a problem where if you installed
-`rustup` with `--no-modify-path` then the `.cargo/env` file would not be created
+`rustover` with `--no-modify-path` then the `.cargo/env` file would not be created
 in some cases. In addition, we have rebuilt the macos binaries to correct an
 oversight which caused older Macs to be unable to run the new version. If you
 encountered a problem with `liblzma` on mac os 10.13 then this version should
@@ -1362,7 +1362,7 @@ Thanks go to:
 
 ## [1.23.0] - 2020-11-27
 
-The main points for this release are that `rustup` now supports a number of new
+The main points for this release are that `rustover` now supports a number of new
 host platforms, most importantly of which is `aarch64-apple-darwin` for the new
 Apple M1 based devices, and that we support a new structured format for the
 `rust-toolchain` file. You can find more information
@@ -1373,9 +1373,9 @@ Apple M1 based devices, and that we support a new structured format for the
 It is now also possible to install a particular release of the compiler as a
 two-part version number. If you do this, then the release channel will only
 update if there is a patch release of the compiler. For example, if you ran
-`rustup toolchain install 1.48` at the time of this release of `rustup` you
+`rustover toolchain install 1.48` at the time of this release of `rustover` you
 would end up with a toolchain called `1.48` which contained `1.48.0`. If
-subsequently `1.48.1` were released, a `rustup update` would update your `1.48`
+subsequently `1.48.1` were released, a `rustover update` would update your `1.48`
 from `1.48.0` to `1.48.1`.
 
 As always, there were more changes than described below, thanks to everyone
@@ -1385,7 +1385,7 @@ but you can always see the full list of changes via the Git repository.
 ### Added
 
 - Our documentation is now in "book" form. [pr#2448]
-- When you retrieve `rustup`'s version, you'll also be told the version of the
+- When you retrieve `rustover`'s version, you'll also be told the version of the
   compiler for your default toolchain, to disambiguate things a little. [pr#2465]
 - Support added for `aarch64-unknown-linux-musl` [pr#2493]
 - Support added for `aarch64-apple-darwin` [pr#2521]
@@ -1403,7 +1403,7 @@ but you can always see the full list of changes via the Git repository.
   are in place, permitting you to select a channel, targets, and components which
   may be needed to build your applications. [pr#2438]
 - We now fall back to copying files when rename-in-place causes problems. This
-  may improve matters in dockerised environments where `rustup` is preinstalled
+  may improve matters in dockerised environments where `rustover` is preinstalled
   with a toolchain already. [pr#2410]
 - We do a better job of exiting gracefully in a number of circumstances.
   [pr#2427]
@@ -1419,7 +1419,7 @@ but you can always see the full list of changes via the Git repository.
 - We will recommend ways to recover if you can't update your toolchain due to
   components or targets going missing. [pr#2384]
 - If you choose to install a toolchain which is for a different target than
-  you are running on, we will warn you and direct you toward `rustup target install`
+  you are running on, we will warn you and direct you toward `rustover target install`
   in case that's what you meant. [pr#2534]
 
 ### Thanks
@@ -1510,13 +1510,13 @@ the highlights of this release include:
 
 - We have switched to Github Actions to make our CI and release process
   more consistent.
-- We've invested time in the flow when you reinstall `rustup` atop an existing
+- We've invested time in the flow when you reinstall `rustover` atop an existing
   installation.
 - We've doubled down on discouraging the use of the internal-development-focussed
   `complete` profile. Please use `default` or `minimal` unless you're trying to
   test/develop the Rust tooling itself.
 - We've made a number of subtle quality-of-life improvements around the CLI.
-- Added a (provisionally unofficial) snap of `rustup`
+- Added a (provisionally unofficial) snap of `rustover`
 - We've worked hard to improve a lot of the messages (error and informational)
   in the tool.
 - We've increased internal timeouts and retries in an attempt to improve the
@@ -1530,18 +1530,18 @@ main changes and additions…
 ### Changed
 
 - Fixed various links to our repo and to the forge - [#2173][pr#2173]
-- Improved OS detection (particularly darwin) in `rustup-init.sh` - [#2042][pr#2042]
+- Improved OS detection (particularly darwin) in `rustover-init.sh` - [#2042][pr#2042]
 - Fixed bug where i686 installer on x86_64 windows would intend to install 64-bit but
   would actually install 32-bit toolchains by default. - [#2186][pr#2186]
-- Increased width of copy box on rustup website - [#2208][pr#2208]
+- Increased width of copy box on rustover website - [#2208][pr#2208]
 - When updating a toolchain, indicate the version you updated _from_ as well. - [#2152][pr#2152]
-- When installing atop an existing `rustup` installation, we will now update
+- When installing atop an existing `rustover` installation, we will now update
   the installed default toolchain, particularly we'll also try and install any
   additional targets or components specified - [#2201][pr#2201] and [#2339][pr#2339]
-- Fixed issue where `rustup doc` wouldn't work with custom toolchains - [#2235][pr#2235]
+- Fixed issue where `rustover doc` wouldn't work with custom toolchains - [#2235][pr#2235]
 - In low-memory situations, attempt to unpack more conservatively - [#2236][pr#2236]
-- Improved consistency in where `rustup` will auto-install a toolchain on use. - [#2252][pr#2252]
-- Try to force strong cipher suites in `rustup-init.sh` - [#2287][pr#2287]
+- Improved consistency in where `rustover` will auto-install a toolchain on use. - [#2252][pr#2252]
+- Try to force strong cipher suites in `rustover-init.sh` - [#2287][pr#2287]
 - When skipping a `nightly` indicate **all** the missing components - [#2316][pr#2316]
 - Increase timeout for rename retries - [#2348][pr#2348]
 - Increased 'sanity limit' to account for MIPS binary size increases - [#2363][pr#2363]
@@ -1550,18 +1550,18 @@ main changes and additions…
 
 ### Added
 
-- It is now possible to install `rustup` even when there's an existing `rustup.sh`
+- It is now possible to install `rustover` even when there's an existing `rustover.sh`
   installation, and we can install alongside `rustc` or `cargo` without necessarily
-  forcing via `-y` by means of the `RUSTUP_INIT_SKIP_EXISTENCE_CHECKS` environment
+  forcing via `-y` by means of the `RUSTOVER_INIT_SKIP_EXISTENCE_CHECKS` environment
   variable. - [#2214][pr#2214]
 - Added the concept of a _fallback_ settings file which will allow snaps, distro
   packages, etc. to provide a default toolchain for users who have not passed
-  through the `rustup-init` managed one-time question set. - [#2244][pr#2244]
+  through the `rustover-init` managed one-time question set. - [#2244][pr#2244]
 - You can now specify multiple components in a single argument in the form
   `--component rls,rust-analysis,rust-src` when installing toolchains - [#2239][pr#2239]
-- It is now possible to `snap install --classic rustup` in theory (channel
+- It is now possible to `snap install --classic rustover` in theory (channel
   details may take some time to settle) - [#1898][pr#1898]
-- Added indication of why overrides are happening when running `rustup show` - [#2312][pr#2312]
+- Added indication of why overrides are happening when running `rustover show` - [#2312][pr#2312]
 - Added `riscv64gc-unknown-linux-gnu` support (note: There is still work to be
   done on the compiler etc before this will necessarily work) - [#2313][pr#2313]
 
@@ -1628,7 +1628,7 @@ main changes and additions…
 
 ## [1.21.1] - 2019-12-19
 
-A panic occurred if a `rustup update` was run with nothing to update and the
+A panic occurred if a `rustover update` was run with nothing to update and the
 download directory was missing. This was harmless but could have confused some
 automation jobs.
 
@@ -1657,7 +1657,7 @@ listed below, they are still greatly appreciated.
 - [Force installation of toolchain if install is automatic][pr#2074]
 - [Switch to darker colours to improve terminal readability][pr#2083]
 - [Attempt to be less surprising wrt. default-host during installation][pr#2086]
-- [`rustup toolchain list --verbose` now correctly shows the paths][pr#2084]
+- [`rustover toolchain list --verbose` now correctly shows the paths][pr#2084]
 - [Fallback environment for non-cargo toolchains updated to match `rustc`][pr#2108]
 - [Made human-readable units slightly more comprehensible][pr#2043]
 - [Improved detection of armhf userland on aarch64 kernels][pr#2133]
@@ -1665,13 +1665,13 @@ listed below, they are still greatly appreciated.
 
 ### Added
 
-- [Added `--profile` support to `rustup toolchain install`][pr#2075]
-- [Added `+toolchain` support to `rustup` itself to match proxy functionality][pr#2031]
-- [Added ability to `rustup component add component-architecture`][pr#2088]
-- [Added clear report when `rustup doc` is run without `rust-docs` available][pr#2116]
-- [Added `keyword:`, `primitive:`, and `macro:` prefix support to `rustup doc FOO`][pr#2119]
-- [Added retry logic so that `rustup` will try and repeat interrupted downloads][pr#2121]
-- [Added `--allow-downgrade` support to `rustup toolchain install`][pr#2126]
+- [Added `--profile` support to `rustover toolchain install`][pr#2075]
+- [Added `+toolchain` support to `rustover` itself to match proxy functionality][pr#2031]
+- [Added ability to `rustover component add component-architecture`][pr#2088]
+- [Added clear report when `rustover doc` is run without `rust-docs` available][pr#2116]
+- [Added `keyword:`, `primitive:`, and `macro:` prefix support to `rustover doc FOO`][pr#2119]
+- [Added retry logic so that `rustover` will try and repeat interrupted downloads][pr#2121]
+- [Added `--allow-downgrade` support to `rustover toolchain install`][pr#2126]
 - [Added display of previous version when upgrading channels][pr#2143]
 - [Added support for local non-channel toolchains in rust-toolchain file][pr#2141]
 
@@ -1735,10 +1735,10 @@ Our apologies to anyone adversely affected by the 1.20.0/1 releases.
 
 This release was made to solve two problems spotted in `1.20.0`
 
-- Force installation of toolchain during `rustup-init` to improve handling
+- Force installation of toolchain during `rustover-init` to improve handling
   on non-tier-one platforms
 - Assume the `default` profile if a profile is missing from configuration
-  which will solve a problem where distro-provided `rustup` binaries did not
+  which will solve a problem where distro-provided `rustover` binaries did not
   upgrade the configuration properly
 
 [1.20.1]: https://github.com/rust-lang/rustup/releases/tag/1.20.1
@@ -1751,12 +1751,12 @@ This release was made to solve two problems spotted in `1.20.0`
 - [Improve zsh completions for cargo][pr#1995]
 - [Updates/Installations of nightly now backtrack][pr#2002]
 - [Improve handling of Ctrl+C on Windows][pr#2014]
-- [`rustup which` now supports `--toolchain`][pr#2030]
+- [`rustover which` now supports `--toolchain`][pr#2030]
 
 ### Added
 
 - [Added installation profiles][pr#1673]
-- [Added `rustup check`][pr#1980]
+- [Added `rustover check`][pr#1980]
 - [Support for `--quiet` in most places][pr#1945]
 - [Support for adding components and targets during toolchain install][pr#2026]
 
@@ -1793,7 +1793,7 @@ This release was made to solve two problems spotted in `1.20.0`
 - [UI improvements for race condition fix][pr#1885]
 - [Improve home mismatch explanation][pr#1895]
 - [Enable fully threaded IO for installs][pr#1876]
-- [Improve look of rustup homepage][pr#1901]
+- [Improve look of rustover homepage][pr#1901]
 - [Improve messaging if shell profile cannot be updated][pr#1925]
 - [Improve messaging around directory names during install][pr#1914]
 - [Disregard unavailable targets][pr#1931]
@@ -1801,8 +1801,8 @@ This release was made to solve two problems spotted in `1.20.0`
 
 ### Added
 
-- [Add support for `rustup target add all`][pr#1868]
-- [Add `rustup show home`][pr#1933]
+- [Add support for `rustover target add all`][pr#1868]
+- [Add `rustover show home`][pr#1933]
 - [Add NetBSD target to CI][pr#1978]
 - [Add x86_64 musl to CI][pr#1882]
 
@@ -1863,7 +1863,7 @@ This release was made to solve two problems spotted in `1.20.0`
 ### Thanks
 
 - Robert Collins (who has tirelessly worked to improve
-  the performance of Rustup, particularly on Windows)
+  the performance of Rustover, particularly on Windows)
 - Lucien Greathouse
 - Filip Demski
 - Peter Hrvola
@@ -1896,8 +1896,8 @@ This release was made to solve two problems spotted in `1.20.0`
 ### Added
 
 - [Support listing installed targets only][pr#1808]
-- [Added CI of CentOS 6 support for rustup-init.sh][pr#1810]
-- [FAQ entry about not being able to update rustup on Windows][pr#1813]
+- [Added CI of CentOS 6 support for rustover-init.sh][pr#1810]
+- [FAQ entry about not being able to update rustover on Windows][pr#1813]
 
 ### Thanks
 
@@ -1927,7 +1927,7 @@ This release was made, in part, thanks to:
 
 - [Fix panic when no default toolchain is installed][pr#1787]
 - [Remove repeated CLI subcommands][pr#1796]
-- [Detect s390x in rustup-init.sh][pr#1797]
+- [Detect s390x in rustover-init.sh][pr#1797]
 - [Fallback to less secure curl/wget invocation][pr#1803]
 
 [pr#1787]: https://github.com/rust-lang/rustup/pull/1787
@@ -1940,18 +1940,18 @@ This release was made, in part, thanks to:
 
 ### Added
 
-- [Output shell completions for cargo by `rustup completions <shell> cargo`][pr#1646]
-- [Add `--embedded-book` flag to `rustup doc`][pr#1762]
-- [Add --path option to `rustup override set`][pr#1524]
+- [Output shell completions for cargo by `rustover completions <shell> cargo`][pr#1646]
+- [Add `--embedded-book` flag to `rustover doc`][pr#1762]
+- [Add --path option to `rustover override set`][pr#1524]
 
 ### Changed
 
-- [`rustup default` now tells user if current directory is override][pr#1655]
-- [`rustup-init`: Force highest TLS version supported][pr#1716]
+- [`rustover default` now tells user if current directory is override][pr#1655]
+- [`rustover-init`: Force highest TLS version supported][pr#1716]
 - [Switch to git-testament rather than old `build.rs`][pr#1701]
 - [Less copying during dist installation][pr#1744]
 - [Improve error messages when missing nightly components][pr#1769]
-- [Improve `rustup install` error message][pr#1770]
+- [Improve `rustover install` error message][pr#1770]
 - [Update Visual C++ install instructions, to link to Visual Studio 2019][pr#1773]
 - [Use `DYLD_FALLBACK_LIBRARY_PATH` for `dylib_path_envvar` on macOS][pr#1752]
 - [Improved documentation for shell completion enabling][pr#1780]
@@ -1959,12 +1959,12 @@ This release was made, in part, thanks to:
 
 ### Fixed
 
-- [`rustup-init.sh`: Fix unset variable usage][pr#1683]
+- [`rustover-init.sh`: Fix unset variable usage][pr#1683]
 - [Treat time in seconds as an integer for download times][pr#1699]
 - [Fix man proxy in FreeBSD][pr#1725]
 - [Fix networking failure after using socks5 proxy][pr#1746]
-- [Fix `rustup show` fails on terminal without color][pr#1747]
-- [Fix installation failed if `rustup-init` is owned by another user][pr#1767]
+- [Fix `rustover show` fails on terminal without color][pr#1747]
+- [Fix installation failed if `rustover-init` is owned by another user][pr#1767]
 - [Fix panics with "Broken pipe" when using in a shell pipeline][pr#1765]
 - [Document `--no-self-update` properly][pr#1763]
 - [Clear line properly in download progress][pr#1781]
@@ -2004,21 +2004,21 @@ This release was made, in part, thanks to:
 
 ## [1.17.0] - 2019-03-05
 
-- [Allow using inherited RUSTUP_UPDATE_ROOT variable in rustup-init.sh.][pr#1495]
+- [Allow using inherited RUSTOVER_UPDATE_ROOT variable in rustover-init.sh.][pr#1495]
 - [Fix `utils::copy_file` for symlink.][pr#1521]
 - [Improve formatting of longer download times in download tracker][pr#1547]
 - [Basic 2018 edition fix][pr#1583]
-- [Update rustup-init.sh for 32bit powerpc userland][pr#1587]
+- [Update rustover-init.sh for 32bit powerpc userland][pr#1587]
 - [Reformat the entire codebase using `cargo fmt`][pr#1585]
-- [Support to open more documents directly in `rustup doc`][pr#1597]
+- [Support to open more documents directly in `rustover doc`][pr#1597]
 - [Fix HumanReadable#fmt][pr#1603]
 - [Add more detail error messages when installing with some components has failed.][pr#1595]
 - [Fix a panic when a component is missing][pr#1576]
 - [Update to use `dirs::home_dir()`][pr#1588]
 - [Self update after updating a specific toolchain][pr#1605]
-- [Add miri to rustup][pr#1606]
+- [Add miri to rustover][pr#1606]
 - [allow non-utf8 arguments to proxies][pr#1599]
-- [rustup-dist: Use Download notifications to track install][pr#1593]
+- [rustover-dist: Use Download notifications to track install][pr#1593]
 - [Deal cleanly with malformed default-host][pr#1578]
 - [Better error message for missing binary][pr#1619]
 - [Add tab completion instructions for PowerShell][pr#1623]
@@ -2027,13 +2027,13 @@ This release was made, in part, thanks to:
 - [Upgrade to Rust 2018 edition idioms][pr#1643]
 - [Simplify host triplet passing code][pr#1645]
 - [Remove telemetry][pr#1642]
-- [Print default toolchain on `rustup default` without arguments][pr#1633]
-- [Bring output of `rustup show active-toolchain` and `rustup default` into line with rest of rustup][pr#1654]
+- [Print default toolchain on `rustover default` without arguments][pr#1633]
+- [Bring output of `rustover show active-toolchain` and `rustover default` into line with rest of rustover][pr#1654]
 - [Deprecate cURL][pr#1660]
 - [Thread toolchain through to error message][pr#1616]
-- [Add Listing of Installed Components (`rustup component list --installed`)][pr#1659 ]
+- [Add Listing of Installed Components (`rustover component list --installed`)][pr#1659 ]
 - [Add `clippy-driver` as a proxy][pr#1679]
-- [Remove the `rustup-win-installer` directory][pr#1666]
+- [Remove the `rustover-win-installer` directory][pr#1666]
 
 [pr#1495]: https://github.com/rust-lang/rustup/pull/1495
 [pr#1521]: https://github.com/rust-lang/rustup/pull/1521
@@ -2095,7 +2095,7 @@ This release was made, in part, thanks to:
 
 - [Fix Windows job management][pr#1511]
 - [Preserve symlinks when installing][pr#1504]
-- [Add `--toolchain` option to `rustup doc`][pr#1478]
+- [Add `--toolchain` option to `rustover doc`][pr#1478]
 - [Fix removing toolchain fail when update-hash does not exist][pr#1472]
 - [Add note about installing the Windows SDK component][pr#1468]
 
@@ -2117,15 +2117,15 @@ Contributors: Jane Lusby
 
 ## [1.12.0] - 2018-07-07
 
-- [Add --path flag to 'rustup doc'][pr1453]
-- [Add flag to "rustup show" for active-toolchain][pr1449]
-- [Bring rustup.js and markup into alignment with rust-www][pr1437]
+- [Add --path flag to 'rustover doc'][pr1453]
+- [Add flag to "rustover show" for active-toolchain][pr1449]
+- [Bring rustover.js and markup into alignment with rust-www][pr1437]
 - [Add caret after first installation question][pr1435]
-- [Add "rustup doc --reference"][pr1430]
+- [Add "rustover doc --reference"][pr1430]
 - [Update Visual C++ Build Tools URL][pr1428]
 - [Fix download indicator on OSes with newer ncurses package][pr1422]
 - [Remove components if they don't exist anymore during update][pr1419]
-- [Make sure rustup uses `utils::rename*` consistently][pr1389]
+- [Make sure rustover uses `utils::rename*` consistently][pr1389]
 - [Do not try to get CWD if not required][pr1379]
 - [Give correct error message if user tries to install an unavailable toolchain][pr1380]
 - [Fall back to wget if curl is not installed][pr1373]
@@ -2188,8 +2188,8 @@ Contributors: Alex Crichton
 
 ## [1.8.0] - 2017-12-19
 
-- [Add `rustup run --install`][pr1295]
-- [Prevent `rustup update` to a toolchain without `rustc` or `cargo`][pr1298]
+- [Add `rustover run --install`][pr1295]
+- [Prevent `rustover update` to a toolchain without `rustc` or `cargo`][pr1298]
 - [Add support for `rustfmt` shims][pr1294]
 
 [pr1295]: https://github.com/rust-lang/rustup/pull/1295
@@ -2236,11 +2236,11 @@ Patrick Reisert, Ralf Jung, Sean McArthur, Steven Fackler
 
 ## [1.5.0] - 2017-06-24
 
-- [Rename references to multirust to rustup where applicable](https://github.com/rust-lang/rustup/pull/1148)
+- [Rename references to multirust to rustover where applicable](https://github.com/rust-lang/rustup/pull/1148)
 - [Update platform support in README](https://github.com/rust-lang/rustup/pull/1159)
-- [Allow rustup to handle unavailable packages](https://github.com/rust-lang/rustup/pull/1063)
+- [Allow rustover to handle unavailable packages](https://github.com/rust-lang/rustup/pull/1063)
 - [Update libz-sys and curl-sys](https://github.com/rust-lang/rustup/pull/1176)
-- [Teach rustup to override the toolchain from a version file](https://github.com/rust-lang/rustup/pull/1172)
+- [Teach rustover to override the toolchain from a version file](https://github.com/rust-lang/rustup/pull/1172)
 - [Update sha2 crate](https://github.com/rust-lang/rustup/pull/1162)
 - [Check for unexpected cargo/rustc before install](https://github.com/rust-lang/rustup/pull/705)
 - [Update PATH in .bash_profile](https://github.com/rust-lang/rustup/pull/1179)
@@ -2262,14 +2262,14 @@ Tryzelaar, Ricardo Martins, Артём Павлов [Artyom Pavlov]
 - [README: fix rust build dir](https://github.com/rust-lang/rustup/pull/1135)
 - [Add support for XZ-compressed packages](https://github.com/rust-lang/rustup/pull/1100)
 - [Add PATH in post-install message when not modifying PATH](https://github.com/rust-lang/rustup/pull/1126)
-- [Cleanup download-related code in the rustup_dist crate](https://github.com/rust-lang/rustup/pull/1131)
+- [Cleanup download-related code in the rustover_dist crate](https://github.com/rust-lang/rustup/pull/1131)
 - [Increase Rust detection timeout to 3 seconds](https://github.com/rust-lang/rustup/pull/1130)
 - [Suppress confusing NotADirectory error and show override missing](https://github.com/rust-lang/rustup/pull/1128)
 - [Don't try to update archive toolchains](https://github.com/rust-lang/rustup/pull/1121)
 - [Exit successfully on "update not yet available"](https://github.com/rust-lang/rustup/pull/1120)
 - [Add a message when removing a component](https://github.com/rust-lang/rustup/pull/1119)
 - [Use ShellExecute rather than start.exe to open docs on windows](https://github.com/rust-lang/rustup/pull/1117)
-- [Clarify that rustup update updates rustup itself](https://github.com/rust-lang/rustup/pull/1113)
+- [Clarify that rustover update updates rustover itself](https://github.com/rust-lang/rustup/pull/1113)
 - [Ensure that intermediate directories exist when unpacking an entry](https://github.com/rust-lang/rustup/pull/1098)
 - [Add the rust lib dir (containing std-<hash>.dll) to the path on windows](https://github.com/rust-lang/rustup/pull/1093)
 - [Add x86_64-linux-android target](https://github.com/rust-lang/rustup/pull/1086)
@@ -2277,7 +2277,7 @@ Tryzelaar, Ricardo Martins, Артём Павлов [Artyom Pavlov]
 - [Ignore remove_override_nonexistent on windows](https://github.com/rust-lang/rustup/pull/1105)
 - [Update proxy setting docs](https://github.com/rust-lang/rustup/pull/1088)
 - [Add sensible-browser to the browser list](https://github.com/rust-lang/rustup/pull/1087)
-- [Added help for `rustup toolchain link`](https://github.com/rust-lang/rustup/pull/1017)
+- [Added help for `rustover toolchain link`](https://github.com/rust-lang/rustup/pull/1017)
 
 [1.4.0]: https://github.com/rust-lang/rustup/releases/tag/1.4.0
 
@@ -2294,7 +2294,7 @@ Xidorn Quan
 - [Fix inadvertent dependency on bash](https://github.com/rust-lang/rustup/pull/1048)
 - [Update openssl-probe to 0.1.1](https://github.com/rust-lang/rustup/pull/1061)
 - [zsh completions cleanup](https://github.com/rust-lang/rustup/pull/1068)
-- [Alias 'rustup toolchain uninstall' to 'rustup uninstall'](https://github.com/rust-lang/rustup/pull/1073)
+- [Alias 'rustover toolchain uninstall' to 'rustover uninstall'](https://github.com/rust-lang/rustup/pull/1073)
 - [Fix a typo in PowerShell completion script help](https://github.com/rust-lang/rustup/pull/1076)
 - [Enforce timeouts for reading rustc version](https://github.com/rust-lang/rustup/pull/1071)
 - [Fix OpenSSL linkage by using the final install-directory in the build](https://github.com/rust-lang/rustup/pull/1065)
@@ -2332,12 +2332,12 @@ L Barbosa, Wim Looman
 - [Stop defaulting to \$PATH searches when the binary can't be found and causing infinite recursion](https://github.com/rust-lang/rustup/pull/917)
 - [Upgrade openssl](https://github.com/rust-lang/rustup/pull/934)
 - [Improve browser detection and install instructions](https://github.com/rust-lang/rustup/pull/936)
-- [Add android support to rustup-init.sh](https://github.com/rust-lang/rustup/pull/949)
+- [Add android support to rustover-init.sh](https://github.com/rust-lang/rustup/pull/949)
 - [Add fallback to symlink if hardlink fails](https://github.com/rust-lang/rustup/pull/951)
 - [readme: add tmp dir hint to Contributing section](https://github.com/rust-lang/rustup/pull/985)
 - [Fixed link to the list of supported platforms](https://github.com/rust-lang/rustup/pull/970)
 - [Update job object code to match Cargo's](https://github.com/rust-lang/rustup/pull/984)
-- [Added argument-documentation to rustup-init.sh](https://github.com/rust-lang/rustup/pull/962)
+- [Added argument-documentation to rustover-init.sh](https://github.com/rust-lang/rustup/pull/962)
 - [Add/remove multiple toolchains](https://github.com/rust-lang/rustup/pull/986)
 - [Remove curl usage from appveyor](https://github.com/rust-lang/rustup/pull/1001)
 - [Store downloaded files in a persistent directory until installation](https://github.com/rust-lang/rustup/pull/958)
@@ -2351,7 +2351,7 @@ L Barbosa, Wim Looman
 - [Add/remove multiple components+targets](https://github.com/rust-lang/rustup/pull/1016)
 - [Better error message when not running in a tty](https://github.com/rust-lang/rustup/pull/1026)
 - [Indent help text](https://github.com/rust-lang/rustup/pull/1019)
-- [Document installing to a custom location using CARGO_HOME and RUSTUP_HOME environment variables](https://github.com/rust-lang/rustup/pull/1024)
+- [Document installing to a custom location using CARGO_HOME and RUSTOVER_HOME environment variables](https://github.com/rust-lang/rustup/pull/1024)
 - [Aggressive remove_dir_all](https://github.com/rust-lang/rustup/pull/1015)
 
 [1.1.0]: https://github.com/rust-lang/rustup/releases/tag/1.1.0
@@ -2366,7 +2366,7 @@ Klabnik, Tomáš Hübelbauer, topecongiro, Wang Xuerui
 ## [1.0.0] - 2016-12-15
 
 - [Statically link MSVC CRT](https://github.com/rust-lang/rustup/pull/843)
-- [Upgrade ~/.multirust correctly from rustup-init](https://github.com/rust-lang/rustup/pull/858)
+- [Upgrade ~/.multirust correctly from rustover-init](https://github.com/rust-lang/rustup/pull/858)
 
 [1.0.0]: https://github.com/rust-lang/rustup/releases/tag/1.0.0
 
@@ -2389,16 +2389,16 @@ Wesley Moore, Yasushi Abe, Y. T. Chung
 
 - [Correctly "detect" host endianness on MIPS](https://github.com/rust-lang/rustup/pull/802)
 - [Add powershell completions](https://github.com/rust-lang/rustup/pull/801)
-- [Update toolchain used to build rustup](https://github.com/rust-lang/rustup/pull/741)
+- [Update toolchain used to build rustover](https://github.com/rust-lang/rustup/pull/741)
 - [Support probing MIPS64 n64 targets](https://github.com/rust-lang/rustup/pull/815)
-- [Support MIPS architectures in rustup-init.sh](https://github.com/rust-lang/rustup/pull/825)
+- [Support MIPS architectures in rustover-init.sh](https://github.com/rust-lang/rustup/pull/825)
 - [Automatically detect NetBSD during standard install](https://github.com/rust-lang/rustup/pull/824)
 - [Fix symlink creation on windows](https://github.com/rust-lang/rustup/pull/823)
-- [Search PATH for binaries run by `rustup run`](https://github.com/rust-lang/rustup/pull/822)
+- [Search PATH for binaries run by `rustover run`](https://github.com/rust-lang/rustup/pull/822)
 - [Recursive tool invocations should invoke the proxy, not the tool directly](https://github.com/rust-lang/rustup/pull/812)
 - [Upgrade error-chain](https://github.com/rust-lang/rustup/pull/841)
 - [Add FAQ entry for downloading Rust source](https://github.com/rust-lang/rustup/pull/840)
-- [Rename ~/.multirust to ~/.rustup](https://github.com/rust-lang/rustup/pull/830)
+- [Rename ~/.multirust to ~/.rustover](https://github.com/rust-lang/rustup/pull/830)
 - [Remove some codegen hacks](https://github.com/rust-lang/rustup/pull/850)
 - [Update libc for MIPS64 host builds](https://github.com/rust-lang/rustup/pull/847)
 - [Default to MSVC on Windows](https://github.com/rust-lang/rustup/pull/842)
@@ -2423,17 +2423,17 @@ Brubeck
 
 ## [0.6.4] - 2016-10-24
 
-- [making rustup prepend cargo bin to path instead of append](https://github.com/rust-lang/rustup/pull/707)
+- [making rustover prepend cargo bin to path instead of append](https://github.com/rust-lang/rustup/pull/707)
 - [Use released version of rustls dependency](https://github.com/rust-lang/rustup/pull/711)
 - [Update OpenSSL](https://github.com/rust-lang/rustup/pull/733)
 - [Made outputting of ANSI terminal escapes codes defensive](https://github.com/rust-lang/rustup/pull/725)
-- [Adjusted rustup-init.sh need_cmd to add uname and remove printf](https://github.com/rust-lang/rustup/pull/723)
+- [Adjusted rustover-init.sh need_cmd to add uname and remove printf](https://github.com/rust-lang/rustup/pull/723)
 - [Update to error-chain 0.5.0 to allow optional backtrace](https://github.com/rust-lang/rustup/pull/591)
-- [Fix variable naming in rustup-init.sh](https://github.com/rust-lang/rustup/pull/737)
+- [Fix variable naming in rustover-init.sh](https://github.com/rust-lang/rustup/pull/737)
 - [Update clap to fix --help formatting](https://github.com/rust-lang/rustup/pull/738)
 - [Add an FAQ entry about troubles with antivirus](https://github.com/rust-lang/rustup/pull/739)
-- [Clarify how rustup toolchain installation works on Windows](https://github.com/rust-lang/rustup/pull/744)
-- [Do not interpret commas when using "rustup run"](https://github.com/rust-lang/rustup/pull/752)
+- [Clarify how rustover toolchain installation works on Windows](https://github.com/rust-lang/rustup/pull/744)
+- [Do not interpret commas when using "rustover run"](https://github.com/rust-lang/rustup/pull/752)
 - [Fix local declarations for zsh completions](https://github.com/rust-lang/rustup/pull/753)
 - [Fix checksum failures](https://github.com/rust-lang/rustup/pull/759)
 - [Treat an empty `CARGO_HOME` the same as an unset `CARGO_HOME`](https://github.com/rust-lang/rustup/pull/767)
@@ -2475,15 +2475,15 @@ Contributors: Brian Anderson, Diggory Blake
 
 ## [0.6.0] - 2016-08-23
 
-- [Print rustup version after update](https://github.com/rust-lang/rustup/pull/614)
+- [Print rustover version after update](https://github.com/rust-lang/rustup/pull/614)
 - [Don't spawn processes for copying](https://github.com/rust-lang/rustup/pull/630)
 - [Upgrade error-chain to 0.3](https://github.com/rust-lang/rustup/pull/636)
 - [Support telemetry with lots of output](https://github.com/rust-lang/rustup/pull/645)
 - [Remove empty directories after component uninstall](https://github.com/rust-lang/rustup/pull/634)
-- [Update rustup-init.sh for powerpc](https://github.com/rust-lang/rustup/pull/647)
+- [Update rustover-init.sh for powerpc](https://github.com/rust-lang/rustup/pull/647)
 - [Switch builds to current nightly toolchain](https://github.com/rust-lang/rustup/pull/651)
 - [Add a WIP MSI installer](https://github.com/rust-lang/rustup/pull/635)
-- [Add `--path` and `--nonexistent` options to `rustup override unset`](https://github.com/rust-lang/rustup/pull/650)
+- [Add `--path` and `--nonexistent` options to `rustover override unset`](https://github.com/rust-lang/rustup/pull/650)
 - [Add `component` subcommand](https://github.com/rust-lang/rustup/pull/659)
 
 [0.6.0]: https://github.com/rust-lang/rustup/releases/tag/0.6.0
@@ -2493,13 +2493,13 @@ Machol, Julien Blanchard, Patrick Reisert, Ri, Tim Neumann
 
 ## [0.5.0] - 2016-07-30
 
-- [List custom toolchains in `rustup show`](https://github.com/rust-lang/rustup/pull/620)
+- [List custom toolchains in `rustover show`](https://github.com/rust-lang/rustup/pull/620)
 - [Add a usage example for local builds](https://github.com/rust-lang/rustup/pull/622)
 - [Read/Write impl rework for rustls](https://github.com/rust-lang/rustup/pull/592)
 - [Introduce `+TOOLCHAIN` syntax for proxies](https://github.com/rust-lang/rustup/pull/615)
-- [Add `rustup man`](https://github.com/rust-lang/rustup/pull/616)
-- [Try detecting sudo when running `rustup-init`](https://github.com/rust-lang/rustup/pull/617)
-- [Handle active custom toolchain in `rustup show`](https://github.com/rust-lang/rustup/pull/621)
+- [Add `rustover man`](https://github.com/rust-lang/rustup/pull/616)
+- [Try detecting sudo when running `rustover-init`](https://github.com/rust-lang/rustup/pull/617)
+- [Handle active custom toolchain in `rustover show`](https://github.com/rust-lang/rustup/pull/621)
 
 [0.5.0]: https://github.com/rust-lang/rustup/releases/tag/0.5.0
 
@@ -2510,8 +2510,8 @@ Florian Gilcher, Ivan Nejgebauer, theindigamer
 
 - [Improve rustls CA certificate loading](https://github.com/rust-lang/rustup/pull/585)
 - [Detect ARMv7 CPUs without NEON extensions and treat as ARMv6](https://github.com/rust-lang/rustup/pull/593)
-- [Allow any toolchain to be specified as the default during rustup installation](https://github.com/rust-lang/rustup/pull/586)
-- [Add details about updating rustup to README](https://github.com/rust-lang/rustup/pull/590)
+- [Allow any toolchain to be specified as the default during rustover installation](https://github.com/rust-lang/rustup/pull/586)
+- [Add details about updating rustover to README](https://github.com/rust-lang/rustup/pull/590)
 - [Update libbacktrace to generate less filesystem thrashing on Windows](https://github.com/rust-lang/rustup/pull/604)
 - [Update gcc dep to fix building on MSVC](https://github.com/rust-lang/rustup/pull/605)
 - [Remove the multirust binary](https://github.com/rust-lang/rustup/pull/606)
@@ -2529,7 +2529,7 @@ Cuadra, Martin Pool, Wesley Moore
 
 ## [0.3.0] - 2016-07-14
 
-- [Teach rustup to download manifests from the `/staging/` directory](https://github.com/rust-lang/rustup/pull/579).
+- [Teach rustover to download manifests from the `/staging/` directory](https://github.com/rust-lang/rustup/pull/579).
 - [Treat all HTTP client errors the same](https://github.com/rust-lang/rustup/pull/578).
 - [Remove winapi replacement](https://github.com/rust-lang/rustup/pull/577).
 - [Remove toolchain directory if initial toolchain install fails](https://github.com/rust-lang/rustup/pull/574).
@@ -2541,12 +2541,12 @@ Cuadra, Martin Pool, Wesley Moore
 - [Add `--yes` as alias for `-y`](https://github.com/rust-lang/rustup/pull/563).
 - [Remove unavailable toolchains from `target list`](https://github.com/rust-lang/rustup/pull/553).
 - [Add powerpc builds](https://github.com/rust-lang/rustup/pull/534).
-- [Fix help text for `rustup update`](https://github.com/rust-lang/rustup/pull/552).
-- [Remove noisy "rustup is up to date" message](https://github.com/rust-lang/rustup/pull/550).
-- [Fix references to non-existent `.rustup` directory](https://github.com/rust-lang/rustup/pull/545).
+- [Fix help text for `rustover update`](https://github.com/rust-lang/rustup/pull/552).
+- [Remove noisy "rustover is up to date" message](https://github.com/rust-lang/rustup/pull/550).
+- [Fix references to non-existent `.rustover` directory](https://github.com/rust-lang/rustup/pull/545).
 - [When listing toolchains only list directories](https://github.com/rust-lang/rustup/pull/544).
-- [rustup-init: remove dependency on `file` command](https://github.com/rust-lang/rustup/pull/543).
-- [Link to rustup-init.sh in README](https://github.com/rust-lang/rustup/pull/541).
+- [rustover-init: remove dependency on `file` command](https://github.com/rust-lang/rustup/pull/543).
+- [Link to rustover-init.sh in README](https://github.com/rust-lang/rustup/pull/541).
 - [Improve docs for `set default-host`](https://github.com/rust-lang/rustup/pull/540).
 
 [0.3.0]: https://github.com/rust-lang/rustup/releases/tag/0.3.0
@@ -2560,7 +2560,7 @@ DeWitt, Nate Mara, Virgile Andreani
 - [Indicate correct path to remove in multirust upgrade instructions](https://github.com/rust-lang/rustup/pull/518).
 - [Bring back optional hyper with proxy support](https://github.com/rust-lang/rustup/pull/532).
 - ['default' and 'update' heuristics for bare triples](https://github.com/rust-lang/rustup/pull/516).
-- [Change upstream via \$RUSTUP_DIST_SERVER](https://github.com/rust-lang/rustup/pull/521).
+- [Change upstream via \$RUSTOVER_DIST_SERVER](https://github.com/rust-lang/rustup/pull/521).
 - [Fail with a nicer error message if /tmp is mounted noexec](https://github.com/rust-lang/rustup/pull/523).
 - [Remove printfs from ~/.cargo/env](https://github.com/rust-lang/rustup/pull/527).
 - [Reduce margin in installer text to 79 columns](https://github.com/rust-lang/rustup/pull/526).
@@ -2591,7 +2591,7 @@ Tad Hardesty
 
 ## [0.1.11] - 2016-05-12
 
-- [Actually dispatch the `rustup install` command](https://github.com/rust-lang/rustup/pull/444).
+- [Actually dispatch the `rustover install` command](https://github.com/rust-lang/rustup/pull/444).
 - [Migrate to libcurl instead of hyper](https://github.com/rust-lang/rustup/pull/434).
 - [Add error for downloading bogus versions](https://github.com/rust-lang/rustup/pull/428).
 
@@ -2611,8 +2611,8 @@ Tad Hardesty
 ## [0.1.9] - 2016-05-07
 
 - [Do TLS hostname verification](https://github.com/rust-lang/rustup/pull/400).
-- [Expand `rustup show`](https://github.com/rust-lang/rustup/pull/406).
-- [Add `rustup doc`](https://github.com/rust-lang/rustup/pull/403).
+- [Expand `rustover show`](https://github.com/rust-lang/rustup/pull/406).
+- [Add `rustover doc`](https://github.com/rust-lang/rustup/pull/403).
 - [Refuse to install if it looks like other Rust installations are present](https://github.com/rust-lang/rustup/pull/408).
 - [Update www platform detection for FreeBSD](https://github.com/rust-lang/rustup/pull/399).
 - [Fix color display during telemetry capture](https://github.com/rust-lang/rustup/pull/394).
@@ -2635,9 +2635,9 @@ Tad Hardesty
 
 - [Fix overrides for Windows root directories](https://github.com/rust-lang/rustup/pull/317).
 - [Remove 'multirust' binary and rename crates](https://github.com/rust-lang/rustup/pull/312).
-- [Pass rustup-setup.sh arguments to rustup-setup](https://github.com/rust-lang/rustup/pull/325).
+- [Pass rustover-setup.sh arguments to rustover-setup](https://github.com/rust-lang/rustup/pull/325).
 - [Don't open /dev/tty if passed -y](https://github.com/rust-lang/rustup/pull/334).
 - [Add interactive install, `--default-toolchain` argument](https://github.com/rust-lang/rustup/pull/293).
-- [Rename rustup-setup to rustu-init](https://github.com/rust-lang/rustup/pull/303).
+- [Rename rustover-setup to rustu-init](https://github.com/rust-lang/rustup/pull/303).
 
 [0.1.7]: https://github.com/rust-lang/rustup/releases/tag/0.1.7

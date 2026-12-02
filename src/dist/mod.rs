@@ -16,7 +16,7 @@ use tracing::{debug, info, warn};
 
 use crate::{
     config::Cfg,
-    errors::{NIGHTLY_COMPONENT_NOTE, RustupError},
+    errors::{NIGHTLY_COMPONENT_NOTE, RustoverError},
     process::Process,
     toolchain::{ChannelToolchain, ToolchainNameExt},
     utils,
@@ -84,13 +84,13 @@ fn components_missing_msg(cs: &[Component], manifest: &ManifestV2, toolchain: &s
             buf,
             "{NIGHTLY_COMPONENT_NOTE}\n\
         help: if you don't need these components, you could try a minimal installation with:\n\
-        help:     rustup toolchain add {toolchain} --profile minimal\n\
+        help:     rustover toolchain install {toolchain} --profile minimal\n\
         help: if you require these components, please install and use the latest successfully built version,\n\
         help: which you can find at <https://rust-lang.github.io/rustup-components-history>\n\
         help: after determining the correct date, install it with a command such as:\n\
-        help:     rustup toolchain install nightly-2018-12-27\n\
+        help:     rustover toolchain install nightly-2018-12-27\n\
         help: then you can use the toolchain with commands such as:\n\
-        help:     cargo +nightly-2018-12-27 build"
+        help:     rustover +nightly-2018-12-27 run cargo build"
         );
     } else if ["beta", "stable"].iter().any(|&p| toolchain.starts_with(p)) {
         let _ = write!(
@@ -105,8 +105,8 @@ You can find the list of removed components at
 If you are updating an existing toolchain, after determining the deprecated component(s)
 and/or target(s) in question, please remove them with:
 
-    rustup component remove --toolchain {toolchain} <COMPONENT>...
-    rustup target remove --toolchain {toolchain} <TARGET>...
+    rustover +{toolchain} component remove <COMPONENT>...
+    rustover +{toolchain} target remove <TARGET>...
 
 After that, you should be able to continue with the update as usual.",
         );
@@ -162,7 +162,7 @@ impl FromStr for ParsedChannelToolchainName {
 
         let d = TOOLCHAIN_CHANNEL_RE
             .captures(desc)
-            .ok_or_else(|| RustupError::InvalidToolchainName(desc.to_string()))?;
+            .ok_or_else(|| RustoverError::InvalidToolchainName(desc.to_string()))?;
 
         // These versions don't have v2 manifests, but they don't have point releases either,
         // so to make the two-part version numbers work for these versions, specially turn
@@ -193,7 +193,7 @@ impl FromStr for ParsedChannelToolchainName {
     }
 }
 
-/// A toolchain descriptor from rustup's perspective. These contain
+/// A toolchain descriptor from rustover's perspective. These contain
 /// 'partial target tuples', which allow toolchain names like
 /// 'stable-msvc' to work. Partial target tuples though are parsed
 /// from a hardcoded set of known tuples, whereas target tuples
@@ -228,7 +228,7 @@ impl FromStr for PartialChannelToolchainName {
                 date: parsed.date,
                 target,
             })
-            .ok_or_else(|| anyhow!(RustupError::InvalidToolchainName(name.to_string())))
+            .ok_or_else(|| anyhow!(RustoverError::InvalidToolchainName(name.to_string())))
     }
 }
 
@@ -262,7 +262,7 @@ pub struct ChannelToolchainName {
 
 impl ChannelToolchainName {
     pub(crate) fn manifest_v1_url(&self, dist_root: &str, process: &Process) -> String {
-        let do_manifest_staging = process.var("RUSTUP_STAGED_MANIFEST").is_ok();
+        let do_manifest_staging = process.var("RUSTOVER_STAGED_MANIFEST").is_ok();
         match (self.date.as_ref(), do_manifest_staging) {
             (None, false) => format!("{}/channel-rust-{}", dist_root, self.channel),
             (Some(date), false) => format!("{}/{}/channel-rust-{}", dist_root, date, self.channel),
@@ -309,7 +309,7 @@ impl FromStr for ChannelToolchainName {
         let parsed: ParsedChannelToolchainName = name.parse()?;
 
         if parsed.target.is_none() {
-            return Err(anyhow!(RustupError::InvalidToolchainName(name.to_string())));
+            return Err(anyhow!(RustoverError::InvalidToolchainName(name.to_string())));
         }
 
         Ok(Self {
@@ -426,9 +426,9 @@ impl TargetTuple {
     }
 
     pub(crate) fn from_build() -> Self {
-        if let Some(tuple) = option_env!("RUSTUP_OVERRIDE_BUILD_TUPLE") {
+        if let Some(tuple) = option_env!("RUSTOVER_OVERRIDE_BUILD_TUPLE") {
             Self::new(tuple)
-        } else if let Some(tuple) = option_env!("RUSTUP_OVERRIDE_BUILD_TRIPLE") {
+        } else if let Some(tuple) = option_env!("RUSTOVER_OVERRIDE_BUILD_TRIPLE") {
             Self::new(tuple)
         } else {
             Self::new(env!("TARGET"))
@@ -607,9 +607,9 @@ impl TargetTuple {
             host_tuple.map(TargetTuple::new)
         }
 
-        if let Ok(tuple) = process.var("RUSTUP_OVERRIDE_HOST_TUPLE") {
+        if let Ok(tuple) = process.var("RUSTOVER_OVERRIDE_HOST_TUPLE") {
             Some(Self(tuple))
-        } else if let Ok(tuple) = process.var("RUSTUP_OVERRIDE_HOST_TRIPLE") {
+        } else if let Ok(tuple) = process.var("RUSTOVER_OVERRIDE_HOST_TRIPLE") {
             Some(Self(tuple))
         } else {
             inner()
@@ -706,7 +706,7 @@ static TUPLE_MIPS64_UNKNOWN_LINUX_GNUABI64: &str = "mips64el-unknown-linux-gnuab
 
 /// Check if /bin/sh is a 32-bit binary. If it doesn't exist, fall back to
 /// checking if _we_ are a 32-bit binary.
-/// rustup-init.sh also relies on checking /bin/sh for bitness.
+/// rustover-init.sh also relies on checking /bin/sh for bitness.
 #[cfg(not(windows))]
 fn is_32bit_userspace() -> bool {
     use std::{
@@ -942,7 +942,7 @@ impl<'cfg, 'a> DistOptions<'cfg, 'a> {
             let provided = self
                 .dl_cfg
                 .process
-                .var("RUSTUP_BACKTRACK_LIMIT")
+                .var("RUSTOVER_BACKTRACK_LIMIT")
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(BACKTRACK_LIMIT_DEFAULT);
@@ -956,7 +956,7 @@ impl<'cfg, 'a> DistOptions<'cfg, 'a> {
         // which is 2014-12-20 according to
         // https://static.rust-lang.org/cargo-dist/index.html.
         //
-        // We could arguably use the date of the first rustup release here, but that would break a
+        // We could arguably use the date of the first rustover release here, but that would break a
         // bunch of the tests, which (inexplicably) use 2015-01-01 as their manifest dates.
         let first_manifest = date_from_manifest_date("2014-12-20").unwrap();
         let old_manifest = self
@@ -1160,13 +1160,13 @@ impl<'cfg, 'a> DistOptions<'cfg, 'a> {
                     },
                     // Check for the variant by reference before we downcast with ownership,
                     // otherwise we'll drop implicit context bundled up in the original anyhow::Error.
-                    Err(err) => match err.downcast_ref::<RustupError>() {
-                        Some(RustupError::RequestedComponentsUnavailable { .. }) => {
-                            let Ok(RustupError::RequestedComponentsUnavailable {
+                    Err(err) => match err.downcast_ref::<RustoverError>() {
+                        Some(RustoverError::RequestedComponentsUnavailable { .. }) => {
+                            let Ok(RustoverError::RequestedComponentsUnavailable {
                                 components,
                                 manifest,
                                 toolchain,
-                            }) = err.downcast::<RustupError>()
+                            }) = err.downcast::<RustoverError>()
                             else {
                                 unreachable!()
                             };
@@ -1181,8 +1181,8 @@ impl<'cfg, 'a> DistOptions<'cfg, 'a> {
             }
             Ok(None) => return Ok(None),
             Err(err) => {
-                match err.downcast_ref::<RustupError>() {
-                    Some(RustupError::DownloadNotExists { .. }) => {
+                match err.downcast_ref::<RustoverError>() {
+                    Some(RustoverError::DownloadNotExists { .. }) => {
                         // Proceed to try v1 as a fallback
                         debug!("manifest not found; trying legacy manifest");
                     }
@@ -1200,9 +1200,9 @@ impl<'cfg, 'a> DistOptions<'cfg, 'a> {
         let manifest = download
             .dl_v1_manifest(&self.cfg.dist_root_url, toolchain)
             .await
-            .map_err(|err| match err.downcast_ref::<RustupError>() {
-                Some(RustupError::ChecksumFailed { .. }) => err,
-                Some(RustupError::DownloadNotExists { .. }) => {
+            .map_err(|err| match err.downcast_ref::<RustoverError>() {
+                Some(RustoverError::ChecksumFailed { .. }) => err,
+                Some(RustoverError::DownloadNotExists { .. }) => {
                     DistError::MissingReleaseForToolchain(toolchain.manifest_name()).into()
                 }
                 _ => err.context(format!(
@@ -1217,7 +1217,7 @@ impl<'cfg, 'a> DistOptions<'cfg, 'a> {
 
         // inspect, determine what context to add, then process afterwards.
         if let Err(e) = &result
-            && let Some(RustupError::DownloadNotExists { .. }) = e.downcast_ref::<RustupError>()
+            && let Some(RustoverError::DownloadNotExists { .. }) = e.downcast_ref::<RustoverError>()
         {
             return result.with_context(|| {
                 format!("could not download nonexistent rust version `{toolchain}`")

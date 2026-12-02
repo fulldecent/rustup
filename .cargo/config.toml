@@ -1,4 +1,4 @@
 [alias]
-dev-install = "run -- --no-modify-path -y"
-run-rustup = ["run", "--config", "env.RUSTUP_FORCE_ARG0='rustup'"]
+dev-install = "run -- -y"
+run-rustover = ["run", "--config", "env.RUSTOVER_FORCE_ARG0='rustover'"]
 xfmt = ["fmt", "--all", "--", "--config-path=.rustfmt.unstable.toml"]

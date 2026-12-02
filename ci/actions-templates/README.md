@@ -1,10 +1,10 @@
-# Rustup GitHub Actions Workflows
+# Rustover GitHub Actions Workflows
 
-This directory contains all the workflows we use in Rustup for GitHub Actions.
+This directory contains all the workflows we use in Rustover for GitHub Actions.
 
 ## Triggers for CI builds
 
-Rustup performs CI builds in a variety of situations:
+Rustover performs CI builds in a variety of situations:
 
 1. On PR changes
 2. On merge to the `main` branch, including in-queue and post-merge builds
@@ -25,11 +25,11 @@ Time based rebuilds of main are about determining if updates to the toolchain
 have caused us problems, and also to try and highlight if we have flaky tests.
 
 The stable branch is about making releases. Builds from that branch are uploaded
-to S3 so that we can then make a release of rustup.
+to S3 so that we can then make a release of rustover.
 
 ## Targets we need to build
 
-We follow `rustc`'s [platform support policy] closely, and so `rustup` is expected
+We follow `rustc`'s [platform support policy] closely, and so `rustover` is expected
 to build for all targets listed in the _tier 1_ or the _tier 2 with host tools_ section.
 
 [platform support policy]: https://doc.rust-lang.org/nightly/rustc/platform-support.html
@@ -53,10 +53,10 @@ the same libc etc as the release of Rust.
 For the builds which run on Windows, we retrieve mingw from Rust's CI as well
 so that we're clearly using the right version of that.
 
-In all cases, we attempt to use the `rustup-init.sh` from the branch under test
+In all cases, we attempt to use the `rustover-init.sh` from the branch under test
 where at all possible, so that we spot errors in that ASAP.
 
-Given that, we prefer to not use a preinstalled rust/rustup at all if we can,
+Given that, we prefer to not use a preinstalled rust/rustover at all if we can,
 so we start from as bare a VM as makes sense.
 
 For Windows builds, we use a Visual Studio 2017 image if we can.

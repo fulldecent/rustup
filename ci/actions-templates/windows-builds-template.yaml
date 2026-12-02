@@ -41,15 +41,15 @@ jobs: # skip-main skip-pr skip-stable
             mingwdir: mingw64
             gcc: x86_64-w64-mingw32-gcc
           - target: aarch64-pc-windows-msvc
-            # Architecture of the rustup build that installs Rust in this workflow.
-            rustup_arch: aarch64
+            # Architecture of the rustover build that installs Rust in this workflow.
+            rustover_arch: aarch64
             os: windows-11-arm
           - mode: dev
             target: aarch64-pc-windows-msvc
-            rustup_arch: aarch64
+            rustover_arch: aarch64
             os: windows-11-arm
           - target: aarch64-pc-windows-gnullvm
-            rustup_arch: aarch64
+            rustover_arch: aarch64
             os: windows-11-arm
             llvm_mingw_version: 20260616
             gcc: aarch64-w64-mingw32-clang
@@ -88,10 +88,10 @@ jobs: # skip-main skip-pr skip-stable
         if: matrix.llvm_mingw_version != ''
         run: |
           $version = "${env:LLVM_MINGW_VERSION}"
-          $archive = "llvm-mingw-$version-ucrt-${env:RUSTUP_ARCH}.zip"
+          $archive = "llvm-mingw-$version-ucrt-${env:RUSTOVER_ARCH}.zip"
           $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/$version/$archive"
           $destination = Join-Path $env:RUNNER_TEMP $archive
-          $installDir = Join-Path $env:RUNNER_TEMP "llvm-mingw-$version-ucrt-${env:RUSTUP_ARCH}"
+          $installDir = Join-Path $env:RUNNER_TEMP "llvm-mingw-$version-ucrt-${env:RUSTOVER_ARCH}"
 
           Write-Host "Downloading $archive with aria2c"
           & aria2c --max-connection-per-server=8 --split=8 --dir="$env:RUNNER_TEMP" --out="$archive" "$url"
@@ -106,7 +106,7 @@ jobs: # skip-main skip-pr skip-stable
           "CARGO_TARGET_${targetEnvUpper}_LINKER=${env:GCC}" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
         env:
           LLVM_MINGW_VERSION: ${{ matrix.llvm_mingw_version }}
-          RUSTUP_ARCH: ${{ matrix.rustup_arch }}
+          RUSTOVER_ARCH: ${{ matrix.rustover_arch }}
           TARGET: ${{ matrix.target }}
           GCC: ${{ matrix.gcc }}
       - name: Verify mingw gcc installation
@@ -134,9 +134,9 @@ jobs: # skip-main skip-pr skip-stable
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using win.rustup.rs
+      - name: Install the Rust compiler
         env:
-          RUSTUP_ARCH: ${{ matrix.rustup_arch || 'x86_64' }}
+          RUSTUP_ARCH: ${{ matrix.rustover_arch || 'x86_64' }}
         run: |
           # Disable the download progress bar which can cause perf issues
           $ProgressPreference = "SilentlyContinue"
@@ -191,9 +191,9 @@ jobs: # skip-main skip-pr skip-stable
         if: matrix.mode == 'release'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rustup-init-${{ matrix.target }}
+          name: rustover-init-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustup-init.exe
+            target/${{ matrix.target }}/release/rustover-init.exe
           retention-days: 7
       - name: Ensure that awscli is installed
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
@@ -218,7 +218,7 @@ jobs: # skip-main skip-pr skip-stable
         with:
           role-to-assume: arn:aws:iam::890664054962:role/ci--rust-lang--rustup
           aws-region: us-east-1
-      - name: Deploy build to rustup-builds bucket for release team
+      - name: Deploy build to rustover-builds bucket for release team
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
         run: |
           aws --debug s3 cp --recursive dist s3://rustup-builds/${env:GH_SHA}/dist

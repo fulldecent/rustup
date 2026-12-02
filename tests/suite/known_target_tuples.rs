@@ -57,7 +57,7 @@ fn gen_known_target_tuples() {
 ///
 /// # Discussion
 ///
-/// The current model of target tuples in Rustup requires some non-code knowledge to correctly generate the list.
+/// The current model of target tuples in Rustover requires some non-code knowledge to correctly generate the list.
 /// For example, the parsing results of two 2-dash target tuples can be different:
 ///
 /// ```jsonc

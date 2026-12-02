@@ -93,4 +93,4 @@ build_test() {
 
 target_cargo run --features test -- --dump-testament
 build_test build
-RUSTUP_CI=1 build_test test
+RUSTOVER_CI=1 build_test test

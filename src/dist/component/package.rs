@@ -24,7 +24,7 @@ use crate::{
         manifest::CompressionKind,
         temp,
     },
-    errors::RustupError,
+    errors::RustoverError,
     utils,
 };
 
@@ -128,7 +128,7 @@ impl<P: Deref<Target = Path>> DirectoryPackage<P> {
 
         for l in manifest.lines() {
             let part = ComponentPart::decode(l)
-                .ok_or_else(|| RustupError::CorruptComponent(name.to_owned()))?;
+                .ok_or_else(|| RustoverError::CorruptComponent(name.to_owned()))?;
 
             let path = part.path;
             let src_path = root.join(&path);
@@ -148,7 +148,7 @@ impl<P: Deref<Target = Path>> DirectoryPackage<P> {
                         builder.move_dir(path, &src_path)?
                     }
                 }
-                _ => return Err(RustupError::CorruptComponent(name.to_owned()).into()),
+                _ => return Err(RustoverError::CorruptComponent(name.to_owned()).into()),
             }
         }
 
@@ -171,7 +171,7 @@ fn filter_result(op: &mut CompletedIo) -> io::Result<()> {
             Ok(_) => Ok(()),
             Err(e) => match e.kind() {
                 IOErrorKind::AlreadyExists => {
-                    // mkdir of e.g. ~/.rustup already existing is just fine;
+                    // mkdir of e.g. ~/.rustover already existing is just fine;
                     // for others it would be better to know whether it is
                     // expected to exist or not -so put a flag in the state.
                     match op.kind {
@@ -330,7 +330,7 @@ fn unpack_without_first_dir<R: Read>(
         // user with modes matching the tar contents. No documented tars with
         // bad modes are in the bug tracker : the previous permission splatting
         // code was inherited from interactions with sudo that are best
-        // addressed outside of rustup (run with an appropriate effective uid).
+        // addressed outside of rustover (run with an appropriate effective uid).
         // THAT SAID: If regressions turn up immediately post release this code -
         // https://play.rust-lang.org/?version=stable&mode=debug&edition=2018&gist=a8549057f0827bf3a068d8917256765a
         // is a translation of the prior helper function into an in-iterator

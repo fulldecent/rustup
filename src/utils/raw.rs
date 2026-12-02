@@ -1,5 +1,3 @@
-#[cfg(not(windows))]
-use std::env;
 use std::{
     fs,
     fs::File,
@@ -9,15 +7,11 @@ use std::{
     str,
 };
 
-use rand::RngExt;
 use retry::{
     OperationResult,
     delay::{Fibonacci, jitter},
     retry,
 };
-
-#[cfg(not(windows))]
-use crate::process::Process;
 
 pub(crate) fn ensure_dir_exists<P: AsRef<Path>, F: FnOnce(&Path)>(
     path: P,
@@ -77,14 +71,6 @@ pub(crate) fn read_locked_file(path: &Path) -> io::Result<String> {
     file.read_to_string(&mut contents)?;
 
     Ok(contents)
-}
-
-pub(crate) fn random_string(length: usize) -> String {
-    const CHARSET: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789_";
-    let mut rng = rand::rng();
-    (0..length)
-        .map(|_| char::from(CHARSET[rng.random_range(..CHARSET.len())]))
-        .collect()
 }
 
 pub fn write_file(path: &Path, contents: &str) -> io::Result<()> {
@@ -164,7 +150,7 @@ pub fn symlink_dir(src: &Path, dest: &Path) -> io::Result<()> {
         // On Windows creating symlinks isn't allowed by default so if it fails
         // we fallback to creating a directory junction.
         // We prefer to use symlinks here because junction point paths, unlike symlinks,
-        // must always be absolute. This makes moving the rustup directory difficult.
+        // must always be absolute. This makes moving the rustover directory difficult.
         std::os::windows::fs::symlink_dir(src, dest).or_else(|_| symlink_junction_inner(src, dest))
     }
     #[cfg(not(windows))]
@@ -374,20 +360,6 @@ fn copy_symlink(src: &Path, dest: &Path) -> io::Result<()> {
             std::os::windows::fs::symlink_file(&target, dest)
         }
     }
-}
-
-#[cfg(not(windows))]
-fn has_cmd(cmd: &str, process: &Process) -> bool {
-    let cmd = format!("{}{}", cmd, env::consts::EXE_SUFFIX);
-    let path = process.var_os("PATH").unwrap_or_default();
-    env::split_paths(&path)
-        .map(|p| p.join(&cmd))
-        .any(|p| p.exists())
-}
-
-#[cfg(not(windows))]
-pub(crate) fn find_cmd<'a>(cmds: &[&'a str], process: &Process) -> Option<&'a str> {
-    cmds.iter().cloned().find(|&s| has_cmd(s, process))
 }
 
 #[cfg(windows)]

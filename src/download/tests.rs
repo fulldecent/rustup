@@ -15,7 +15,6 @@ use http_body_util::Full;
 use hyper::{Request, body::Bytes, server::conn::http1, service::service_fn};
 use tempfile::TempDir;
 
-#[cfg(any(feature = "reqwest-rustls-tls", feature = "reqwest-native-tls"))]
 mod reqwest {
     use std::{
         env::set_var,
@@ -31,18 +30,11 @@ mod reqwest {
     use url::Url;
 
     use super::{scrub_env, serve_file, serve_truncated, tmp_dir, write_file};
-    use crate::download::{DownloadOptions, Tls};
+    use crate::download::DownloadOptions;
 
     const OPTIONS: DownloadOptions = DownloadOptions {
-        tls: DOWNLOAD_BACKEND,
         timeout: Duration::from_secs(180),
     };
-
-    #[cfg(feature = "reqwest-rustls-tls")]
-    const DOWNLOAD_BACKEND: Tls = Tls::Rustls;
-
-    #[cfg(all(not(feature = "reqwest-rustls-tls"), feature = "reqwest-native-tls"))]
-    const DOWNLOAD_BACKEND: Tls = Tls::NativeTls;
 
     // Tests for correctly retrieving the proxy (host, port) tuple from $https_proxy
     #[tokio::test]
@@ -82,6 +74,10 @@ mod reqwest {
 
         let env_proxy = |url: &Url| for_url(url).to_url();
         let url = Url::parse("http://192.168.0.1/").unwrap();
+
+        // reqwest is built with `rustls-no-provider`, so a default client needs
+        // a process-wide crypto provider. The download client configures its own.
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
         let client = Client::builder()
             // HACK: set `pool_max_idle_per_host` to `0` to avoid an issue in the underlying
@@ -158,7 +154,6 @@ mod reqwest {
 
         let from_url = "http://240.0.0.0:1080".parse().unwrap();
         DownloadOptions {
-            tls: DOWNLOAD_BACKEND,
             timeout: Duration::from_secs(1),
         }
         .start(&from_url, &target_path)
@@ -203,7 +198,7 @@ mod reqwest {
 
 pub fn tmp_dir() -> TempDir {
     tempfile::Builder::new()
-        .prefix("rustup-download-test-")
+        .prefix("rustover-download-test-")
         .tempdir()
         .expect("creating tempdir for test")
 }

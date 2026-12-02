@@ -104,9 +104,9 @@ jobs: # skip-main skip-pr skip-stable
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using ./rustup-init.sh
+      - name: Install the Rust compiler
         run: |
-          sh ./rustup-init.sh --default-toolchain=none --profile=minimal -y
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain=none --profile=minimal -y
       - name: Ensure Stable is up to date
         run: |
           if rustc +stable -vV >/dev/null 2>/dev/null; then
@@ -153,7 +153,7 @@ jobs: # skip-main skip-pr skip-stable
             # HACK: A possible regression in Docker will make this step fail
             # when BuildKit is enabled, so disabling it for now. See
             # <https://github.com/rust-lang/rustup/issues/4720> for more info.
-            DOCKER_BUILDKIT=0 docker build -t "rustup/$DOCKER" -f "ci/docker/${DOCKER}/Dockerfile" .
+            DOCKER_BUILDKIT=0 docker build -t "rustover/$DOCKER" -f "ci/docker/${DOCKER}/Dockerfile" .
           fi
       - name: Run the build within the docker image
         env:
@@ -179,15 +179,15 @@ jobs: # skip-main skip-pr skip-stable
             --volume "${PWD}":/checkout:ro \
             --volume "${PWD}"/target:/checkout/target \
             --workdir /checkout \
-            "rustup/$DOCKER" \
+            "rustover/$DOCKER" \
             -c 'PATH="${PATH}":/rustc-sysroot/bin bash ci/run.bash'
       - name: Upload the built artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.mode == 'release'
         with:
-          name: rustup-init-${{ matrix.target }}
+          name: rustover-init-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustup-init
+            target/${{ matrix.target }}/release/rustover-init
           retention-days: 7
       - name: Ensure that awscli is installed
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
@@ -212,7 +212,7 @@ jobs: # skip-main skip-pr skip-stable
         with:
           role-to-assume: arn:aws:iam::890664054962:role/ci--rust-lang--rustup
           aws-region: us-east-1
-      - name: Deploy build to rustup-builds bucket for release team
+      - name: Deploy build to rustover-builds bucket for release team
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
         run: |
           aws --debug s3 cp --recursive deploy/ s3://rustup-builds/${GH_SHA}

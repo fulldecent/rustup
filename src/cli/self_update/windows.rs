@@ -1,7 +1,7 @@
 use std::{
     borrow::Cow,
     env::{consts::EXE_SUFFIX, split_paths},
-    ffi::{OsStr, OsString},
+    ffi::OsString,
     fmt,
     fs::OpenOptions,
     io::{self, Write},
@@ -18,17 +18,13 @@ use std::{
 
 use anyhow::{Context, anyhow};
 use cc::windows_registry::{find_tool, find_vs_version};
-use itertools::Itertools;
 use tracing::{info, warn};
 #[cfg(any(test, feature = "test"))]
 use windows_registry::Value;
 use windows_registry::{CURRENT_USER, HSTRING, Key};
 use windows_result::WIN32_ERROR;
 use windows_sys::Win32::{
-    Foundation::{
-        DuplicateHandle, ERROR_FILE_NOT_FOUND, ERROR_INVALID_DATA, INVALID_HANDLE_VALUE, LPARAM,
-        WAIT_OBJECT_0, WPARAM,
-    },
+    Foundation::{DuplicateHandle, ERROR_FILE_NOT_FOUND, INVALID_HANDLE_VALUE, WAIT_OBJECT_0},
     Storage::FileSystem::{
         FILE_FLAG_DELETE_ON_CLOSE, FILE_SHARE_DELETE, FILE_SHARE_READ, SYNCHRONIZE,
     },
@@ -41,15 +37,9 @@ use windows_sys::Win32::{
             GetCurrentProcess, GetCurrentProcessId, INFINITE, OpenProcess, WaitForSingleObject,
         },
     },
-    UI::WindowsAndMessaging::{
-        HWND_BROADCAST, SMTO_ABORTIFHUNG, SendMessageTimeoutA, WM_SETTINGCHANGE,
-    },
 };
 
-use super::{
-    InstallOpts, report_error,
-    stage::{self, PreparedUpdater, SelfUpdateLock},
-};
+use super::{InstallOpts, report_error};
 use crate::{
     cli::{common, errors::CliError, markdown::md},
     dist::TargetTuple,
@@ -124,7 +114,7 @@ pub(super) async fn maybe_install_msvc(
     term: &mut ColorableTerminal,
     no_prompt: bool,
     quiet: bool,
-    opts: &InstallOpts<'_>,
+    opts: &InstallOpts,
     process: &Process,
 ) -> anyhow::Result<()> {
     let Some(plan) = msvc_check(opts, process) else {
@@ -212,9 +202,9 @@ pub(crate) enum VsInstallPlan {
 
 // Provide guidance about setting up MSVC if it doesn't appear to be
 // installed
-pub(crate) fn msvc_check(opts: &InstallOpts<'_>, process: &Process) -> Option<VsInstallPlan> {
+pub(crate) fn msvc_check(opts: &InstallOpts, process: &Process) -> Option<VsInstallPlan> {
     // Test suite skips this since it's env dependent
-    if process.var("RUSTUP_INIT_SKIP_MSVC_CHECK").is_ok() {
+    if process.var("RUSTOVER_INIT_SKIP_MSVC_CHECK").is_ok() {
         return None;
     }
 
@@ -288,16 +278,16 @@ pub(crate) enum ContinueInstall {
 /// Tries to install the needed Visual Studio components.
 ///
 /// Returns `Ok(ContinueInstall::No)` if installing Visual Studio was successful
-/// but the rustup install should not be continued at this time.
+/// but the rustover install should not be continued at this time.
 pub(crate) async fn try_install_msvc(
-    opts: &InstallOpts<'_>,
+    opts: &InstallOpts,
     process: &Process,
 ) -> anyhow::Result<ContinueInstall> {
     // download the installer
     let visual_studio_url = utils::parse_url("https://aka.ms/vs/17/release/vs_community.exe")?;
 
     let tempdir = tempfile::Builder::new()
-        .prefix("rustup-visualstudio")
+        .prefix("rustover-visualstudio")
         .tempdir()
         .context("error creating temp directory")?;
 
@@ -329,7 +319,7 @@ pub(crate) async fn try_install_msvc(
         ]);
     }
     info!("running the Visual Studio install");
-    info!("rustup will continue once Visual Studio installation is complete\n");
+    info!("rustover will continue once Visual Studio installation is complete\n");
     let exit_status = cmd
         .spawn()
         .and_then(|mut child| child.wait())
@@ -348,7 +338,7 @@ pub(crate) async fn try_install_msvc(
                 // The user is wanting to reboot right now, so we should
                 // not continue the install.
                 warn!("{}", err);
-                info!("\nRun rustup-init after restart to continue install");
+                info!("\nRun rustover-init after restart to continue install");
                 Ok(ContinueInstall::No)
             }
             err => {
@@ -381,15 +371,13 @@ fn has_windows_sdk_libs(process: &Process) -> bool {
     false
 }
 
-/// Run by rustup-gc-$num.exe to delete CARGO_HOME
+/// Run by rustover-gc-$num.exe to delete CARGO_HOME
 #[tracing::instrument(level = "trace")]
 pub fn complete_windows_uninstall(process: &Process) -> anyhow::Result<utils::ExitCode> {
     let uninstall = wait_for_parent(process).and_then(|()| {
-        let no_modify_path = process.var_os(GC_MODIFY_PATH).as_deref() != Some(OsStr::new("1"));
-
         // Now that the parent has exited there are hopefully no more files open in CARGO_HOME.
         let cargo_home = process.cargo_home()?;
-        super::clean_cargo_home(no_modify_path, process, &cargo_home)
+        super::clean_cargo_home(process, &cargo_home)
     });
 
     // Now, run a *system* binary to inherit the DELETE_ON_CLOSE
@@ -504,123 +492,13 @@ fn wait_for_parent_legacy() -> anyhow::Result<()> {
     Ok(())
 }
 
-pub(crate) fn add_to_path(process: &Process) -> anyhow::Result<()> {
-    let new_path = _with_path_cargo_home_bin(_add_to_path, process)?;
-    _apply_new_path(new_path, process)
-}
-
-fn _apply_new_path(new_path: Option<HSTRING>, process: &Process) -> anyhow::Result<()> {
-    let Some(new_path) = new_path else {
-        return Ok(()); // No need to set the path
-    };
-
-    let environment = process.registry_environment_key()?;
-
-    if new_path.is_empty() {
-        environment.remove_value("PATH")?;
-    } else {
-        environment.set_expand_hstring("PATH", &new_path)?;
-    }
-
-    // Tell other processes to update their environment
-    #[allow(clippy::unnecessary_cast)]
-    unsafe {
-        SendMessageTimeoutA(
-            HWND_BROADCAST,
-            WM_SETTINGCHANGE,
-            0 as WPARAM,
-            c"Environment".as_ptr() as LPARAM,
-            SMTO_ABORTIFHUNG,
-            5000,
-            ptr::null_mut(),
-        );
-    }
-
-    Ok(())
-}
-
-// Get the windows PATH variable out of the registry as a String. If
-// this returns None then the PATH variable is not a string and we
-// should not mess with it.
-fn get_windows_path_var(process: &Process) -> anyhow::Result<Option<HSTRING>> {
-    let environment = process
-        .registry_environment_key()
-        .context("Failed opening Environment key")?;
-
-    let reg_value = environment.get_hstring("PATH");
-    match reg_value {
-        Ok(val) => Ok(Some(val)),
-        Err(e) if e.code() == WIN32_ERROR(ERROR_INVALID_DATA).to_hresult() => {
-            warn!(
-                "the registry key HKEY_CURRENT_USER\\Environment\\PATH is not a string. \
-                   Not modifying the PATH variable"
-            );
-            Ok(None)
-        }
-        Err(e) if e.code() == WIN32_ERROR(ERROR_FILE_NOT_FOUND).to_hresult() => {
-            Ok(Some(HSTRING::new()))
-        }
-        Err(e) => Err(e).context(CliError::WindowsUninstallMadness),
-    }
-}
-
-// Returns None if the existing old_path does not need changing, otherwise
-// prepends the path_str to old_path, handling empty old_path appropriately.
-fn _add_to_path(old_path: HSTRING, path_str: HSTRING) -> Option<HSTRING> {
-    if old_path.is_empty() {
-        Some(path_str)
-    } else if old_path
-        .split(|&c| c == PATH_SEPARATOR)
-        .any(|path| *path == *path_str)
-    {
-        None
-    } else {
-        let mut new_path = path_str.to_os_string();
-        new_path.push(";");
-        new_path.push(old_path.to_os_string());
-        Some(HSTRING::from(new_path))
-    }
-}
-
-// Returns the updated PATH string with empty entries and all entries equal to
-// path_str removed, or None if the contents are unchanged.
-fn _remove_from_path(old_path: HSTRING, path_str: HSTRING) -> Option<HSTRING> {
-    let new_path = Itertools::intersperse(
-        old_path
-            .split(|&c| c == PATH_SEPARATOR)
-            .filter(|path| !path.is_empty() && **path != *path_str),
-        &[PATH_SEPARATOR],
-    )
-    .flatten()
-    .copied()
-    .collect::<Vec<_>>();
-    (new_path != *old_path).then(|| HSTRING::from_wide(&new_path))
-}
-
-const PATH_SEPARATOR: u16 = b';' as u16;
-
-fn _with_path_cargo_home_bin<F>(f: F, process: &Process) -> anyhow::Result<Option<HSTRING>>
-where
-    F: FnOnce(HSTRING, HSTRING) -> Option<HSTRING>,
-{
-    let windows_path = get_windows_path_var(process)?;
-    let mut path_str = process.cargo_home()?;
-    path_str.push("bin");
-    Ok(windows_path.and_then(|old_path| f(old_path, HSTRING::from(path_str.as_path()))))
-}
-
-pub(crate) fn remove_from_path(process: &Process) -> anyhow::Result<()> {
-    let new_path = _with_path_cargo_home_bin(_remove_from_path, process)?;
-    _apply_new_path(new_path, process)
-}
-
-const RUSTUP_UNINSTALL_ENTRY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Rustup";
+const RUSTOVER_UNINSTALL_ENTRY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Rustover";
 
 impl Process {
     fn registry_sub_key_path<'a>(&self, sub_key: &'a str) -> Cow<'a, str> {
         #[cfg(any(test, feature = "test"))]
-        if let Ok(test_id) = self.var(RUSTUP_REGISTRY_TEST_ID) {
-            return Cow::Owned(format!(r"RustupTest-{test_id}\{sub_key}"));
+        if let Ok(test_id) = self.var(RUSTOVER_REGISTRY_TEST_ID) {
+            return Cow::Owned(format!(r"RustoverTest-{test_id}\{sub_key}"));
         }
 
         Cow::Borrowed(sub_key)
@@ -631,7 +509,7 @@ impl Process {
         options.read().write().create();
 
         #[cfg(any(test, feature = "test"))]
-        if self.var(RUSTUP_REGISTRY_TEST_ID).is_ok() {
+        if self.var(RUSTOVER_REGISTRY_TEST_ID).is_ok() {
             options.volatile();
         }
 
@@ -643,9 +521,9 @@ impl Process {
     }
 }
 
-fn rustup_uninstall_registry_key(process: &Process) -> anyhow::Result<Key> {
+fn rustover_uninstall_registry_key(process: &Process) -> anyhow::Result<Key> {
     process
-        .registry_key(RUSTUP_UNINSTALL_ENTRY, CURRENT_USER)
+        .registry_key(RUSTOVER_UNINSTALL_ENTRY, CURRENT_USER)
         .context("Failed creating uninstall key")
 }
 
@@ -653,15 +531,15 @@ pub(crate) fn update_uninstall_registry_display_version(
     version: &str,
     process: &Process,
 ) -> anyhow::Result<()> {
-    rustup_uninstall_registry_key(process)?
+    rustover_uninstall_registry_key(process)?
         .set_string("DisplayVersion", version)
         .context("Failed to set `DisplayVersion`")
 }
 
 pub(crate) fn add_uninstall_registry_entry(process: &Process) -> anyhow::Result<()> {
-    let key = rustup_uninstall_registry_key(process)?;
+    let key = rustover_uninstall_registry_key(process)?;
 
-    // Don't overwrite registry if Rustup is already installed
+    // Don't overwrite registry if Rustover is already installed
     let prev = key.get_hstring("UninstallString");
     if let Ok(s) = prev {
         let mut path = PathBuf::from(s.to_os_string());
@@ -672,14 +550,14 @@ pub(crate) fn add_uninstall_registry_entry(process: &Process) -> anyhow::Result<
     }
 
     let mut path = process.cargo_home()?;
-    path.push("bin\\rustup.exe");
+    path.push("bin\\rustover.exe");
     let mut uninstall_cmd = OsString::from("\"");
     uninstall_cmd.push(path);
     uninstall_cmd.push("\" self uninstall");
 
     key.set_hstring("UninstallString", &HSTRING::from(uninstall_cmd))
         .context("Failed to set `UninstallString`")?;
-    key.set_string("DisplayName", "Rustup: the Rust toolchain installer")
+    key.set_string("DisplayName", "Rustover: the Rust toolchain installer")
         .context("Failed to set `DisplayName`")?;
     update_uninstall_registry_display_version(env!("CARGO_PKG_VERSION"), process)?;
 
@@ -687,49 +565,27 @@ pub(crate) fn add_uninstall_registry_entry(process: &Process) -> anyhow::Result<
 }
 
 pub(crate) fn remove_uninstall_registry_entry(process: &Process) -> anyhow::Result<()> {
-    match CURRENT_USER.remove_tree(process.registry_sub_key_path(RUSTUP_UNINSTALL_ENTRY)) {
+    match CURRENT_USER.remove_tree(process.registry_sub_key_path(RUSTOVER_UNINSTALL_ENTRY)) {
         Ok(()) => Ok(()),
         Err(e) if e.code() == WIN32_ERROR(ERROR_FILE_NOT_FOUND).to_hresult() => Ok(()),
         Err(e) => Err(anyhow!(e)),
     }
 }
 
-pub(super) fn run_update(
-    prepared_updater: PreparedUpdater,
-    _process: &Process,
-) -> anyhow::Result<utils::ExitCode> {
-    prepared_updater.spawn_replacer()?;
-
-    Ok(utils::ExitCode(0))
-}
-
-pub(crate) fn self_replace(process: &Process) -> anyhow::Result<utils::ExitCode> {
-    wait_for_parent(process)?;
-    let self_update_lock = SelfUpdateLock::lock(process)?;
-    let result = process.cargo_home().and_then(|cargo_home| {
-        self_update_lock.install_bins(&cargo_home.join("bin"), super::force_hard_links(process))?;
-        update_uninstall_registry_display_version(env!("CARGO_PKG_VERSION"), process)
-    });
-    stage::mark_result(result.is_ok(), process);
-    result?;
-
-    Ok(utils::ExitCode(0))
-}
-
-// Spawn a temporary rustup-gc-$random.exe to finish Windows uninstall
-// after the original rustup.exe process exits. On Unix, the running
+// Spawn a temporary rustover-gc-$random.exe to finish Windows uninstall
+// after the original rustover.exe process exits. On Unix, the running
 // executable can be deleted directly. On Windows you can't delete files
 // while they are open, like when they are running.
 //
 // Here's what we're going to do:
-// - Copy rustup.exe to a temporary file in
-//   CARGO_HOME/../rustup-gc-$random.exe.
+// - Copy rustover.exe to a temporary file in
+//   CARGO_HOME/../rustover-gc-$random.exe.
 // - Open the gc exe with the FILE_FLAG_DELETE_ON_CLOSE and
 //   FILE_SHARE_DELETE flags. This is going to be the last
 //   file to remove, and the OS is going to do it for us.
 //   Pass this handle as stdin so the standard library manages inheritance.
 //   GC does not read stdin; it uses it only to carry the deletion handle.
-// - Run the gc exe, which waits for the original rustup.exe
+// - Run the gc exe, which waits for the original rustover.exe
 //   process to close, then deletes CARGO_HOME. This process
 //   has inherited a FILE_FLAG_DELETE_ON_CLOSE handle to itself.
 // - Finally, spawn yet another system binary inheriting stdin,
@@ -745,9 +601,9 @@ pub(crate) fn self_replace(process: &Process) -> anyhow::Result<utils::ExitCode>
 //
 // .. augmented with this SO answer
 // https://stackoverflow.com/questions/10319526/understanding-a-self-deleting-program-in-c
-pub(crate) fn spawn_uninstall_gc(no_modify_path: bool, cargo_home: &Path) -> anyhow::Result<()> {
-    // The rustup.exe bin
-    let rustup_path = cargo_home.join(format!("bin/rustup{EXE_SUFFIX}"));
+pub(crate) fn spawn_uninstall_gc(cargo_home: &Path) -> anyhow::Result<()> {
+    // The rustover.exe bin
+    let rustover_path = cargo_home.join(format!("bin/rustover{EXE_SUFFIX}"));
 
     // The directory containing CARGO_HOME
     let work_path = cargo_home
@@ -755,11 +611,18 @@ pub(crate) fn spawn_uninstall_gc(no_modify_path: bool, cargo_home: &Path) -> any
         .expect("CARGO_HOME doesn't have a parent?");
 
     // Generate a unique name for the files we're about to move out
-    // of CARGO_HOME.
-    let numbah: u32 = rand::random();
-    let gc_exe = work_path.join(format!("rustup-gc-{numbah:x}.exe"));
-    // Copy rustup (probably this process's exe) to the gc exe
-    utils::copy_file_symlink_to_source(&rustup_path, &gc_exe)?;
+    // of CARGO_HOME. The empty file is overwritten by the copy below.
+    let gc_file = tempfile::Builder::new()
+        .prefix("rustover-gc-")
+        .suffix(".exe")
+        .tempfile_in(work_path)
+        .context(CliError::WindowsUninstallMadness)?;
+    let (file, gc_exe) = gc_file
+        .keep()
+        .context(CliError::WindowsUninstallMadness)?;
+    drop(file);
+    // Copy rustover (probably this process's exe) to the gc exe
+    utils::copy_file_symlink_to_source(&rustover_path, &gc_exe)?;
     // OpenOptions preserves the read, sharing and delete-on-close flags while
     // letting File own the handle until it is passed to Command below.
     let gc_handle = OpenOptions::new()
@@ -770,9 +633,7 @@ pub(crate) fn spawn_uninstall_gc(no_modify_path: bool, cargo_home: &Path) -> any
         .context(CliError::WindowsUninstallMadness)?;
 
     let mut command = Command::new(gc_exe);
-    command
-        .stdin(gc_handle)
-        .env(GC_MODIFY_PATH, if no_modify_path { "0" } else { "1" });
+    command.stdin(gc_handle);
     spawn_with_parent_handle(&mut command).context(CliError::WindowsUninstallMadness)?;
 
     // Command retains the deletion handle after spawn; keep it alive through the sleep.
@@ -788,17 +649,13 @@ pub(crate) fn spawn_uninstall_gc(no_modify_path: bool, cargo_home: &Path) -> any
     Ok(())
 }
 
-// The rustup-gc executable cannot accept normal function call here,
-// so we use env var here, notifying it if we need to remove $CARGO_HOME/bin from $PATH
-const GC_MODIFY_PATH: &str = "RUSTUP_GC_MODIFY_PATH";
-
 // Decimal value of the process handle inherited by GC or the self-replacer.
 // Older launchers omit it, so their helpers use PID lookup instead.
-const PARENT_HANDLE: &str = "RUSTUP_PARENT_HANDLE";
+const PARENT_HANDLE: &str = "RUSTOVER_PARENT_HANDLE";
 
 /// Environment variable carrying the per-test registry ID.
 #[cfg(any(test, feature = "test"))]
-pub const RUSTUP_REGISTRY_TEST_ID: &str = "RUSTUP_REGISTRY_TEST_ID";
+pub const RUSTOVER_REGISTRY_TEST_ID: &str = "RUSTOVER_REGISTRY_TEST_ID";
 
 #[cfg(any(test, feature = "test"))]
 pub fn get_path(test_id: &str) -> anyhow::Result<Option<Value>> {
@@ -822,7 +679,7 @@ impl RegistryValueId {
     pub fn get(&self, test_id: &str, parent: &Key) -> anyhow::Result<Option<Value>> {
         let mut options = parent.options();
         options.read().write().create().volatile();
-        let sub_key = options.open(format!(r"RustupTest-{test_id}\{}", self.sub_key))?;
+        let sub_key = options.open(format!(r"RustoverTest-{test_id}\{}", self.sub_key))?;
         match sub_key.get_value(self.value_name) {
             Ok(val) => Ok(Some(val)),
             Err(e) if e.code() == WIN32_ERROR(ERROR_FILE_NOT_FOUND).to_hresult() => Ok(None),
@@ -833,7 +690,7 @@ impl RegistryValueId {
     pub fn set(&self, new: Option<&Value>, test_id: &str, parent: &Key) -> anyhow::Result<()> {
         let mut options = parent.options();
         options.read().write().create().volatile();
-        let sub_key = options.open(format!(r"RustupTest-{test_id}\{}", self.sub_key))?;
+        let sub_key = options.open(format!(r"RustoverTest-{test_id}\{}", self.sub_key))?;
         match new {
             Some(new) => Ok(sub_key.set_value(self.value_name, new)?),
             None => match sub_key.remove_value(self.value_name) {
@@ -847,9 +704,7 @@ impl RegistryValueId {
 
 #[cfg(test)]
 mod tests {
-    use std::{collections::HashMap, os::windows::ffi::OsStringExt};
-
-    use windows_registry::Type;
+    use std::collections::HashMap;
 
     use super::*;
     use crate::{process::TestProcess, test::test_id};
@@ -857,19 +712,11 @@ mod tests {
     fn test_process(test_id: &str) -> TestProcess {
         let vars: HashMap<String, String> = [
             ("HOME".to_string(), "/unused".to_string()),
-            (RUSTUP_REGISTRY_TEST_ID.to_string(), test_id.to_owned()),
+            (RUSTOVER_REGISTRY_TEST_ID.to_string(), test_id.to_owned()),
         ]
         .into_iter()
         .collect();
         TestProcess::with_vars(vars)
-    }
-
-    fn clear_path(environment: &Key) {
-        match environment.remove_value("PATH") {
-            Ok(()) => {}
-            Err(e) if e.code() == WIN32_ERROR(ERROR_FILE_NOT_FOUND).to_hresult() => {}
-            Err(e) => panic!("failed to clear PATH: {e}"),
-        }
     }
 
     #[test]
@@ -908,7 +755,7 @@ mod tests {
         );
 
         let programs_version = RegistryValueId {
-            sub_key: RUSTUP_UNINSTALL_ENTRY,
+            sub_key: RUSTOVER_UNINSTALL_ENTRY,
             value_name: "DisplayVersion",
         };
         programs_version
@@ -930,187 +777,5 @@ mod tests {
         let tp = test_process(&test_id);
 
         remove_uninstall_registry_entry(&tp.process).unwrap();
-    }
-
-    #[test]
-    fn windows_install_does_not_add_path_twice() {
-        assert_eq!(
-            None,
-            _add_to_path(
-                HSTRING::from(r"c:\users\example\.cargo\bin;foo"),
-                HSTRING::from(r"c:\users\example\.cargo\bin")
-            )
-        );
-    }
-
-    #[test]
-    fn windows_path_does_not_match_similar_entries() {
-        let target = HSTRING::from(r"C:\tools\bin");
-        let similar_paths = HSTRING::from(r"C:\first;C:\tools\bin-extra;XC:\tools\bin;C:\last");
-        assert_eq!(
-            Some(HSTRING::from(
-                r"C:\tools\bin;C:\first;C:\tools\bin-extra;XC:\tools\bin;C:\last"
-            )),
-            _add_to_path(similar_paths.clone(), target.clone())
-        );
-        assert_eq!(
-            None,
-            _remove_from_path(similar_paths.clone(), target.clone())
-        );
-
-        let old_path =
-            HSTRING::from(r"C:\first;C:\tools\bin-extra;XC:\tools\bin;C:\tools\bin;C:\last");
-        assert_eq!(None, _add_to_path(old_path.clone(), target.clone()));
-        assert_eq!(Some(similar_paths), _remove_from_path(old_path, target));
-    }
-
-    #[test]
-    fn windows_uninstall_removes_empty_path_entries() {
-        for (old_path, expected) in [
-            ("foo;", Some("")),
-            (";foo;bar;", Some("bar")),
-            ("first;;foo;;last", Some("first;last")),
-            (";bar;", Some("bar")),
-            ("", None),
-        ] {
-            assert_eq!(
-                expected.map(HSTRING::from),
-                _remove_from_path(HSTRING::from(old_path), HSTRING::from("foo")),
-                "PATH: {old_path}"
-            );
-        }
-    }
-
-    #[test]
-    fn windows_handle_non_unicode_path() {
-        let initial_path = vec![
-            0xD800, // leading surrogate
-            0x0101, // bogus trailing surrogate
-            0x0000, // null
-        ];
-        let cargo_home = r"c:\users\example\.cargo\bin";
-        let mut final_path = OsString::from(cargo_home);
-        final_path.push(";");
-        final_path.push(OsString::from_wide(&initial_path));
-
-        assert_eq!(
-            final_path,
-            _add_to_path(HSTRING::from_wide(&initial_path), HSTRING::from(cargo_home)).unwrap()
-        );
-        assert_eq!(
-            HSTRING::from_wide(&initial_path),
-            _remove_from_path(HSTRING::from(final_path), HSTRING::from(cargo_home)).unwrap()
-        );
-    }
-
-    #[test]
-    fn windows_path_regkey_type() {
-        // per issue #261, setting PATH should use REG_EXPAND_SZ.
-        let test_id = test_id();
-        let tp = test_process(&test_id);
-        let environment = tp.process.registry_environment_key().unwrap();
-        clear_path(&environment);
-
-        {
-            // Can't compare the Results as Eq isn't derived; thanks error-chain.
-            #![allow(clippy::unit_cmp)]
-            assert_eq!(
-                (),
-                _apply_new_path(Some(HSTRING::from("foo")), &tp.process).unwrap()
-            );
-        }
-        let environment = tp.process.registry_environment_key().unwrap();
-        let path = environment.get_value("PATH").unwrap();
-        let path_hstring = environment.get_hstring("PATH").unwrap();
-        assert_eq!(path.ty(), Type::ExpandString);
-        assert_eq!(HSTRING::from("foo"), path_hstring);
-    }
-
-    #[test]
-    fn windows_path_delete_key_when_empty() {
-        // during uninstall the PATH key may end up empty; if so we should
-        // delete it.
-        let test_id = test_id();
-        let tp = test_process(&test_id);
-        let environment = tp.process.registry_environment_key().unwrap();
-        environment
-            .set_expand_hstring("PATH", &HSTRING::from("foo"))
-            .unwrap();
-
-        {
-            // Can't compare the Results as Eq isn't derived; thanks error-chain.
-            #![allow(clippy::unit_cmp)]
-            assert_eq!(
-                (),
-                _apply_new_path(Some(HSTRING::new()), &tp.process).unwrap()
-            );
-        }
-        let reg_value = environment.get_value("PATH");
-        match reg_value {
-            Ok(_) => panic!("key not deleted"),
-            Err(e) if e.code() == WIN32_ERROR(ERROR_FILE_NOT_FOUND).to_hresult() => {}
-            Err(e) => panic!("error {e}"),
-        }
-    }
-
-    #[test]
-    fn windows_doesnt_mess_with_a_non_string_path() {
-        let test_id = test_id();
-        // This writes an error, so we want a sink for it.
-        let tp = test_process(&test_id);
-
-        let environment = tp.process.registry_environment_key().unwrap();
-        environment
-            .set_bytes("PATH", Type::Bytes, &[0x12, 0x34])
-            .unwrap();
-        // Ok(None) signals no change to the PATH setting layer
-        assert_eq!(
-            None,
-            _with_path_cargo_home_bin(|_, _| panic!("called"), &tp.process).unwrap()
-        );
-
-        assert_eq!(
-            r"warn: the registry key HKEY_CURRENT_USER\Environment\PATH is not a string. Not modifying the PATH variable
-",
-            String::from_utf8(tp.stderr()).unwrap()
-        );
-    }
-
-    #[test]
-    fn windows_treat_missing_path_as_empty() {
-        // during install the PATH key may be missing; treat it as empty
-        let test_id = test_id();
-        let tp = test_process(&test_id);
-        let environment = tp.process.registry_environment_key().unwrap();
-        clear_path(&environment);
-
-        assert_eq!(
-            Some(HSTRING::new()),
-            get_windows_path_var(&tp.process).unwrap()
-        );
-    }
-
-    #[test]
-    fn windows_uninstall_removes_semicolon_from_path_prefix() {
-        assert_eq!(
-            HSTRING::from("foo"),
-            _remove_from_path(
-                HSTRING::from(r"c:\users\example\.cargo\bin;foo"),
-                HSTRING::from(r"c:\users\example\.cargo\bin"),
-            )
-            .unwrap()
-        )
-    }
-
-    #[test]
-    fn windows_uninstall_removes_semicolon_from_path_suffix() {
-        assert_eq!(
-            HSTRING::from("foo"),
-            _remove_from_path(
-                HSTRING::from(r"foo;c:\users\example\.cargo\bin"),
-                HSTRING::from(r"c:\users\example\.cargo\bin"),
-            )
-            .unwrap()
-        )
     }
 }

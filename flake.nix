@@ -1,8 +1,8 @@
 # This is a cheap nix flake for direnv use for developing
-# Rustup if you are running on NixOS.
+# Rustover if you are running on NixOS.
 #
 # We deliberately don't commit a flake.lock because we only
-# provide this for developers, not as a way to have rustup
+# provide this for developers, not as a way to have rustover
 # built for NixOS.
 
 {

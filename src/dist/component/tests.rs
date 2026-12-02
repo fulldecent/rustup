@@ -1,7 +1,7 @@
 use std::{fs, io::Write, path::PathBuf};
 
 use crate::{
-    errors::RustupError,
+    errors::RustoverError,
     test::DistContext,
     utils::{self, raw as utils_raw},
 };
@@ -44,8 +44,8 @@ fn add_file_that_exists() {
 
     let err = tx.add_file("c", PathBuf::from("foo/bar")).unwrap_err();
 
-    match err.downcast_ref::<RustupError>() {
-        Some(RustupError::ComponentConflict { name, path }) => {
+    match err.downcast_ref::<RustoverError>() {
+        Some(RustoverError::ComponentConflict { name, path }) => {
             assert_eq!(name, "c");
             assert_eq!(path.clone(), PathBuf::from("foo/bar"));
         }
@@ -98,8 +98,8 @@ fn copy_file_that_exists() {
         .copy_file("c", PathBuf::from("foo/bar"), &srcpath)
         .unwrap_err();
 
-    match err.downcast_ref::<RustupError>() {
-        Some(RustupError::ComponentConflict { name, path }) => {
+    match err.downcast_ref::<RustoverError>() {
+        Some(RustoverError::ComponentConflict { name, path }) => {
             assert_eq!(name, "c");
             assert_eq!(path.clone(), PathBuf::from("foo/bar"));
         }
@@ -164,8 +164,8 @@ fn copy_dir_that_exists() {
         .copy_dir("c", PathBuf::from("a"), cx.pkg_dir.path())
         .unwrap_err();
 
-    match err.downcast_ref::<RustupError>() {
-        Some(RustupError::ComponentConflict { name, path }) => {
+    match err.downcast_ref::<RustoverError>() {
+        Some(RustoverError::ComponentConflict { name, path }) => {
             assert_eq!(name, "c");
             assert_eq!(path.clone(), PathBuf::from("a"));
         }
@@ -285,8 +285,8 @@ fn write_file_that_exists() {
     utils_raw::write_file(&cx.prefix.path().join("a"), &content).unwrap();
     let err = tx.write_file("c", PathBuf::from("a"), content).unwrap_err();
 
-    match err.downcast_ref::<RustupError>() {
-        Some(RustupError::ComponentConflict { name, path }) => {
+    match err.downcast_ref::<RustoverError>() {
+        Some(RustoverError::ComponentConflict { name, path }) => {
             assert_eq!(name, "c");
             assert_eq!(path.clone(), PathBuf::from("a"));
         }

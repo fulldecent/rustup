@@ -31,18 +31,18 @@ use super::{
     mock::MockFile,
 };
 use crate::{
-    cli::rustup_mode,
+    cli::rustover_mode,
     process,
-    test::{self as rustup_test, const_dist_dir, tempdir_in_with_prefix, this_host_tuple},
+    test::{self as rustover_test, const_dist_dir, tempdir_in_with_prefix, this_host_tuple},
     utils,
 };
 #[cfg(windows)]
-use crate::{cli::self_update::RUSTUP_REGISTRY_TEST_ID, test::test_id};
+use crate::{cli::self_update::RUSTOVER_REGISTRY_TEST_ID, test::test_id};
 
 /// The configuration used by the tests in this module
 #[derive(Debug)]
 pub struct Config {
-    /// Where we put the rustup / rustc / cargo bins
+    /// Where we put the rustover / rustc / cargo bins
     pub exedir: PathBuf,
     /// The tempfile for the mutable distribution server
     test_dist_dir: TempDir,
@@ -50,16 +50,16 @@ pub struct Config {
     pub distdir: Option<PathBuf>,
     /// The const distribution server; None if none is set
     const_dist_dir: Option<PathBuf>,
-    /// RUSTUP_HOME
-    pub rustupdir: rustup_test::RustupHome,
+    /// RUSTOVER_HOME
+    pub rustoverdir: rustover_test::RustoverHome,
     /// Custom toolchains
     pub customdir: PathBuf,
     /// CARGO_HOME
     pub cargodir: PathBuf,
     /// ~
     pub homedir: PathBuf,
-    /// Root for updates to rustup itself aka RUSTUP_UPDATE_ROOT
-    pub rustup_update_root: Option<String>,
+    /// Root for updates to rustover itself aka RUSTOVER_UPDATE_ROOT
+    pub rustover_update_root: Option<String>,
     /// This is cwd for the test
     pub workdir: RefCell<PathBuf>,
     /// This is the test root for keeping stuff together
@@ -78,7 +78,7 @@ pub struct Config {
 ///
 /// # Snapshot-Based Testing
 ///
-/// Currently, rustup utilizes [`snapbox`] (a snapshot-based testing library)
+/// Currently, rustover utilizes [`snapbox`] (a snapshot-based testing library)
 /// for most comparisons, where the corresponding [`Assert`] method would
 /// accept an `expected` argument conforming [`IntoData`], which is also
 /// called a "snapshot".
@@ -104,10 +104,10 @@ pub struct Config {
 /// break the tests on a different machine, a set of redaction rules (also known
 /// as "filters") is used to sanitize the output before sending to comparison.
 ///
-/// Rustup extends the list of `snapbox`'s default filters (see
+/// Rustover extends the list of `snapbox`'s default filters (see
 /// [`assert_data_eq`]'s documentation for more info) with a list of
-/// rustup-specific values, including:
-/// - `[CURRENT_VERSION]`: The current rustup version.
+/// rustover-specific values, including:
+/// - `[CURRENT_VERSION]`: The current rustover version.
 /// - `[HOST_TUPLE]`: The return value of [`this_host_tuple()`].
 /// - `[CROSS_ARCH_I]`: The value of [`CROSS_ARCH1`].
 /// - `[CROSS_ARCH_II]`: The value of [`CROSS_ARCH2`].
@@ -251,6 +251,14 @@ impl Config {
         self.workdir.borrow().clone()
     }
 
+    /// Write `rust-toolchain.toml` in the working directory.
+    ///
+    /// This names a toolchain. It does not install one.
+    pub fn pin(&self, channel: &str) {
+        let path = self.current_dir().join("rust-toolchain.toml");
+        fs::write(path, format!("[toolchain]\nchannel = \"{channel}\"\n")).unwrap();
+    }
+
     pub fn cmd<I, A>(&self, name: &str, args: I) -> Command
     where
         I: IntoIterator<Item = A>,
@@ -264,8 +272,8 @@ impl Config {
         cmd
     }
 
-    pub fn env<E: rustup_test::Env>(&self, cmd: &mut E) {
-        // Ensure PATH is prefixed with the rustup-exe directory
+    pub fn env<E: rustover_test::Env>(&self, cmd: &mut E) {
+        // Ensure PATH is prefixed with the rustover-exe directory
         let prev_path = env::var_os("PATH");
         let mut new_path = self.exedir.clone().into_os_string();
         if let Some(p) = &prev_path {
@@ -273,7 +281,7 @@ impl Config {
             new_path.push(p);
         }
         cmd.env("PATH", new_path);
-        self.rustupdir.apply(cmd);
+        self.rustoverdir.apply(cmd);
         let distdir = match (&self.distdir, &self.const_dist_dir) {
             (None, None) => Path::new("no-such-distdir"),
             // mutable takes precedence
@@ -281,58 +289,51 @@ impl Config {
             (_, Some(distdir)) => distdir,
         };
         cmd.env(
-            "RUSTUP_DIST_SERVER",
+            "RUSTOVER_DIST_SERVER",
             format!("file://{}", distdir.to_string_lossy()),
         );
         cmd.env("CARGO_HOME", self.cargodir.to_string_lossy().to_string());
-        cmd.env("RUSTUP_OVERRIDE_HOST_TUPLE", this_host_tuple());
+        cmd.env("RUSTOVER_OVERRIDE_HOST_TUPLE", this_host_tuple());
 
-        // These are used in some installation tests that unset RUSTUP_HOME/CARGO_HOME
+        // These are used in some installation tests that unset RUSTOVER_HOME/CARGO_HOME
         cmd.env("HOME", self.homedir.to_string_lossy().to_string());
         cmd.env("USERPROFILE", self.homedir.to_string_lossy().to_string());
 
-        // Setting HOME will confuse the sudo check for rustup-init. Override it
-        cmd.env("RUSTUP_INIT_SKIP_SUDO_CHECK", "yes");
+        // Setting HOME will confuse the sudo check for rustover-init. Override it
+        cmd.env("RUSTOVER_INIT_SKIP_SUDO_CHECK", "yes");
 
         // Skip the MSVC warning check since it's environment dependent
-        cmd.env("RUSTUP_INIT_SKIP_MSVC_CHECK", "yes");
+        cmd.env("RUSTOVER_INIT_SKIP_MSVC_CHECK", "yes");
 
         // The test environment may interfere with checking the PATH for the existence of rustc or
         // cargo, so we disable that check globally
-        cmd.env("RUSTUP_INIT_SKIP_PATH_CHECK", "yes");
+        cmd.env("RUSTOVER_INIT_SKIP_PATH_CHECK", "yes");
 
         // Setup pgp test key
         cmd.env(
-            "RUSTUP_PGP_KEY",
+            "RUSTOVER_PGP_KEY",
             env::current_dir()
                 .unwrap()
                 .join("tests/mock/signing-key.pub.asc"),
-        );
-
-        // The unix fallback settings file may be present in the test environment, so override
-        // the path to the settings file with a non-existing path to avoid interference
-        cmd.env(
-            "RUSTUP_OVERRIDE_UNIX_FALLBACK_SETTINGS",
-            "/bogus-config-file.toml",
         );
 
         // Clear current recursion count to avoid messing up related logic
         cmd.env("RUST_RECURSION_COUNT", "");
 
         // Clear override for auto installation of active toolchain unless explicitly requested
-        cmd.env("RUSTUP_AUTO_INSTALL", "");
+        cmd.env("RUSTOVER_AUTO_INSTALL", "");
 
-        // Pass `RUSTUP_CI` over to the test process in case it is required downstream
-        if let Some(ci) = env::var_os("RUSTUP_CI") {
-            cmd.env("RUSTUP_CI", ci);
+        // Pass `RUSTOVER_CI` over to the test process in case it is required downstream
+        if let Some(ci) = env::var_os("RUSTOVER_CI") {
+            cmd.env("RUSTOVER_CI", ci);
         }
 
-        if let Some(root) = self.rustup_update_root.as_ref() {
-            cmd.env("RUSTUP_UPDATE_ROOT", root);
+        if let Some(root) = self.rustover_update_root.as_ref() {
+            cmd.env("RUSTOVER_UPDATE_ROOT", root);
         }
 
         #[cfg(windows)]
-        cmd.env(RUSTUP_REGISTRY_TEST_ID, &self.test_registry_id);
+        cmd.env(RUSTOVER_REGISTRY_TEST_ID, &self.test_registry_id);
     }
 
     /// Returns an [`Assert`] object to check the output of running the command
@@ -451,7 +452,7 @@ impl Config {
         }
 
         let tp = process::TestProcess::new(&*self.workdir.borrow(), &arg_strings, vars, "");
-        let process_res = rustup_mode::main(
+        let process_res = rustover_mode::main(
             tp.process.current_dir().unwrap(),
             &tp.process,
             tp.console_filter.clone(),
@@ -787,7 +788,7 @@ impl ConstState {
 async fn setup_test_state(test_dist_dir: TempDir) -> (TempDir, Config) {
     // SAFETY: This is probably not the best way of doing such a thing, but it should be
     // okay since we are setting the environment variables for the integration tests only.
-    // There are two types of integration test in rustup: in-process and subprocess.
+    // There are two types of integration test in rustover: in-process and subprocess.
     // For the former, the environment variables are 100% injected via [`TestContext::vars`];
     // for the latter, the environment variables in question are only relevant in the
     // corresponding subprocesses. Thus, it should be safe to assume that the following won't
@@ -800,9 +801,9 @@ async fn setup_test_state(test_dist_dir: TempDir) -> (TempDir, Config) {
     unsafe {
         // Unset env variables that will break our testing
         env::remove_var("CARGO");
-        env::remove_var("RUSTUP_AUTO_INSTALL");
-        env::remove_var("RUSTUP_UPDATE_ROOT");
-        env::remove_var("RUSTUP_TOOLCHAIN");
+        env::remove_var("RUSTOVER_AUTO_INSTALL");
+        env::remove_var("RUSTOVER_UPDATE_ROOT");
+        env::remove_var("RUSTOVER_TOOLCHAIN");
         env::remove_var("SHELL");
         env::remove_var("ZDOTDIR");
         // clap does its own terminal colour probing, and that isn't
@@ -812,19 +813,19 @@ async fn setup_test_state(test_dist_dir: TempDir) -> (TempDir, Config) {
         // Removed to avoid leaking the developer's environment into the test
         env::remove_var("XDG_CONFIG_HOME");
 
-        match env::var("RUSTUP_BACKTRACE") {
+        match env::var("RUSTOVER_BACKTRACE") {
             Ok(val) => env::set_var("RUST_BACKTRACE", val),
             _ => env::remove_var("RUST_BACKTRACE"),
         }
     }
 
-    let test_dir = rustup_test::test_dir().unwrap();
+    let test_dir = rustover_test::test_dir().unwrap();
 
-    let exedir = tempdir_in_with_prefix(&test_dir, "rustup-exe").unwrap();
-    let customdir = tempdir_in_with_prefix(&test_dir, "rustup-custom").unwrap();
-    let cargodir = tempdir_in_with_prefix(&test_dir, "rustup-cargo").unwrap();
-    let homedir = tempdir_in_with_prefix(&test_dir, "rustup-home").unwrap();
-    let workdir = tempdir_in_with_prefix(&test_dir, "rustup-workdir").unwrap();
+    let exedir = tempdir_in_with_prefix(&test_dir, "rustover-exe").unwrap();
+    let customdir = tempdir_in_with_prefix(&test_dir, "rustover-custom").unwrap();
+    let cargodir = tempdir_in_with_prefix(&test_dir, "rustover-cargo").unwrap();
+    let homedir = tempdir_in_with_prefix(&test_dir, "rustover-home").unwrap();
+    let workdir = tempdir_in_with_prefix(&test_dir, "rustover-workdir").unwrap();
 
     // The uninstall process on windows involves using the directory above
     // CARGO_HOME, so make sure it's a subdir of our tempdir
@@ -836,11 +837,11 @@ async fn setup_test_state(test_dist_dir: TempDir) -> (TempDir, Config) {
         distdir: None,
         const_dist_dir: None,
         test_dist_dir,
-        rustupdir: rustup_test::RustupHome::new_in(&test_dir).unwrap(),
+        rustoverdir: rustover_test::RustoverHome::new_in(&test_dir).unwrap(),
         customdir,
         cargodir,
         homedir,
-        rustup_update_root: None,
+        rustover_update_root: None,
         workdir: RefCell::new(workdir),
         test_root_dir: test_dir.path().to_path_buf(),
         #[cfg(windows)]
@@ -848,13 +849,13 @@ async fn setup_test_state(test_dist_dir: TempDir) -> (TempDir, Config) {
     };
 
     let build_path = PathBuf::from(
-        env::var_os("CARGO_BIN_EXE_rustup-init")
-            .expect("environment variable `CARGO_BIN_EXE_rustup-init` is not set"),
+        env::var_os("CARGO_BIN_EXE_rustover-init")
+            .expect("environment variable `CARGO_BIN_EXE_rustover-init` is not set"),
     );
 
-    let rustup_path = config.exedir.join(format!("rustup{EXE_SUFFIX}"));
+    let rustover_path = config.exedir.join(format!("rustover{EXE_SUFFIX}"));
     // Used to create dist servers. Perhaps should only link when needed?
-    let init_path = config.exedir.join(format!("rustup-init{EXE_SUFFIX}"));
+    let init_path = config.exedir.join(format!("rustover-init{EXE_SUFFIX}"));
     let rustc_path = config.exedir.join(format!("rustc{EXE_SUFFIX}"));
     let cargo_path = config.exedir.join(format!("cargo{EXE_SUFFIX}"));
     let rls_path = config.exedir.join(format!("rls{EXE_SUFFIX}"));
@@ -863,9 +864,9 @@ async fn setup_test_state(test_dist_dir: TempDir) -> (TempDir, Config) {
 
     const ESTIMATED_LINKS_PER_TEST: usize = 6 * 2;
     // NTFS has a limit of 1023 links per file; test setup creates 6 links, and
-    // then some tests will link the cached installer to rustup/cargo etc,
+    // then some tests will link the cached installer to rustover/cargo etc,
     // adding more links
-    const MAX_TESTS_PER_RUSTUP_EXE: usize = 1023 / ESTIMATED_LINKS_PER_TEST;
+    const MAX_TESTS_PER_RUSTOVER_EXE: usize = 1023 / ESTIMATED_LINKS_PER_TEST;
     // This returning-result inner structure allows failures without poisoning
     // cmd_lock.
     {
@@ -875,7 +876,7 @@ async fn setup_test_state(test_dist_dir: TempDir) -> (TempDir, Config) {
             lock: &mut RwLockWriteGuard<'_, usize>,
         ) -> io::Result<()> {
             **lock += 1;
-            if **lock < MAX_TESTS_PER_RUSTUP_EXE {
+            if **lock < MAX_TESTS_PER_RUSTOVER_EXE {
                 hard_link(original, link)
             } else {
                 // break the *original* so new tests form a new distinct set of
@@ -888,26 +889,21 @@ async fn setup_test_state(test_dist_dir: TempDir) -> (TempDir, Config) {
             }
         }
         let mut lock = CMD_LOCK.write().unwrap();
-        link_or_copy(&build_path, &rustup_path, &mut lock)
+        link_or_copy(&build_path, &rustover_path, &mut lock)
     }
     .unwrap();
-    hard_link(&rustup_path, init_path).unwrap();
-    hard_link(&rustup_path, rustc_path).unwrap();
-    hard_link(&rustup_path, cargo_path).unwrap();
-    hard_link(&rustup_path, rls_path).unwrap();
-    hard_link(&rustup_path, rust_analyzer_path).unwrap();
-    hard_link(&rustup_path, rust_lldb_path).unwrap();
+    hard_link(&rustover_path, init_path).unwrap();
+    hard_link(&rustover_path, rustc_path).unwrap();
+    hard_link(&rustover_path, cargo_path).unwrap();
+    hard_link(&rustover_path, rls_path).unwrap();
+    hard_link(&rustover_path, rust_analyzer_path).unwrap();
+    hard_link(&rustover_path, rust_lldb_path).unwrap();
 
     // Make sure the host tuple matches the build tuple. Otherwise testing a 32-bit build of
-    // rustup on a 64-bit machine will fail, because the tests do not have the host detection
+    // rustover on a 64-bit machine will fail, because the tests do not have the host detection
     // functionality built in.
     config
-        .run("rustup", ["set", "default-host", &this_host_tuple()], &[])
-        .await;
-
-    // Set the auto update mode to disable, as most tests do not want to update rustup itself during the test.
-    config
-        .run("rustup", ["set", "auto-self-update", "disable"], &[])
+        .run("rustover", ["set", "default-host", &this_host_tuple()], &[])
         .await;
 
     // Create some custom toolchains
@@ -934,12 +930,12 @@ impl SelfUpdateTestContext {
         let self_dist = self_dist_tmp.path();
 
         let root_url = create_local_update_server(self_dist, &cx.config.exedir, version);
-        cx.config.rustup_update_root = Some(root_url);
+        cx.config.rustover_update_root = Some(root_url);
 
         let trip = this_host_tuple();
         let dist_dir = self_dist.join(format!("archive/{version}/{trip}"));
-        let dist_exe = dist_dir.join(format!("rustup-init{EXE_SUFFIX}"));
-        let dist_tmp = dist_dir.join("rustup-init-tmp");
+        let dist_exe = dist_dir.join(format!("rustover-init{EXE_SUFFIX}"));
+        let dist_tmp = dist_dir.join("rustover-init-tmp");
 
         // Modify the exe so it hashes different
         // 1) move out of the way the file
@@ -991,19 +987,19 @@ impl CliTestContext {
         // Disable the new release hint by default to avoid extra
         // output to be matched during the tests.
         config
-            .expect(["rustup", "set", "release-hint", "disable"])
+            .expect(["rustover", "set", "release-hint", "disable"])
             .await
             .is_ok();
 
         Self { config, _test_dir }
     }
 
-    /// Run a rustup command until it reaches `checkpoint` and terminate it.
+    /// Run a rustover command until it reaches `checkpoint` and terminate it.
     pub fn kill_at<S: AsRef<OsStr>>(&self, checkpoint: &str, args: impl AsRef<[S]>) -> Assert {
         self.spawn_at(checkpoint, args).kill()
     }
 
-    /// Run a rustup command until it reaches `checkpoint` and keep it parked.
+    /// Run a rustover command until it reaches `checkpoint` and keep it parked.
     ///
     /// This is useful in e.g. racing the paused operation from another process.
     /// The returned guard kills the command when dropped.
@@ -1096,8 +1092,8 @@ impl CliTestContext {
         let root_url = create_local_update_server(self_dist, &self.config.exedir, version);
         let trip = this_host_tuple();
         let dist_dir = self_dist.join(format!("archive/{version}/{trip}"));
-        let dist_exe = dist_dir.join(format!("rustup-init{EXE_SUFFIX}"));
-        let dist_tmp = dist_dir.join("rustup-init-tmp");
+        let dist_exe = dist_dir.join(format!("rustover-init{EXE_SUFFIX}"));
+        let dist_tmp = dist_dir.join("rustover-init-tmp");
 
         // Modify the exe so it hashes different
         // 1) move out of the way the file
@@ -1113,7 +1109,7 @@ impl CliTestContext {
         writeln!(dest_file).unwrap();
         gen_hash_file(&dist_exe).unwrap();
 
-        self.config.rustup_update_root = Some(root_url);
+        self.config.rustover_update_root = Some(root_url);
         UpdateServerGuard {
             _self_dist: self_dist_tmp,
         }
@@ -1156,7 +1152,7 @@ impl Drop for WorkDirGuard<'_> {
     }
 }
 
-/// A spawned rustup command parked at a checkpoint.
+/// A spawned rustover command parked at a checkpoint.
 ///
 /// The spawned command is created by [`CliTestContext::spawn_at`] and killed on drop unless
 /// [`ParkedChild::kill`] or [`ParkedChild::resume`] was called first.
@@ -1292,14 +1288,14 @@ fn gen_hash_file(src: &Path) -> io::Result<()> {
 fn create_local_update_server(self_dist: &Path, exedir: &Path, version: &str) -> String {
     let trip = this_host_tuple();
     let dist_dir = self_dist.join(format!("archive/{version}/{trip}"));
-    let dist_exe = dist_dir.join(format!("rustup-init{EXE_SUFFIX}"));
-    let rustup_bin = exedir.join(format!("rustup-init{EXE_SUFFIX}"));
+    let dist_exe = dist_dir.join(format!("rustover-init{EXE_SUFFIX}"));
+    let rustover_bin = exedir.join(format!("rustover-init{EXE_SUFFIX}"));
 
     fs::create_dir_all(dist_dir).unwrap();
     output_release_file(self_dist, "1", version);
     // TODO: should this hardlink since the modify-codepath presumes it has to
     // link break?
-    fs::copy(rustup_bin, dist_exe).unwrap();
+    fs::copy(rustover_bin, dist_exe).unwrap();
 
     let root_url = format!("file://{}", self_dist.display());
     root_url
@@ -1376,28 +1372,20 @@ where
     I: IntoIterator<Item = A>,
     A: AsRef<OsStr>,
 {
-    // Only the rustup alias is currently ready for in-process testing:
-    // - -init performs self-update which monkey with global external state.
-    // - proxies themselves behave appropriately the proxied output needs to be
-    //   collected for assertions to be made on it as our tests traverse layers.
-    // - self update executions cannot run in-process because on windows the
-    //   process replacement dance would replace the test process.
-    // - any command with --version in it is testing to see something was
-    //   installed properly, so we have to shell out to it to be sure
-    if name != "rustup" {
+    // Only the rustover alias is currently ready for in-process testing:
+    // - rustover-init copies the test binary and touches install state.
+    // - proxies need their output collected as the tests traverse layers.
+    // - `self uninstall` deletes the running binary on some platforms.
+    // - any command with --version in it is testing that something was
+    //   installed properly, so the test shells out to that binary.
+    if name != "rustover" {
         return false;
     }
-    let mut is_update = false;
-    let mut no_self_update = false;
     let mut self_cmd = false;
     let mut run = false;
     let mut version = false;
     for arg in args {
-        if arg.as_ref() == "update" {
-            is_update = true;
-        } else if arg.as_ref() == "--no-self-update" {
-            no_self_update = true;
-        } else if arg.as_ref() == "self" {
+        if arg.as_ref() == "self" {
             self_cmd = true;
         } else if arg.as_ref() == "run" {
             run = true;
@@ -1405,12 +1393,12 @@ where
             version = true;
         }
     }
-    !(run || self_cmd || version || (is_update && !no_self_update))
+    !(run || self_cmd || version)
 }
 
 /// This is going to run the compiler to create an executable that
 /// prints some version information. These binaries are stuffed into
-/// the mock installers so we have executables for rustup to run.
+/// the mock installers so we have executables for rustover to run.
 ///
 /// To avoid compiling tons of files we globally cache one compiled executable
 /// and then we store some associated files next to it which indicate
@@ -1418,7 +1406,7 @@ where
 pub(super) fn mock_bin(name: &str, version: &str, version_hash: &str) -> Vec<MockFile> {
     static MOCK_BIN: LazyLock<Arc<Vec<u8>>> = LazyLock::new(|| {
         // Create a temp directory to hold the source and the output
-        let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+        let tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
         let source_path = tempdir.path().join("in.rs");
         let dest_path = tempdir.path().join(format!("out{EXE_SUFFIX}"));
 

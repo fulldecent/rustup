@@ -139,7 +139,6 @@ impl Executor for ImmediateUnpacker {
 pub(super) struct IncrementalFileWriter {
     state: Arc<Mutex<Option<FileState>>>,
     file: Option<File>,
-    path_display: String,
 }
 
 impl IncrementalFileWriter {
@@ -156,16 +155,8 @@ impl IncrementalFileWriter {
             opts.mode(mode);
         }
         let path = path.as_ref();
-        let path_display = format!("{}", path.display());
-        let file = Some({
-            trace_scoped!("creat", "name": path_display);
-            opts.write(true).create(true).truncate(true).open(path)?
-        });
-        Ok(Self {
-            state,
-            file,
-            path_display,
-        })
+        let file = Some(opts.write(true).create(true).truncate(true).open(path)?);
+        Ok(Self { state, file })
     }
 
     pub(super) fn chunk_submit(&mut self, chunk: FileBuffer) -> bool {
@@ -200,11 +191,9 @@ impl IncrementalFileWriter {
         };
         // Length 0 vector is used for clean EOF signalling.
         if chunk.is_empty() {
-            trace_scoped!("close", "name:": self.path_display);
             drop(std::mem::take(&mut self.file));
             state.finished = true;
         } else {
-            trace_scoped!("write_segment", "name": self.path_display, "len": chunk.len());
             file.write_all(&chunk)?;
 
             state.completed_chunks.push(chunk.len());

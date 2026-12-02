@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::Context;
 
-use crate::errors::RustupError;
+use crate::errors::RustoverError;
 
 #[tracing::instrument(level = "trace", err(level = "trace"))]
 pub(crate) fn run_command_for_dir<S: AsRef<OsStr> + Debug>(
@@ -20,10 +20,10 @@ pub(crate) fn run_command_for_dir<S: AsRef<OsStr> + Debug>(
     // FIXME rust-lang/rust#32254. It's not clear to me
     // when and why this is needed.
     // TODO: process support for mocked file descriptor inheritance here: until
-    // then tests that depend on rustups stdin being inherited won't work in-process.
+    // then tests that depend on rustovers stdin being inherited won't work in-process.
     cmd.stdin(process::Stdio::inherit());
 
-    return exec(&mut cmd).with_context(|| RustupError::RunningCommand {
+    return exec(&mut cmd).with_context(|| RustoverError::RunningCommand {
         name: OsStr::new(arg0).to_owned(),
     });
 

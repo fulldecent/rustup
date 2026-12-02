@@ -1,8 +1,6 @@
-//! Test cases of the rustup command that do not depend on the
+//! Test cases of the rustover command that do not depend on the
 //! dist server, mostly derived from multirust/test-v2.sh
 
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt as _;
 use std::{
     env::{self, consts::EXE_SUFFIX},
     fs,
@@ -11,7 +9,7 @@ use std::{
 };
 
 use itertools::Itertools;
-use rustup::{
+use rustover::{
     test::{Assert, CliTestContext, MULTI_ARCH1, Scenario, this_host_tuple},
     utils,
     utils::raw::symlink_dir,
@@ -20,7 +18,7 @@ use rustup::{
 #[tokio::test]
 async fn smoke_test() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config.expect(["rustup", "--version"]).await.is_ok();
+    cx.config.expect(["rustover", "--version"]).await.is_ok();
 }
 
 #[tokio::test]
@@ -28,22 +26,22 @@ async fn version_mentions_rustc_version_confusion() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
 
     cx.config
-        .expect(["rustup", "--version"])
+        .expect(["rustover", "--version"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-info: this is the version for the rustup toolchain manager, not the rustc compiler
+info: this is the version for the rustover toolchain manager, not the rustc compiler
 ...
 "#]])
         .is_ok();
 
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
 
     cx.config
-        .expect(["rustup", "+nightly", "--version"])
+        .expect(["rustover", "+nightly", "--version"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -64,13 +62,14 @@ async fn no_colors_in_piped_error_output() {
 }
 
 #[tokio::test]
-async fn rustc_with_bad_rustup_toolchain_env_var() {
+async fn rustc_ignores_rustover_toolchain_env_var() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect_with_env(["rustc"], [("RUSTUP_TOOLCHAIN", "bogus")])
+        .expect_with_env(["rustc"], [("RUSTOVER_TOOLCHAIN", "bogus")])
         .await
         .with_stderr(snapbox::str![[r#"
-error:[..] toolchain 'bogus' is not installed[..]
+error: rustover could not choose a version of rustc to run, because one wasn't specified explicitly, and no rust-toolchain.toml was found.
+help: pass a +toolchain argument, or add a rust-toolchain.toml file.
 
 "#]])
         .is_err();
@@ -80,7 +79,7 @@ error:[..] toolchain 'bogus' is not installed[..]
 async fn custom_invalid_names() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "toolchain", "link", "nightly", "foo"])
+        .expect(["rustover", "toolchain", "link", "nightly", "foo"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -89,7 +88,7 @@ error:[..] invalid custom toolchain name 'nightly'
 "#]])
         .is_err();
     cx.config
-        .expect(["rustup", "toolchain", "link", "beta", "foo"])
+        .expect(["rustover", "toolchain", "link", "beta", "foo"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -98,7 +97,7 @@ error:[..] invalid custom toolchain name 'beta'
 "#]])
         .is_err();
     cx.config
-        .expect(["rustup", "toolchain", "link", "stable", "foo"])
+        .expect(["rustover", "toolchain", "link", "stable", "foo"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -107,7 +106,7 @@ error:[..] invalid custom toolchain name 'stable'
 "#]])
         .is_err();
     cx.config
-        .expect(["rustup", "toolchain", "link", "bad name", "foo"])
+        .expect(["rustover", "toolchain", "link", "bad name", "foo"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -116,7 +115,7 @@ error:[..] invalid custom toolchain name 'bad name'
 "#]])
         .is_err();
     cx.config
-        .expect(["rustup", "toolchain", "link", "foo#bar", "foo"])
+        .expect(["rustover", "toolchain", "link", "foo#bar", "foo"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -130,7 +129,7 @@ error:[..] invalid custom toolchain name 'foo#bar'
 async fn custom_invalid_names_with_archive_dates() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "toolchain", "link", "nightly-2015-01-01", "foo"])
+        .expect(["rustover", "toolchain", "link", "nightly-2015-01-01", "foo"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -139,7 +138,7 @@ error:[..] invalid custom toolchain name 'nightly-2015-01-01'
 "#]])
         .is_err();
     cx.config
-        .expect(["rustup", "toolchain", "link", "beta-2015-01-01", "foo"])
+        .expect(["rustover", "toolchain", "link", "beta-2015-01-01", "foo"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -148,7 +147,7 @@ error:[..] invalid custom toolchain name 'beta-2015-01-01'
 "#]])
         .is_err();
     cx.config
-        .expect(["rustup", "toolchain", "link", "stable-2015-01-01", "foo"])
+        .expect(["rustover", "toolchain", "link", "stable-2015-01-01", "foo"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -163,7 +162,7 @@ error:[..] invalid custom toolchain name 'stable-2015-01-01'
 async fn update_all_no_update_whitespace() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok()
         .with_stdout(snapbox::str![[r#"
@@ -178,7 +177,7 @@ async fn update_all_no_update_whitespace() {
 #[tokio::test]
 async fn update_works_without_term() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    let mut cmd = cx.config.cmd("rustup", ["update", "nightly"]);
+    let mut cmd = cx.config.cmd("rustover", ["update", "nightly"]);
     cx.config.env(&mut cmd);
     cmd.env_remove("TERM");
 
@@ -190,7 +189,12 @@ async fn update_works_without_term() {
 #[tokio::test]
 async fn show_works_with_dumb_term() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    let mut cmd = cx.config.cmd("rustup", ["show"]);
+    cx.config
+        .expect(["rustover", "toolchain", "install", "stable"])
+        .await
+        .is_ok();
+    cx.config.pin("stable");
+    let mut cmd = cx.config.cmd("rustover", ["show"]);
     cx.config.env(&mut cmd);
     cmd.env("TERM", "dumb");
     assert!(cmd.spawn().unwrap().wait().unwrap().success());
@@ -201,7 +205,7 @@ async fn show_works_with_dumb_term() {
 #[tokio::test]
 async fn subcommand_required_for_target() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    let mut cmd = cx.config.cmd("rustup", ["target"]);
+    let mut cmd = cx.config.cmd("rustover", ["target"]);
     cx.config.env(&mut cmd);
     let out = cmd.output().unwrap();
     assert!(!out.status.success());
@@ -214,7 +218,7 @@ async fn subcommand_required_for_target() {
 #[tokio::test]
 async fn subcommand_required_for_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    let mut cmd = cx.config.cmd("rustup", ["toolchain"]);
+    let mut cmd = cx.config.cmd("rustover", ["toolchain"]);
     cx.config.env(&mut cmd);
     let out = cmd.output().unwrap();
     assert!(!out.status.success());
@@ -222,25 +226,13 @@ async fn subcommand_required_for_toolchain() {
     assert!(str::from_utf8(&out.stdout).unwrap().contains("Usage"));
 }
 
-// Issue #2425
-// Exit with error and help output when called without subcommand.
-#[tokio::test]
-async fn subcommand_required_for_override() {
-    let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    let mut cmd = cx.config.cmd("rustup", ["override"]);
-    cx.config.env(&mut cmd);
-    let out = cmd.output().unwrap();
-    assert!(!out.status.success());
-    assert_eq!(out.status.code().unwrap(), 1);
-    assert!(str::from_utf8(&out.stdout).unwrap().contains("Usage"));
-}
 
 // Issue #2425
 // Exit with error and help output when called without subcommand.
 #[tokio::test]
 async fn subcommand_required_for_self() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    let mut cmd = cx.config.cmd("rustup", ["self"]);
+    let mut cmd = cx.config.cmd("rustover", ["self"]);
     cx.config.env(&mut cmd);
     let out = cmd.output().unwrap();
     assert!(!out.status.success());
@@ -258,9 +250,16 @@ async fn multi_host_smoke_test() {
     let cx = CliTestContext::new(Scenario::MultiHost).await;
     let toolchain = format!("nightly-{MULTI_ARCH1}");
     cx.config
-        .expect(["rustup", "default", &toolchain, "--force-non-host"])
+        .expect([
+            "rustover",
+            "toolchain",
+            "install",
+            &toolchain,
+            "--force-non-host",
+        ])
         .await
         .is_ok();
+    cx.config.pin(&toolchain);
     cx.config
         .expect(["rustc", "--version"])
         .await
@@ -278,7 +277,7 @@ async fn custom_toolchain_cargo_fallback_proxy() {
 
     cx.config
         .expect([
-            "rustup",
+            "rustover",
             "toolchain",
             "link",
             "mytoolchain",
@@ -286,13 +285,10 @@ async fn custom_toolchain_cargo_fallback_proxy() {
         ])
         .await
         .is_ok();
-    cx.config
-        .expect(["rustup", "default", "mytoolchain"])
-        .await
-        .is_ok();
+    cx.config.pin("mytoolchain");
 
     cx.config
-        .expect(["rustup", "update", "stable"])
+        .expect(["rustover", "update", "stable"])
         .await
         .is_ok();
     cx.config
@@ -304,7 +300,7 @@ async fn custom_toolchain_cargo_fallback_proxy() {
 "#]])
         .is_ok();
 
-    cx.config.expect(["rustup", "update", "beta"]).await.is_ok();
+    cx.config.expect(["rustover", "update", "beta"]).await.is_ok();
     cx.config
         .expect(["cargo", "--version"])
         .await
@@ -315,7 +311,7 @@ async fn custom_toolchain_cargo_fallback_proxy() {
         .is_ok();
 
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -335,7 +331,7 @@ async fn custom_toolchain_cargo_fallback_run() {
 
     cx.config
         .expect([
-            "rustup",
+            "rustover",
             "toolchain",
             "link",
             "mytoolchain",
@@ -343,17 +339,14 @@ async fn custom_toolchain_cargo_fallback_run() {
         ])
         .await
         .is_ok();
-    cx.config
-        .expect(["rustup", "default", "mytoolchain"])
-        .await
-        .is_ok();
+    cx.config.pin("mytoolchain");
 
     cx.config
-        .expect(["rustup", "update", "stable"])
+        .expect(["rustover", "update", "stable"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "run", "mytoolchain", "cargo", "--version"])
+        .expect(["rustover", "+mytoolchain", "run", "cargo", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.1.0 (hash-stable-1.1.0)
@@ -361,9 +354,9 @@ async fn custom_toolchain_cargo_fallback_run() {
 "#]])
         .is_ok();
 
-    cx.config.expect(["rustup", "update", "beta"]).await.is_ok();
+    cx.config.expect(["rustover", "update", "beta"]).await.is_ok();
     cx.config
-        .expect(["rustup", "run", "mytoolchain", "cargo", "--version"])
+        .expect(["rustover", "+mytoolchain", "run", "cargo", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.2.0 (hash-beta-1.2.0)
@@ -372,11 +365,11 @@ async fn custom_toolchain_cargo_fallback_run() {
         .is_ok();
 
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "run", "mytoolchain", "cargo", "--version"])
+        .expect(["rustover", "+mytoolchain", "run", "cargo", "--version"])
         .await
         .with_stdout(snapbox::str![[r#"
 1.3.0 (hash-nightly-2)
@@ -386,17 +379,18 @@ async fn custom_toolchain_cargo_fallback_run() {
 }
 
 #[tokio::test]
-async fn rustup_run_searches_path() {
+async fn rustover_run_searches_path() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     #[cfg(windows)]
-    let hello_cmd = &["rustup", "run", "nightly", "cmd", "/C", "echo hello"];
+    let hello_cmd = &["rustover", "+nightly", "run", "cmd", "/C", "echo hello"];
     #[cfg(not(windows))]
-    let hello_cmd = &["rustup", "run", "nightly", "sh", "-c", "echo hello"];
+    let hello_cmd = &["rustover", "+nightly", "run", "sh", "-c", "echo hello"];
 
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
     cx.config
         .expect(hello_cmd)
         .await
@@ -408,12 +402,13 @@ hello
 }
 
 #[tokio::test]
-async fn rustup_doesnt_prepend_path_unnecessarily() {
+async fn rustover_prepends_toolchain_bin() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
 
     let assert_ok_with_paths = |assert: &Assert, data| {
         assert.is_ok();
@@ -424,15 +419,19 @@ async fn rustup_doesnt_prepend_path_unnecessarily() {
         snapbox::assert_data_eq!(stderr, data);
     };
 
-    // For all of these, CARGO_HOME/bin will be auto-prepended.
-    let cargo_home_bin = cx.config.cargodir.join("bin");
+    let toolchain_bin = cx
+        .config
+        .rustoverdir
+        .join("toolchains")
+        .join(format!("nightly-{}", this_host_tuple()))
+        .join("bin");
     assert_ok_with_paths(
         cx.config
             .expect(["cargo", "--echo-env", "PATH"])
             .await
-            .extend_redactions([("[CARGO_HOME_BIN]", &cargo_home_bin)]),
+            .extend_redactions([("[TOOLCHAIN_BIN]", &toolchain_bin)]),
         snapbox::str![[r#"
-[CARGO_HOME_BIN]
+[TOOLCHAIN_BIN]
 ...
 "#]],
     );
@@ -441,14 +440,13 @@ async fn rustup_doesnt_prepend_path_unnecessarily() {
         cx.config
             .expect_with_env(["cargo", "--echo-env", "PATH"], [("PATH", "")])
             .await
-            .extend_redactions([("[CARGO_HOME_BIN]", &cargo_home_bin)]),
+            .extend_redactions([("[TOOLCHAIN_BIN]", &toolchain_bin)]),
         snapbox::str![[r#"
-[CARGO_HOME_BIN]
+[TOOLCHAIN_BIN]
 ...
 "#]],
     );
 
-    // Check that CARGO_HOME/bin is prepended to path.
     assert_ok_with_paths(
         cx.config
             .expect_with_env(
@@ -457,55 +455,29 @@ async fn rustup_doesnt_prepend_path_unnecessarily() {
             )
             .await
             .extend_redactions([
-                ("[CARGO_HOME_BIN]", &cargo_home_bin),
+                ("[TOOLCHAIN_BIN]", &toolchain_bin),
                 ("[EXEDIR]", &cx.config.exedir),
             ]),
         snapbox::str![[r#"
-[CARGO_HOME_BIN]
+[TOOLCHAIN_BIN]
 [EXEDIR]
-...
-"#]],
-    );
-
-    // But if CARGO_HOME/bin is already on PATH, it will not be prepended again,
-    // so exedir will take precedence.
-    assert_ok_with_paths(
-        cx.config
-            .expect_with_env(
-                ["cargo", "--echo-env", "PATH"],
-                [(
-                    "PATH",
-                    env::join_paths([&cx.config.exedir, &cargo_home_bin])
-                        .unwrap()
-                        .to_str()
-                        .unwrap(),
-                )],
-            )
-            .await
-            .extend_redactions([
-                ("[CARGO_HOME_BIN]", &cargo_home_bin),
-                ("[EXEDIR]", &cx.config.exedir),
-            ]),
-        snapbox::str![[r#"
-[EXEDIR]
-[CARGO_HOME_BIN]
 ...
 "#]],
     );
 }
 
 #[tokio::test]
-async fn rustup_failed_path_search() {
+async fn rustover_failed_path_search() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     use std::env::consts::EXE_SUFFIX;
 
-    let rustup_path = cx.config.exedir.join(format!("rustup{EXE_SUFFIX}"));
+    let rustover_path = cx.config.exedir.join(format!("rustover{EXE_SUFFIX}"));
     let tool_path = cx.config.exedir.join(format!("fake_proxy{EXE_SUFFIX}"));
-    utils::hardlink_file(&rustup_path, &tool_path).expect("Failed to create fake proxy for test");
+    utils::hardlink_file(&rustover_path, &tool_path).expect("Failed to create fake proxy for test");
 
     cx.config
         .expect([
-            "rustup",
+            "rustover",
             "toolchain",
             "link",
             "custom",
@@ -514,12 +486,9 @@ async fn rustup_failed_path_search() {
         .await
         .is_ok();
 
-    cx.config
-        .expect(["rustup", "default", "custom"])
-        .await
-        .is_ok();
+    cx.config.pin("custom");
 
-    let broken = &["rustup", "run", "custom", "fake_proxy"];
+    let broken = &["rustover", "+custom", "run", "fake_proxy"];
     cx.config
         .expect(broken)
         .await
@@ -534,18 +503,18 @@ error: unknown proxy name: 'fake_proxy'; valid proxy names are 'rustc', 'rustdoc
 }
 
 #[tokio::test]
-async fn rustup_failed_path_search_toolchain() {
+async fn rustover_failed_path_search_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     use std::env::consts::EXE_SUFFIX;
 
-    let rustup_path = cx.config.exedir.join(format!("rustup{EXE_SUFFIX}"));
+    let rustover_path = cx.config.exedir.join(format!("rustover{EXE_SUFFIX}"));
     let tool_path = cx.config.exedir.join(format!("cargo-miri{EXE_SUFFIX}"));
-    utils::hardlink_file(&rustup_path, &tool_path)
+    utils::hardlink_file(&rustover_path, &tool_path)
         .expect("Failed to create fake cargo-miri for test");
 
     cx.config
         .expect([
-            "rustup",
+            "rustover",
             "toolchain",
             "link",
             "custom-1",
@@ -556,7 +525,7 @@ async fn rustup_failed_path_search_toolchain() {
 
     cx.config
         .expect([
-            "rustup",
+            "rustover",
             "toolchain",
             "link",
             "custom-2",
@@ -565,31 +534,28 @@ async fn rustup_failed_path_search_toolchain() {
         .await
         .is_ok();
 
-    cx.config
-        .expect(["rustup", "default", "custom-2"])
-        .await
-        .is_ok();
+    cx.config.pin("custom-2");
 
-    let broken = &["rustup", "run", "custom-1", "cargo-miri"];
+    let broken = &["rustover", "+custom-1", "run", "cargo-miri"];
     cx.config
         .expect(broken)
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-note: this is a custom toolchain, which cannot use `rustup component add`
-help: if you built this toolchain from source, and used `rustup toolchain link`, then you may be able to build the component with `x.py`
+note: this is a custom toolchain, which cannot use `rustover component add`
+help: if you built this toolchain from source, and used `rustover toolchain link`, then you may be able to build the component with `x.py`
 ...
 "#]])
         .is_err();
 
-    let broken = &["rustup", "run", "custom-2", "cargo-miri"];
+    let broken = &["rustover", "+custom-2", "run", "cargo-miri"];
     cx.config
         .expect(broken)
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-note: this is a custom toolchain, which cannot use `rustup component add`
-help: if you built this toolchain from source, and used `rustup toolchain link`, then you may be able to build the component with `x.py`
+note: this is a custom toolchain, which cannot use `rustover component add`
+help: if you built this toolchain from source, and used `rustover toolchain link`, then you may be able to build the component with `x.py`
 ...
 "#]])
         .is_err();
@@ -598,43 +564,35 @@ help: if you built this toolchain from source, and used `rustup toolchain link`,
 }
 
 #[tokio::test]
-async fn rustup_run_not_installed() {
+async fn rustover_run_installs_when_missing() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "install", "stable"])
+        .expect(["rustover", "toolchain", "install", "stable"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "run", "nightly", "rustc", "--version"])
+        .expect(["rustover", "+nightly", "run", "rustc", "--version"])
         .await
-        .with_stderr(snapbox::str![[r#"
-error: toolchain 'nightly-[HOST_TUPLE]' is not installed
-help: run `rustup toolchain install nightly-[HOST_TUPLE]` to install it
+        .with_stdout(snapbox::str![[r#"
+1.3.0 (hash-nightly-2)
 
 "#]])
-        .is_err();
+        .is_ok();
 }
 
 #[tokio::test]
-async fn rustup_run_install() {
+async fn rustover_run_install() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "install", "stable"])
+        .expect(["rustover", "toolchain", "install", "stable"])
         .await
         .is_ok();
     cx.config
-        .expect([
-            "rustup",
-            "run",
-            "--install",
-            "nightly",
-            "cargo",
-            "--version",
-        ])
+        .expect(["rustover", "+nightly", "run", "cargo", "--version"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "+nightly", "component", "list", "--installed"])
+        .expect(["rustover", "+nightly", "component", "list", "--installed"])
         .await
         .is_ok()
         .with_stdout(snapbox::str![[r#"
@@ -650,17 +608,18 @@ rustc-[HOST_TUPLE]
 async fn toolchains_are_resolved_early() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
 
     let full_toolchain = format!("nightly-{}", this_host_tuple());
     cx.config
-        .expect(["rustup", "default", &full_toolchain])
+        .expect(["rustover", "toolchain", "install", &full_toolchain])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
-info: using existing install for nightly-[HOST_TUPLE]
+info: syncing channel updates for nightly-[HOST_TUPLE]
 ...
 "#]])
         .is_ok();
@@ -671,11 +630,12 @@ info: using existing install for nightly-[HOST_TUPLE]
 async fn proxies_pass_empty_args() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
     cx.config
-        .expect(["rustup", "run", "nightly", "rustc", "--empty-arg-test", ""])
+        .expect(["rustover", "+nightly", "run", "rustc", "--empty-arg-test", ""])
         .await
         .is_ok();
 }
@@ -684,11 +644,12 @@ async fn proxies_pass_empty_args() {
 async fn rls_exists_in_toolchain() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "default", "stable"])
+        .expect(["rustover", "toolchain", "install", "stable"])
         .await
         .is_ok();
+    cx.config.pin("stable");
     cx.config
-        .expect(["rustup", "component", "add", "rls"])
+        .expect(["rustover", "component", "add", "rls"])
         .await
         .is_ok();
 
@@ -701,9 +662,10 @@ async fn run_rls_when_not_available_in_toolchain() {
     let cx = CliTestContext::new(Scenario::UnavailableRls).await;
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
     cx.config
         .expect(["rls", "--version"])
         .await
@@ -714,9 +676,9 @@ error: the 'rls' component which provides the command 'rls[EXE]' is not availabl
         .is_err();
 
     cx.config.set_current_dist_date("2015-01-02");
-    cx.config.expect(["rustup", "update"]).await.is_ok();
+    cx.config.expect(["rustover", "update"]).await.is_ok();
     cx.config
-        .expect(["rustup", "component", "add", "rls"])
+        .expect(["rustover", "component", "add", "rls"])
         .await
         .is_ok();
 
@@ -727,15 +689,16 @@ error: the 'rls' component which provides the command 'rls[EXE]' is not availabl
 async fn run_rls_when_not_installed() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "default", "stable"])
+        .expect(["rustover", "toolchain", "install", "stable"])
         .await
         .is_ok();
+    cx.config.pin("stable");
     cx.config
         .expect(["rls", "--version"])
         .await
         .with_stderr(snapbox::str![[r#"
 error: 'rls[EXE]' is not installed for the toolchain 'stable-[HOST_TUPLE]'.
-help: run `rustup component add rls` to install it
+help: run `rustover +stable-[HOST_TUPLE] component add rls` to install it
 
 "#]])
         .is_err();
@@ -745,11 +708,12 @@ help: run `rustup component add rls` to install it
 async fn run_rls_when_not_installed_for_nightly() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "default", "stable"])
+        .expect(["rustover", "toolchain", "install", "stable"])
         .await
         .is_ok();
+    cx.config.pin("stable");
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -757,7 +721,7 @@ async fn run_rls_when_not_installed_for_nightly() {
         .await
         .with_stderr(snapbox::str![[r#"
 error: 'rls[EXE]' is not installed for the toolchain 'nightly-[HOST_TUPLE]'.
-help: run `rustup component add --toolchain nightly-[HOST_TUPLE] rls` to install it
+help: run `rustover +nightly-[HOST_TUPLE] component add rls` to install it
 
 "#]])
         .is_err();
@@ -768,9 +732,10 @@ async fn run_rust_lldb_when_not_in_toolchain() {
     let cx = CliTestContext::new(Scenario::UnavailableRls).await;
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
     cx.config
         .expect(["rust-lldb", "--version"])
         .await
@@ -786,16 +751,17 @@ async fn rename_rls_before() {
     let cx = CliTestContext::new(Scenario::ArchivesV2).await;
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
     cx.config
-        .expect(["rustup", "component", "add", "rls"])
+        .expect(["rustover", "component", "add", "rls"])
         .await
         .is_ok();
 
     cx.config.set_current_dist_date("2015-01-02");
-    cx.config.expect(["rustup", "update"]).await.is_ok();
+    cx.config.expect(["rustover", "update"]).await.is_ok();
 
     assert!(cx.config.exedir.join(format!("rls{EXE_SUFFIX}")).exists());
     cx.config.expect(["rls", "--version"]).await.is_ok();
@@ -806,14 +772,15 @@ async fn rename_rls_after() {
     let cx = CliTestContext::new(Scenario::ArchivesV2).await;
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
 
     cx.config.set_current_dist_date("2015-01-02");
-    cx.config.expect(["rustup", "update"]).await.is_ok();
+    cx.config.expect(["rustover", "update"]).await.is_ok();
     cx.config
-        .expect(["rustup", "component", "add", "rls-preview"])
+        .expect(["rustover", "component", "add", "rls-preview"])
         .await
         .is_ok();
 
@@ -826,14 +793,15 @@ async fn rename_rls_add_old_name() {
     let cx = CliTestContext::new(Scenario::ArchivesV2).await;
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
 
     cx.config.set_current_dist_date("2015-01-02");
-    cx.config.expect(["rustup", "update"]).await.is_ok();
+    cx.config.expect(["rustover", "update"]).await.is_ok();
     cx.config
-        .expect(["rustup", "component", "add", "rls"])
+        .expect(["rustover", "component", "add", "rls"])
         .await
         .is_ok();
 
@@ -846,19 +814,20 @@ async fn rename_rls_list() {
     let cx = CliTestContext::new(Scenario::ArchivesV2).await;
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
 
     cx.config.set_current_dist_date("2015-01-02");
-    cx.config.expect(["rustup", "update"]).await.is_ok();
+    cx.config.expect(["rustover", "update"]).await.is_ok();
     cx.config
-        .expect(["rustup", "component", "add", "rls"])
+        .expect(["rustover", "component", "add", "rls"])
         .await
         .is_ok();
 
     cx.config
-        .expect(["rustup", "component", "list"])
+        .expect(["rustover", "component", "list"])
         .await
         .with_stdout(snapbox::str![[r#"
 ...
@@ -873,19 +842,20 @@ async fn rename_rls_preview_list() {
     let cx = CliTestContext::new(Scenario::ArchivesV2).await;
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
 
     cx.config.set_current_dist_date("2015-01-02");
-    cx.config.expect(["rustup", "update"]).await.is_ok();
+    cx.config.expect(["rustover", "update"]).await.is_ok();
     cx.config
-        .expect(["rustup", "component", "add", "rls-preview"])
+        .expect(["rustover", "component", "add", "rls-preview"])
         .await
         .is_ok();
 
     cx.config
-        .expect(["rustup", "component", "list"])
+        .expect(["rustover", "component", "list"])
         .await
         .with_stdout(snapbox::str![[r#"
 ...
@@ -900,20 +870,21 @@ async fn rename_rls_remove() {
     let cx = CliTestContext::new(Scenario::ArchivesV2).await;
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
 
     cx.config.set_current_dist_date("2015-01-02");
-    cx.config.expect(["rustup", "update"]).await.is_ok();
+    cx.config.expect(["rustover", "update"]).await.is_ok();
 
     cx.config
-        .expect(["rustup", "component", "add", "rls"])
+        .expect(["rustover", "component", "add", "rls"])
         .await
         .is_ok();
     cx.config.expect(["rls", "--version"]).await.is_ok();
     cx.config
-        .expect(["rustup", "component", "remove", "rls"])
+        .expect(["rustover", "component", "remove", "rls"])
         .await
         .is_ok();
     cx.config
@@ -927,12 +898,12 @@ error: 'rls[EXE]' is not installed for the toolchain 'nightly-[HOST_TUPLE]'.
         .is_err();
 
     cx.config
-        .expect(["rustup", "component", "add", "rls"])
+        .expect(["rustover", "component", "add", "rls"])
         .await
         .is_ok();
     cx.config.expect(["rls", "--version"]).await.is_ok();
     cx.config
-        .expect(["rustup", "component", "remove", "rls-preview"])
+        .expect(["rustover", "component", "remove", "rls-preview"])
         .await
         .is_ok();
     cx.config
@@ -947,7 +918,7 @@ error: 'rls[EXE]' is not installed for the toolchain 'nightly-[HOST_TUPLE]'.
 }
 
 // issue #3737
-/// `~/.rustup/toolchains` is permitted to be a symlink.
+/// `~/.rustover/toolchains` is permitted to be a symlink.
 #[tokio::test]
 #[cfg(any(unix, windows))]
 async fn toolchains_symlink() {
@@ -955,14 +926,15 @@ async fn toolchains_symlink() {
     let cwd = cx.config.current_dir();
     let test_toolchains = cwd.join("toolchains-test");
     fs::create_dir(&test_toolchains).unwrap();
-    symlink_dir(&test_toolchains, &cx.config.rustupdir.join("toolchains")).unwrap();
+    symlink_dir(&test_toolchains, &cx.config.rustoverdir.join("toolchains")).unwrap();
 
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
     cx.config
-        .expect(["rustup", "toolchain", "list"])
+        .expect(["rustover", "toolchain", "list"])
         .await
         .with_stdout(snapbox::str![[r#"
 ...
@@ -979,22 +951,24 @@ nightly[..]
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "uninstall", "nightly"])
+        .expect(["rustover", "toolchain", "uninstall", "nightly"])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "list"])
+        .expect(["rustover", "toolchain", "list"])
         .await
         .with_stdout("")
         .with_stderr(snapbox::str![[r#"
 info: no installed toolchains
+warn: no toolchain installed
+help: run 'rustover toolchain install stable' to download the latest stable release of Rust, then name it in rust-toolchain.toml
 
 "#]])
         .is_ok();
 }
 
 // issue #3344
-/// `~/.rustup/tmp` and `~/.rustup/downloads` are permitted to be symlinks.
+/// `~/.rustover/tmp` and `~/.rustover/downloads` are permitted to be symlinks.
 #[tokio::test]
 #[cfg(any(unix, windows))]
 async fn tmp_downloads_symlink() {
@@ -1003,23 +977,24 @@ async fn tmp_downloads_symlink() {
 
     let test_tmp = cwd.join("tmp-test");
     fs::create_dir(&test_tmp).unwrap();
-    symlink_dir(&test_tmp, &cx.config.rustupdir.join("tmp")).unwrap();
+    symlink_dir(&test_tmp, &cx.config.rustoverdir.join("tmp")).unwrap();
 
     let test_downloads = cwd.join("tmp-downloads");
     fs::create_dir(&test_downloads).unwrap();
-    symlink_dir(&test_downloads, &cx.config.rustupdir.join("downloads")).unwrap();
+    symlink_dir(&test_downloads, &cx.config.rustoverdir.join("downloads")).unwrap();
 
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
 
     cx.config.set_current_dist_date("2015-01-02");
-    cx.config.expect(["rustup", "update"]).await.is_ok();
+    cx.config.expect(["rustover", "update"]).await.is_ok();
 
-    assert!(cx.config.rustupdir.join("tmp").exists());
-    assert!(cx.config.rustupdir.join("downloads").exists());
+    assert!(cx.config.rustoverdir.join("tmp").exists());
+    assert!(cx.config.rustoverdir.join("downloads").exists());
 }
 
 // issue #1169
@@ -1030,18 +1005,18 @@ async fn toolchain_broken_symlink() {
     let cx = CliTestContext::new(Scenario::None).await;
     // We artificially create a broken symlink toolchain -- but this can also happen "legitimately"
     // by having a proper toolchain there, using "toolchain link", and later removing the directory.
-    fs::create_dir(cx.config.rustupdir.join("toolchains")).unwrap();
-    fs::create_dir(cx.config.rustupdir.join("this-directory-does-not-exist")).unwrap();
+    fs::create_dir(cx.config.rustoverdir.join("toolchains")).unwrap();
+    fs::create_dir(cx.config.rustoverdir.join("this-directory-does-not-exist")).unwrap();
     symlink_dir(
-        &cx.config.rustupdir.join("this-directory-does-not-exist"),
-        &cx.config.rustupdir.join("toolchains").join("test"),
+        &cx.config.rustoverdir.join("this-directory-does-not-exist"),
+        &cx.config.rustoverdir.join("toolchains").join("test"),
     )
     .unwrap();
-    fs::remove_dir(cx.config.rustupdir.join("this-directory-does-not-exist")).unwrap();
+    fs::remove_dir(cx.config.rustoverdir.join("this-directory-does-not-exist")).unwrap();
 
     // Make sure this "fake install" actually worked
     cx.config
-        .expect(["rustup", "toolchain", "list"])
+        .expect(["rustover", "toolchain", "list"])
         .await
         .with_stdout(snapbox::str![[r#"
 test
@@ -1050,18 +1025,18 @@ test
         .is_ok();
     // Now try to uninstall it.  That should work only once.
     cx.config
-        .expect(["rustup", "toolchain", "uninstall", "test"])
+        .expect(["rustover", "toolchain", "uninstall", "test"])
         .await
         .with_stderr(snapbox::str![[r#"
 info: uninstalling toolchain test
 info: toolchain test uninstalled
-warn: no toolchain installed and no default toolchain set
-help: run 'rustup default stable' to download the latest stable release of Rust and set it as your default toolchain.
+warn: no toolchain installed
+help: run 'rustover toolchain install stable' to download the latest stable release of Rust, then name it in rust-toolchain.toml
 
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "uninstall", "test"])
+        .expect(["rustover", "toolchain", "uninstall", "test"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -1077,9 +1052,10 @@ async fn update_unavailable_rustc() {
     let cx = CliTestContext::new(Scenario::Unavailable).await;
     cx.config.set_current_dist_date("2015-01-01");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
 
     cx.config
         .expect(["rustc", "--version"])
@@ -1094,7 +1070,7 @@ async fn update_unavailable_rustc() {
     cx.config.set_current_dist_date("2015-01-02");
     // update should do nothing
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -1114,17 +1090,7 @@ async fn install_unavailable_platform() {
     cx.config.set_current_dist_date("2015-01-02");
     // explicit attempt to install should fail
     cx.config
-        .expect(["rustup", "toolchain", "install", "nightly"])
-        .await
-        .with_stderr(snapbox::str![[r#"
-...
-error: toolchain 'nightly-[HOST_TUPLE]' is not installable
-...
-"#]])
-        .is_err();
-    // implicit attempt to install should fail
-    cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -1139,9 +1105,10 @@ error: toolchain 'nightly-[HOST_TUPLE]' is not installable
 async fn install_beta_with_tag() {
     let cx = CliTestContext::new(Scenario::BetaTag).await;
     cx.config
-        .expect(["rustup", "default", "1.78.0-beta"])
+        .expect(["rustover", "toolchain", "install", "1.78.0-beta"])
         .await
         .is_ok();
+    cx.config.pin("1.78.0-beta");
     cx.config
         .expect(["rustc", "--version"])
         .await
@@ -1152,9 +1119,10 @@ async fn install_beta_with_tag() {
         .is_ok();
 
     cx.config
-        .expect(["rustup", "default", "1.79.0-beta.2"])
+        .expect(["rustover", "toolchain", "install", "1.79.0-beta.2"])
         .await
         .is_ok();
+    cx.config.pin("1.79.0-beta.2");
     cx.config
         .expect(["rustc", "--version"])
         .await
@@ -1170,9 +1138,10 @@ async fn update_nightly_even_with_incompat() {
     let cx = CliTestContext::new(Scenario::MissingComponent).await;
     cx.config.set_current_dist_date("2019-09-12");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
 
     cx.config
         .expect(["rustc", "--version"])
@@ -1183,7 +1152,7 @@ async fn update_nightly_even_with_incompat() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "component", "add", "rls"])
+        .expect(["rustover", "component", "add", "rls"])
         .await
         .is_ok();
     cx.config.expect_component_executable("rls").await;
@@ -1194,7 +1163,7 @@ async fn update_nightly_even_with_incompat() {
     cx.config.expect_component_executable("rls").await;
     // update should bring us to latest nightly that does
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -1213,9 +1182,10 @@ async fn nightly_backtrack_skips_missing() {
     let cx = CliTestContext::new(Scenario::MissingNightly).await;
     cx.config.set_current_dist_date("2019-09-16");
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
 
     cx.config
         .expect(["rustc", "--version"])
@@ -1226,7 +1196,7 @@ async fn nightly_backtrack_skips_missing() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "component", "add", "rls"])
+        .expect(["rustover", "component", "add", "rls"])
         .await
         .is_ok();
     cx.config.expect_component_executable("rls").await;
@@ -1236,7 +1206,7 @@ async fn nightly_backtrack_skips_missing() {
 
     // update should not change nightly, and should not error
     cx.config
-        .expect(["rustup", "update", "nightly"])
+        .expect(["rustover", "update", "nightly"])
         .await
         .is_ok();
     cx.config
@@ -1250,37 +1220,37 @@ async fn nightly_backtrack_skips_missing() {
 }
 
 #[tokio::test]
-async fn completion_rustup() {
+async fn completion_rustover() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     let output = cx
         .config
-        .expect(["rustup", "completions", "bash", "rustup"])
+        .expect(["rustover", "completions", "bash", "rustover"])
         .await;
     output.is_ok();
-    assert!(output.output.stdout.contains("_rustup()"));
-    assert!(!output.output.stdout.contains("RUSTUP_COMPLETE"));
+    assert!(output.output.stdout.contains("_rustover()"));
+    assert!(!output.output.stdout.contains("RUSTOVER_COMPLETE"));
 }
 
 #[tokio::test]
-async fn dynamic_completion_rustup() {
+async fn dynamic_completion_rustover() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     let output = cx
         .config
-        .cmd("rustup", std::iter::empty::<&str>())
-        .env("RUSTUP_COMPLETE", "bash")
+        .cmd("rustover", std::iter::empty::<&str>())
+        .env("RUSTOVER_COMPLETE", "bash")
         .output()
         .unwrap();
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(stdout.contains("RUSTUP_COMPLETE=\"bash\""));
-    assert!(stdout.contains("_clap_complete_rustup()"));
+    assert!(stdout.contains("RUSTOVER_COMPLETE=\"bash\""));
+    assert!(stdout.contains("_clap_complete_rustover()"));
 }
 
 #[tokio::test]
 async fn completion_cargo() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "completions", "bash", "cargo"])
+        .expect(["rustover", "completions", "bash", "cargo"])
         .await
         .is_ok();
 }
@@ -1290,8 +1260,8 @@ async fn completion_default() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_ok_eq(
-            &["rustup", "completions", "bash"],
-            &["rustup", "completions", "bash", "rustup"],
+            &["rustover", "completions", "bash"],
+            &["rustover", "completions", "bash", "rustover"],
         )
         .await;
 }
@@ -1300,7 +1270,7 @@ async fn completion_default() {
 async fn completion_bad_shell() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "completions", "fake"])
+        .expect(["rustover", "completions", "fake"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -1309,7 +1279,7 @@ error: invalid value 'fake' for '<SHELL>'[..]
 "#]])
         .is_err();
     cx.config
-        .expect(["rustup", "completions", "fake", "cargo"])
+        .expect(["rustover", "completions", "fake", "cargo"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -1323,7 +1293,7 @@ error: invalid value 'fake' for '<SHELL>'[..]
 async fn completion_bad_tool() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "completions", "bash", "fake"])
+        .expect(["rustover", "completions", "bash", "fake"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -1337,7 +1307,7 @@ error: invalid value 'fake' for '[COMMAND]'[..]
 async fn completion_cargo_unsupported_shell() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "completions", "fish", "cargo"])
+        .expect(["rustover", "completions", "fish", "cargo"])
         .await
         .with_stderr(snapbox::str![[r#"
 ...
@@ -1351,17 +1321,18 @@ error: cargo does not currently support completions for[..]
 async fn add_remove_component() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
     cx.config.expect_component_executable("rustc").await;
     cx.config
-        .expect(["rustup", "component", "remove", "rustc"])
+        .expect(["rustover", "component", "remove", "rustc"])
         .await
         .is_ok();
     cx.config.expect_component_not_executable("rustc").await;
     cx.config
-        .expect(["rustup", "component", "add", "rustc"])
+        .expect(["rustover", "component", "add", "rustc"])
         .await
         .is_ok();
     cx.config.expect_component_executable("rustc").await;
@@ -1373,15 +1344,12 @@ async fn which() {
     let path_1 = cx.config.customdir.join("custom-1");
     let path_1 = path_1.to_string_lossy();
     cx.config
-        .expect(["rustup", "toolchain", "link", "custom-1", &path_1])
+        .expect(["rustover", "toolchain", "link", "custom-1", &path_1])
         .await
         .is_ok();
+    cx.config.pin("custom-1");
     cx.config
-        .expect(["rustup", "default", "custom-1"])
-        .await
-        .is_ok();
-    cx.config
-        .expect(["rustup", "which", "rustc"])
+        .expect(["rustover", "which", "rustc"])
         .await
         .with_stdout(snapbox::str![[r#"
 [..]/toolchains/custom-1/bin/rustc[EXE]
@@ -1391,11 +1359,11 @@ async fn which() {
     let path_2 = cx.config.customdir.join("custom-2");
     let path_2 = path_2.to_string_lossy();
     cx.config
-        .expect(["rustup", "toolchain", "link", "custom-2", &path_2])
+        .expect(["rustover", "toolchain", "link", "custom-2", &path_2])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "which", "--toolchain=custom-2", "rustc"])
+        .expect(["rustover", "+custom-2", "which", "rustc"])
         .await
         .with_stdout(snapbox::str![[r#"
 [..]/toolchains/custom-2/bin/rustc[EXE]
@@ -1410,15 +1378,12 @@ async fn which_asking_uninstalled_toolchain() {
     let path_1 = cx.config.customdir.join("custom-1");
     let path_1 = path_1.to_string_lossy();
     cx.config
-        .expect(["rustup", "toolchain", "link", "custom-1", &path_1])
+        .expect(["rustover", "toolchain", "link", "custom-1", &path_1])
         .await
         .is_ok();
+    cx.config.pin("custom-1");
     cx.config
-        .expect(["rustup", "default", "custom-1"])
-        .await
-        .is_ok();
-    cx.config
-        .expect(["rustup", "which", "rustc"])
+        .expect(["rustover", "which", "rustc"])
         .await
         .with_stdout(snapbox::str![[r#"
 [..]/toolchains/custom-1/bin/rustc[EXE]
@@ -1427,8 +1392,8 @@ async fn which_asking_uninstalled_toolchain() {
         .is_ok();
     cx.config
         .expect_with_env(
-            ["rustup", "which", "--toolchain=nightly", "rustc"],
-            [("RUSTUP_AUTO_INSTALL", "1")],
+            ["rustover", "+nightly", "which", "rustc"],
+            [("RUSTOVER_AUTO_INSTALL", "1")],
         )
         .await
         .with_stderr(snapbox::str![[r#"
@@ -1445,19 +1410,16 @@ async fn which_asking_uninstalled_components() {
     let path_1 = cx.config.customdir.join("custom-1");
     let path_1 = path_1.to_string_lossy();
     cx.config
-        .expect(["rustup", "toolchain", "link", "custom-1", &path_1])
+        .expect(["rustover", "toolchain", "link", "custom-1", &path_1])
         .await
         .is_ok();
+    cx.config.pin("custom-1");
     cx.config
-        .expect(["rustup", "default", "custom-1"])
-        .await
-        .is_ok();
-    cx.config
-        .expect(["rustup", "which", "rustfmt"])
+        .expect(["rustover", "which", "rustfmt"])
         .await
         .with_stderr(snapbox::str![[r#"
 error: 'rustfmt' is not installed for the toolchain 'custom-1'.
-[..]`rustup component add rustfmt`[..]
+[..]`rustover component add rustfmt`[..]
 
 "#]])
         .is_err();
@@ -1465,15 +1427,15 @@ error: 'rustfmt' is not installed for the toolchain 'custom-1'.
     let path_2 = cx.config.customdir.join("custom-2");
     let path_2 = path_2.to_string_lossy();
     cx.config
-        .expect(["rustup", "toolchain", "link", "custom-2", &path_2])
+        .expect(["rustover", "toolchain", "link", "custom-2", &path_2])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "which", "--toolchain=custom-2", "rustfmt"])
+        .expect(["rustover", "+custom-2", "which", "rustfmt"])
         .await
         .with_stderr(snapbox::str![[r#"
 [..]'rustfmt' is not installed for the toolchain 'custom-2'.
-[..]`rustup component add --toolchain custom-2 rustfmt`[..]
+[..]`rustover +custom-2 component add rustfmt`[..]
 
 "#]])
         .is_err();
@@ -1485,15 +1447,12 @@ async fn which_unknown_binary() {
     let path_1 = cx.config.customdir.join("custom-1");
     let path_1 = path_1.to_string_lossy();
     cx.config
-        .expect(["rustup", "toolchain", "link", "custom-1", &path_1])
+        .expect(["rustover", "toolchain", "link", "custom-1", &path_1])
         .await
         .is_ok();
+    cx.config.pin("custom-1");
     cx.config
-        .expect(["rustup", "default", "custom-1"])
-        .await
-        .is_ok();
-    cx.config
-        .expect(["rustup", "which", "ls"])
+        .expect(["rustover", "which", "ls"])
         .await
         .with_stderr(snapbox::str![[r#"
 [..]unknown binary 'ls' in toolchain 'custom-1'
@@ -1506,12 +1465,12 @@ async fn which_unknown_binary() {
 async fn override_by_toolchain_on_the_command_line() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "toolchain", "install", "stable", "nightly"])
+        .expect(["rustover", "toolchain", "install", "stable", "nightly"])
         .await
         .is_ok();
 
     cx.config
-        .expect(["rustup", "+stable", "which", "rustc"])
+        .expect(["rustover", "+stable", "which", "rustc"])
         .await
         .with_stdout(snapbox::str![[r#"
 [..]/toolchains/stable-[HOST_TUPLE]/bin/rustc[EXE]
@@ -1519,7 +1478,7 @@ async fn override_by_toolchain_on_the_command_line() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "+nightly", "which", "rustc"])
+        .expect(["rustover", "+nightly", "which", "rustc"])
         .await
         .with_stdout(snapbox::str![[r#"
 [..]/toolchains/nightly-[HOST_TUPLE]/bin/rustc[EXE]
@@ -1528,11 +1487,12 @@ async fn override_by_toolchain_on_the_command_line() {
         .is_ok();
 
     cx.config
-        .expect(["rustup", "default", "nightly"])
+        .expect(["rustover", "toolchain", "install", "nightly"])
         .await
         .is_ok();
+    cx.config.pin("nightly");
     cx.config
-        .expect(["rustup", "+stable", "which", "rustc"])
+        .expect(["rustover", "+stable", "which", "rustc"])
         .await
         .with_stdout(snapbox::str![[r#"
 [..]/toolchains/stable-[HOST_TUPLE]/bin/rustc[EXE]
@@ -1540,7 +1500,7 @@ async fn override_by_toolchain_on_the_command_line() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "+nightly", "which", "rustc"])
+        .expect(["rustover", "+nightly", "which", "rustc"])
         .await
         .with_stdout(snapbox::str![[r#"
 [..]/toolchains/nightly-[HOST_TUPLE]/bin/rustc[EXE]
@@ -1548,16 +1508,15 @@ async fn override_by_toolchain_on_the_command_line() {
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "+nightly", "show"])
+        .expect(["rustover", "+nightly", "show"])
         .await
         .with_stdout(snapbox::str![[r#"
-...
-active because: overridden by +toolchain on the command line
-...
+nightly-[HOST_TUPLE]
+
 "#]])
         .is_ok();
     cx.config
-        .expect(["rustup", "+foo", "which", "rustc"])
+        .expect(["rustover", "+foo", "which", "rustc"])
         .await
         .with_stderr(snapbox::str![[r#"
 error:[..] toolchain 'foo' is not installed[..]
@@ -1565,18 +1524,10 @@ error:[..] toolchain 'foo' is not installed[..]
 "#]])
         .is_err();
     cx.config
-        .expect(["rustup", "+stable", "set", "profile", "minimal"])
+        .expect(["rustover", "+stable", "set", "profile", "minimal"])
         .await
         .with_stderr(snapbox::str![[r#"
 info: profile set to minimal
-
-"#]])
-        .is_ok();
-    cx.config
-        .expect(["rustup", "default"])
-        .await
-        .with_stdout(snapbox::str![[r#"
-nightly-[HOST_TUPLE][..]
 
 "#]])
         .is_ok();
@@ -1588,11 +1539,11 @@ async fn toolchain_link_then_list_verbose() {
     let path_1 = cx.config.customdir.join("custom-1");
     let path_1 = path_1.to_string_lossy();
     cx.config
-        .expect(["rustup", "toolchain", "link", "custom-1", &path_1])
+        .expect(["rustover", "toolchain", "link", "custom-1", &path_1])
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "toolchain", "list", "-v"])
+        .expect(["rustover", "toolchain", "list", "-v"])
         .await
         .with_stdout(snapbox::str![[r#"
 custom-1 [..]/custom-1
@@ -1602,29 +1553,15 @@ custom-1 [..]/custom-1
 }
 
 #[tokio::test]
-async fn update_self_smart_guess() {
-    let cx = CliTestContext::new(Scenario::SimpleV2).await;
-    cx.config
-        .expect(["rustup", "update", "self"])
-        .await
-        .is_err()
-        .with_stderr(snapbox::str![[r#"
-...
-info: if you meant to update rustup itself, use `rustup self update`
-...
-"#]]);
-}
-
-#[tokio::test]
 async fn uninstall_self_smart_guess() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "uninstall", "self"])
+        .expect(["rustover", "toolchain", "uninstall", "self"])
         .await
         .is_ok()
         .with_stderr(snapbox::str![[r#"
 ...
-info: if you meant to uninstall rustup itself, use `rustup self uninstall`
+info: if you meant to uninstall rustover itself, use `rustover self uninstall`
 ...
 "#]]);
 }
@@ -1636,7 +1573,7 @@ async fn toolchain_install_multi_components_comma() {
     let components = ["rls", "rust-docs"];
     cx.config
         .expect([
-            "rustup",
+            "rustover",
             "toolchain",
             "install",
             "--profile=minimal",
@@ -1647,7 +1584,7 @@ async fn toolchain_install_multi_components_comma() {
         .await
         .is_ok();
     cx.config
-        .expect(["rustup", "+nightly", "component", "list", "--installed"])
+        .expect(["rustover", "+nightly", "component", "list", "--installed"])
         .await
         .with_stdout(snapbox::str![[r#"
 ...
@@ -1660,12 +1597,13 @@ rust-docs-[HOST_TUPLE][..]
 }
 
 #[tokio::test]
-async fn rustup_updates_cargo_env_if_proxy() {
+async fn rustover_updates_cargo_env_if_proxy() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
-        .expect(["rustup", "default", "stable"])
+        .expect(["rustover", "toolchain", "install", "stable"])
         .await
         .is_ok();
+    cx.config.pin("stable");
 
     use std::env::consts::EXE_SUFFIX;
     let proxy_path = cx
@@ -1674,18 +1612,18 @@ async fn rustup_updates_cargo_env_if_proxy() {
         .borrow()
         .join("bin")
         .join(format!("cargo{EXE_SUFFIX}"));
-    let real_path = cx.config.expect(["rustup", "which", "cargo"]).await;
+    let real_path = cx.config.expect(["rustover", "which", "cargo"]).await;
     real_path.is_ok();
     let real_path = &real_path.output.stdout;
 
     fs::create_dir_all(proxy_path.parent().unwrap()).unwrap();
     #[cfg(windows)]
-    if std::os::windows::fs::symlink_file("rustup", &proxy_path).is_err() {
+    if std::os::windows::fs::symlink_file("rustover", &proxy_path).is_err() {
         // skip this test on Windows if symlinking isn't enabled.
         return;
     }
     #[cfg(unix)]
-    std::os::unix::fs::symlink("rustup", &proxy_path).unwrap();
+    std::os::unix::fs::symlink("rustover", &proxy_path).unwrap();
 
     // If CARGO isn't set then we should not set it.
     cx.config
@@ -1716,6 +1654,7 @@ CARGO environment variable not set[..]
 async fn rust_analyzer_proxy_uses_hosted_without_external() {
     let cx = CliTestContext::new(Scenario::RustAnalyzer).await;
     cx.config.expect(RUST_ANALYZER_SETUP_CMD).await.is_ok();
+    cx.config.pin("stable");
 
     let real_path = cx
         .config
@@ -1730,8 +1669,9 @@ async fn rust_analyzer_proxy_uses_hosted_without_external() {
 async fn rust_analyzer_proxy_uses_hosted_over_external() {
     let cx = CliTestContext::new(Scenario::RustAnalyzer).await;
     cx.config.expect(RUST_ANALYZER_SETUP_CMD).await.is_ok();
+    cx.config.pin("stable");
 
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
+    let tempdir = tempfile::Builder::new().prefix("rustover").tempdir().unwrap();
     let extern_dir = tempdir.path();
     let extern_path = &extern_dir.join("rust-analyzer");
     let real_path = cx
@@ -1756,134 +1696,31 @@ async fn rust_analyzer_proxy_uses_hosted_over_external() {
 }
 
 #[tokio::test]
-async fn rust_analyzer_proxy_uses_external_without_hosted() {
+async fn rust_analyzer_proxy_missing_component_asks_to_add_it() {
     let cx = CliTestContext::new(Scenario::RustAnalyzer).await;
     cx.config.expect(RUST_ANALYZER_SETUP_CMD).await.is_ok();
-
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
-    let extern_dir = tempdir.path();
-    let extern_path = &extern_dir.join("rust-analyzer");
-    let real_path = cx
-        .config
-        .expect(["rust-analyzer", "--echo-current-exe"])
-        .await;
-    let real_path = Path::new(real_path.output.stderr.trim());
-    fs::copy(real_path, extern_path).unwrap();
-    // Copy `.version` and `.version-hash` files as well so that the `--version` probe works. This
-    // is needed for rustup to detect valid external `rust-analyzer` fallbacks.
-    for suffix in [".version", ".version-hash"] {
-        fs::copy(
-            format!("{}{suffix}", real_path.display()),
-            format!("{}{suffix}", extern_path.display()),
-        )
-        .unwrap();
-    }
+    cx.config.pin("stable");
     cx.config
-        .expect(["rustup", "component", "remove", "rust-analyzer"])
+        .expect(["rustover", "component", "remove", "rust-analyzer"])
         .await
         .is_ok();
 
     cx.config
-        .expect_with_env(
-            ["rust-analyzer", "--echo-current-exe"],
-            [("PATH", &*extern_dir.display().to_string())],
-        )
+        .expect(["rust-analyzer", "--version"])
         .await
-        .extend_redactions([("[EXTERN_PATH]", extern_path)])
         .with_stderr(snapbox::str![[r#"
-info: `rust-analyzer` is unavailable for the active toolchain
-info: falling back to "[EXTERN_PATH]"
-[EXTERN_PATH]
+error: 'rust-analyzer[EXE]' is not installed for the toolchain 'stable-[HOST_TUPLE]'.
+help: run `rustover +stable-[HOST_TUPLE] component add rust-analyzer` to install it
 
 "#]])
-        .is_ok();
-}
-
-#[cfg(unix)]
-#[tokio::test]
-async fn rust_analyzer_proxy_skips_external_redirecting_to_rustup() {
-    let cx = CliTestContext::new(Scenario::RustAnalyzer).await;
-    cx.config.expect(RUST_ANALYZER_SETUP_CMD).await.is_ok();
-
-    let tempdir = tempfile::Builder::new().prefix("rustup").tempdir().unwrap();
-
-    // Creates the "good" external fallback under `extern_path` by copying from the `rust-analyzer`
-    // mock binary under `real_path`.
-    let extern_dir = tempdir.path();
-    let extern_path = &extern_dir.join("rust-analyzer");
-    let real_path = cx
-        .config
-        .expect(["rust-analyzer", "--echo-current-exe"])
-        .await;
-    let real_path = Path::new(real_path.output.stderr.trim());
-    fs::copy(real_path, extern_path).unwrap();
-    // Copy `.version` and `.version-hash` files as well so that the `--version` probe works. This
-    // is needed for rustup to detect valid external `rust-analyzer` fallbacks.
-    for suffix in [".version", ".version-hash"] {
-        fs::copy(
-            format!("{}{suffix}", real_path.display()),
-            format!("{}{suffix}", extern_path.display()),
-        )
-        .unwrap();
-    }
-    cx.config
-        .expect(["rustup", "component", "remove", "rust-analyzer"])
-        .await
-        .is_ok();
-
-    // Creates the "bad" external fallback under `bad_extern_dir`, which is itself a shell script
-    // that calls the rustup proxy, causing infinite recursion if used.
-    let bad_extern_dir = extern_dir.join("bad");
-    fs::create_dir_all(&bad_extern_dir).unwrap();
-    let bad_extern_path = &bad_extern_dir.join("rust-analyzer");
-    fs::write(
-        bad_extern_path,
-        r#"#!/bin/sh
-exec "$RUSTUP_TEST_RUST_ANALYZER_PROXY" "$@"
-"#,
-    )
-    .unwrap();
-    let mut permissions = fs::metadata(bad_extern_path).unwrap().permissions();
-    permissions.set_mode(0o755);
-    fs::set_permissions(bad_extern_path, permissions).unwrap();
-
-    // When setting up the env override, we put the bad fallback before the good one.
-    let proxy_path = cx.config.exedir.join(format!("rust-analyzer{EXE_SUFFIX}"));
-    let env_override = &[
-        (
-            "PATH",
-            &*env::join_paths([&bad_extern_dir, extern_dir])
-                .unwrap()
-                .display()
-                .to_string(),
-        ),
-        (
-            "RUSTUP_TEST_RUST_ANALYZER_PROXY",
-            &*proxy_path.display().to_string(),
-        ),
-    ];
-
-    // If rustup is able to detect that the bad fallback is redirecting to itself, it should skip it
-    // and use the good fallback instead.
-    cx.config
-        .expect_with_env(["rust-analyzer", "--echo-current-exe"], env_override)
-        .await
-        .extend_redactions([("[EXTERN_PATH]", extern_path)])
-        .is_ok()
-        .with_stderr(snapbox::str![[r#"
-info: `rust-analyzer` is unavailable for the active toolchain
-info: falling back to "[EXTERN_PATH]"
-[EXTERN_PATH]
-
-"#]]);
+        .is_err();
 }
 
 const RUST_ANALYZER_SETUP_CMD: &[&str] = &[
-    "rustup",
+    "rustover",
     "toolchain",
     "install",
     "stable",
-    "--default",
     "--profile=minimal",
     "--component=rust-analyzer",
 ];
@@ -1893,8 +1730,8 @@ async fn warn_auto_install_on_proxy() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustc", "--version"],
-            [("RUSTUP_TOOLCHAIN", "stable"), ("RUSTUP_AUTO_INSTALL", "1")],
+            ["rustc", "+stable", "--version"],
+            [("RUSTOVER_AUTO_INSTALL", "1")],
         )
         .await
         .with_stdout(snapbox::str![[r#"
@@ -1904,31 +1741,31 @@ async fn warn_auto_install_on_proxy() {
         .with_stderr(snapbox::str![[r#"
 ...
 warn: the missing active toolchain `stable-[HOST_TUPLE]` has been auto-installed
-warn: this might cause rustup commands to take longer time to finish than expected
-info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+warn: this might cause rustover commands to take longer time to finish than expected
+info: you may opt out with `RUSTOVER_AUTO_INSTALL=0` or `rustover set auto-install disable`
 ...
 "#]])
         .is_ok();
 }
 
 #[tokio::test]
-async fn warn_auto_install_on_rustup() {
+async fn warn_auto_install_on_rustover() {
     let cx = CliTestContext::new(Scenario::SimpleV2).await;
     cx.config
         .expect_with_env(
-            ["rustup", "doc", "--path"],
-            [("RUSTUP_TOOLCHAIN", "stable"), ("RUSTUP_AUTO_INSTALL", "1")],
+            ["rustover", "+stable", "run", "rustc", "--version"],
+            [("RUSTOVER_AUTO_INSTALL", "1")],
         )
         .await
         .with_stdout(snapbox::str![[r#"
-[..]/toolchains/stable-[HOST_TUPLE]/share/doc/rust/html/index.html
+1.1.0 (hash-stable-1.1.0)
 
 "#]])
         .with_stderr(snapbox::str![[r#"
 ...
 warn: the missing active toolchain `stable-[HOST_TUPLE]` has been auto-installed
-warn: this might cause rustup commands to take longer time to finish than expected
-info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+warn: this might cause rustover commands to take longer time to finish than expected
+info: you may opt out with `RUSTOVER_AUTO_INSTALL=0` or `rustover set auto-install disable`
 ...
 "#]])
         .is_ok();

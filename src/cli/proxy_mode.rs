@@ -1,7 +1,7 @@
 use std::{path::PathBuf, process::ExitStatus, str::FromStr};
 
 use crate::{
-    cli::{job, self_update},
+    cli::job,
     command::run_command_for_dir,
     config::{ActiveSource, Cfg},
     process::Process,
@@ -14,8 +14,6 @@ pub async fn main(
     current_dir: PathBuf,
     process: &Process,
 ) -> anyhow::Result<ExitStatus> {
-    self_update::cleanup_self_updater(process, &process.cargo_home()?.join("bin"))?;
-
     let _setup = job::setup();
     let mut args = process.args_os().skip(1);
 
@@ -38,7 +36,7 @@ pub async fn main(
     let (toolchain, source) = cfg
         .local_toolchain(match toolchain {
             Some(name) => Some((
-                name.resolve(&cfg)?.complete(&cfg.default_host_tuple()?)?,
+                name.resolve().complete(&cfg.default_host_tuple()?)?,
                 ActiveSource::CommandLine,
             )),
 
@@ -47,6 +45,6 @@ pub async fn main(
         .await?;
 
     let mut cmd = toolchain.command(arg0)?;
-    cmd.env("RUSTUP_TOOLCHAIN_SOURCE", source.to_string());
+    cmd.env("RUSTOVER_TOOLCHAIN_SOURCE", source.to_string());
     run_command_for_dir(cmd, arg0, &cmd_args)
 }

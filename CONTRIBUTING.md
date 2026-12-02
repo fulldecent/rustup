@@ -1,10 +1,10 @@
-# Contributing to rustup
+# Contributing to rustover
 
-Contributing documentation has moved to the **[rustup dev guide]**.
+Contributing documentation has moved to the **[rustover dev guide]**.
 
-[rustup dev guide]: https://rust-lang.github.io/rustup/dev-guide
+[rustover dev guide]: https://rust-lang.github.io/rustup/dev-guide
 
-## Before hacking on rustup
+## Before hacking on rustover
 
 We encourage people to discuss their design before hacking on code. Typically,
 you [file an issue] or start a thread on the [Zulip channel] before submitting
@@ -15,6 +15,6 @@ a pull request.
 
 ## AI/LLM usage policy
 
-Please refer to the [specific section] in the rustup dev guide.
+Please refer to the [specific section] in the rustover dev guide.
 
 [specific section]: https://rust-lang.github.io/rustup/dev-guide/#ai-policy

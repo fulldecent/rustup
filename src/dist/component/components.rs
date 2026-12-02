@@ -21,7 +21,7 @@ use crate::{
         },
         prefix::InstallPrefix,
     },
-    errors::RustupError,
+    errors::RustoverError,
     utils,
 };
 
@@ -254,7 +254,7 @@ impl Component {
         for line in utils::read_file("component", &self.manifest_file())?.lines() {
             result.push(
                 ComponentPart::decode(line)
-                    .ok_or_else(|| RustupError::CorruptComponent(self.name.clone()))?,
+                    .ok_or_else(|| RustoverError::CorruptComponent(self.name.clone()))?,
             );
         }
         Ok(result)
@@ -376,7 +376,7 @@ impl Component {
             match part.kind {
                 ComponentPartKind::File => tx.remove_file(&self.name, part.path.clone())?,
                 ComponentPartKind::Dir => tx.remove_dir(&self.name, part.path.clone())?,
-                _ => return Err(RustupError::CorruptComponent(self.name.clone()).into()),
+                _ => return Err(RustoverError::CorruptComponent(self.name.clone()).into()),
             }
             pset.seen(part.path);
         }

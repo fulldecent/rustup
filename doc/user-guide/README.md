@@ -1,6 +1,6 @@
-# rustup documentation
+# rustover documentation
 
-This directory contains rustup's documentation.
+This directory contains rustover's documentation.
 
 ## Building the book
 

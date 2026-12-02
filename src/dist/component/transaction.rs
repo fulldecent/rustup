@@ -20,7 +20,7 @@ use tracing::{error, info, warn};
 
 use crate::{
     dist::{prefix::InstallPrefix, temp},
-    errors::RustupError,
+    errors::RustoverError,
     utils,
 };
 
@@ -282,7 +282,7 @@ impl ChangedItem {
     ) -> anyhow::Result<PathBuf> {
         let abs_path = prefix.abs_path(relpath);
         if utils::path_exists(&abs_path) {
-            Err(anyhow!(RustupError::ComponentConflict {
+            Err(anyhow!(RustoverError::ComponentConflict {
                 name: component.to_owned(),
                 path: relpath.to_path_buf(),
             }))

@@ -63,15 +63,15 @@ jobs:
             mingwdir: mingw64
             gcc: x86_64-w64-mingw32-gcc
           - target: aarch64-pc-windows-msvc
-            # Architecture of the rustup build that installs Rust in this workflow.
-            rustup_arch: aarch64
+            # Architecture of the rustover build that installs Rust in this workflow.
+            rustover_arch: aarch64
             os: windows-11-arm
           - mode: dev
             target: aarch64-pc-windows-msvc
-            rustup_arch: aarch64
+            rustover_arch: aarch64
             os: windows-11-arm
           - target: aarch64-pc-windows-gnullvm
-            rustup_arch: aarch64
+            rustover_arch: aarch64
             os: windows-11-arm
             llvm_mingw_version: 20260616
             gcc: aarch64-w64-mingw32-clang
@@ -106,10 +106,10 @@ jobs:
         if: matrix.llvm_mingw_version != ''
         run: |
           $version = "${env:LLVM_MINGW_VERSION}"
-          $archive = "llvm-mingw-$version-ucrt-${env:RUSTUP_ARCH}.zip"
+          $archive = "llvm-mingw-$version-ucrt-${env:RUSTOVER_ARCH}.zip"
           $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/$version/$archive"
           $destination = Join-Path $env:RUNNER_TEMP $archive
-          $installDir = Join-Path $env:RUNNER_TEMP "llvm-mingw-$version-ucrt-${env:RUSTUP_ARCH}"
+          $installDir = Join-Path $env:RUNNER_TEMP "llvm-mingw-$version-ucrt-${env:RUSTOVER_ARCH}"
 
           Write-Host "Downloading $archive with aria2c"
           & aria2c --max-connection-per-server=8 --split=8 --dir="$env:RUNNER_TEMP" --out="$archive" "$url"
@@ -124,7 +124,7 @@ jobs:
           "CARGO_TARGET_${targetEnvUpper}_LINKER=${env:GCC}" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
         env:
           LLVM_MINGW_VERSION: ${{ matrix.llvm_mingw_version }}
-          RUSTUP_ARCH: ${{ matrix.rustup_arch }}
+          RUSTOVER_ARCH: ${{ matrix.rustover_arch }}
           TARGET: ${{ matrix.target }}
           GCC: ${{ matrix.gcc }}
       - name: Verify mingw gcc installation
@@ -152,9 +152,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using win.rustup.rs
+      - name: Install the Rust compiler
         env:
-          RUSTUP_ARCH: ${{ matrix.rustup_arch || 'x86_64' }}
+          RUSTUP_ARCH: ${{ matrix.rustover_arch || 'x86_64' }}
         run: |
           # Disable the download progress bar which can cause perf issues
           $ProgressPreference = "SilentlyContinue"
@@ -209,9 +209,9 @@ jobs:
         if: matrix.mode == 'release'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rustup-init-${{ matrix.target }}
+          name: rustover-init-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustup-init.exe
+            target/${{ matrix.target }}/release/rustover-init.exe
           retention-days: 7
       - name: Ensure that awscli is installed
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
@@ -236,7 +236,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::890664054962:role/ci--rust-lang--rustup
           aws-region: us-east-1
-      - name: Deploy build to rustup-builds bucket for release team
+      - name: Deploy build to rustover-builds bucket for release team
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
         run: |
           aws --debug s3 cp --recursive dist s3://rustup-builds/${env:GH_SHA}/dist
@@ -285,15 +285,15 @@ jobs:
             mingwdir: mingw64
             gcc: x86_64-w64-mingw32-gcc
           - target: aarch64-pc-windows-msvc
-            # Architecture of the rustup build that installs Rust in this workflow.
-            rustup_arch: aarch64
+            # Architecture of the rustover build that installs Rust in this workflow.
+            rustover_arch: aarch64
             os: windows-11-arm
           - mode: dev
             target: aarch64-pc-windows-msvc
-            rustup_arch: aarch64
+            rustover_arch: aarch64
             os: windows-11-arm
           - target: aarch64-pc-windows-gnullvm
-            rustup_arch: aarch64
+            rustover_arch: aarch64
             os: windows-11-arm
             llvm_mingw_version: 20260616
             gcc: aarch64-w64-mingw32-clang
@@ -328,10 +328,10 @@ jobs:
         if: matrix.llvm_mingw_version != ''
         run: |
           $version = "${env:LLVM_MINGW_VERSION}"
-          $archive = "llvm-mingw-$version-ucrt-${env:RUSTUP_ARCH}.zip"
+          $archive = "llvm-mingw-$version-ucrt-${env:RUSTOVER_ARCH}.zip"
           $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/$version/$archive"
           $destination = Join-Path $env:RUNNER_TEMP $archive
-          $installDir = Join-Path $env:RUNNER_TEMP "llvm-mingw-$version-ucrt-${env:RUSTUP_ARCH}"
+          $installDir = Join-Path $env:RUNNER_TEMP "llvm-mingw-$version-ucrt-${env:RUSTOVER_ARCH}"
 
           Write-Host "Downloading $archive with aria2c"
           & aria2c --max-connection-per-server=8 --split=8 --dir="$env:RUNNER_TEMP" --out="$archive" "$url"
@@ -346,7 +346,7 @@ jobs:
           "CARGO_TARGET_${targetEnvUpper}_LINKER=${env:GCC}" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
         env:
           LLVM_MINGW_VERSION: ${{ matrix.llvm_mingw_version }}
-          RUSTUP_ARCH: ${{ matrix.rustup_arch }}
+          RUSTOVER_ARCH: ${{ matrix.rustover_arch }}
           TARGET: ${{ matrix.target }}
           GCC: ${{ matrix.gcc }}
       - name: Verify mingw gcc installation
@@ -374,9 +374,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using win.rustup.rs
+      - name: Install the Rust compiler
         env:
-          RUSTUP_ARCH: ${{ matrix.rustup_arch || 'x86_64' }}
+          RUSTUP_ARCH: ${{ matrix.rustover_arch || 'x86_64' }}
         run: |
           # Disable the download progress bar which can cause perf issues
           $ProgressPreference = "SilentlyContinue"
@@ -431,9 +431,9 @@ jobs:
         if: matrix.mode == 'release'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rustup-init-${{ matrix.target }}
+          name: rustover-init-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustup-init.exe
+            target/${{ matrix.target }}/release/rustover-init.exe
           retention-days: 7
       - name: Ensure that awscli is installed
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
@@ -458,7 +458,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::890664054962:role/ci--rust-lang--rustup
           aws-region: us-east-1
-      - name: Deploy build to rustup-builds bucket for release team
+      - name: Deploy build to rustover-builds bucket for release team
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
         run: |
           aws --debug s3 cp --recursive dist s3://rustup-builds/${env:GH_SHA}/dist
@@ -509,15 +509,15 @@ jobs:
             mingwdir: mingw64
             gcc: x86_64-w64-mingw32-gcc
           - target: aarch64-pc-windows-msvc
-            # Architecture of the rustup build that installs Rust in this workflow.
-            rustup_arch: aarch64
+            # Architecture of the rustover build that installs Rust in this workflow.
+            rustover_arch: aarch64
             os: windows-11-arm
           - mode: dev
             target: aarch64-pc-windows-msvc
-            rustup_arch: aarch64
+            rustover_arch: aarch64
             os: windows-11-arm
           - target: aarch64-pc-windows-gnullvm
-            rustup_arch: aarch64
+            rustover_arch: aarch64
             os: windows-11-arm
             llvm_mingw_version: 20260616
             gcc: aarch64-w64-mingw32-clang
@@ -556,10 +556,10 @@ jobs:
         if: matrix.llvm_mingw_version != ''
         run: |
           $version = "${env:LLVM_MINGW_VERSION}"
-          $archive = "llvm-mingw-$version-ucrt-${env:RUSTUP_ARCH}.zip"
+          $archive = "llvm-mingw-$version-ucrt-${env:RUSTOVER_ARCH}.zip"
           $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/$version/$archive"
           $destination = Join-Path $env:RUNNER_TEMP $archive
-          $installDir = Join-Path $env:RUNNER_TEMP "llvm-mingw-$version-ucrt-${env:RUSTUP_ARCH}"
+          $installDir = Join-Path $env:RUNNER_TEMP "llvm-mingw-$version-ucrt-${env:RUSTOVER_ARCH}"
 
           Write-Host "Downloading $archive with aria2c"
           & aria2c --max-connection-per-server=8 --split=8 --dir="$env:RUNNER_TEMP" --out="$archive" "$url"
@@ -574,7 +574,7 @@ jobs:
           "CARGO_TARGET_${targetEnvUpper}_LINKER=${env:GCC}" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
         env:
           LLVM_MINGW_VERSION: ${{ matrix.llvm_mingw_version }}
-          RUSTUP_ARCH: ${{ matrix.rustup_arch }}
+          RUSTOVER_ARCH: ${{ matrix.rustover_arch }}
           TARGET: ${{ matrix.target }}
           GCC: ${{ matrix.gcc }}
       - name: Verify mingw gcc installation
@@ -602,9 +602,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using win.rustup.rs
+      - name: Install the Rust compiler
         env:
-          RUSTUP_ARCH: ${{ matrix.rustup_arch || 'x86_64' }}
+          RUSTUP_ARCH: ${{ matrix.rustover_arch || 'x86_64' }}
         run: |
           # Disable the download progress bar which can cause perf issues
           $ProgressPreference = "SilentlyContinue"
@@ -659,9 +659,9 @@ jobs:
         if: matrix.mode == 'release'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rustup-init-${{ matrix.target }}
+          name: rustover-init-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustup-init.exe
+            target/${{ matrix.target }}/release/rustover-init.exe
           retention-days: 7
       - name: Ensure that awscli is installed
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
@@ -686,7 +686,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::890664054962:role/ci--rust-lang--rustup
           aws-region: us-east-1
-      - name: Deploy build to rustup-builds bucket for release team
+      - name: Deploy build to rustover-builds bucket for release team
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
         run: |
           aws --debug s3 cp --recursive dist s3://rustup-builds/${env:GH_SHA}/dist
@@ -768,9 +768,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using ./rustup-init.sh
+      - name: Install the Rust compiler
         run: |
-          sh ./rustup-init.sh --default-toolchain=none --profile=minimal -y
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain=none --profile=minimal -y
       - name: Ensure Stable is up to date
         run: |
           if rustc +stable -vV >/dev/null 2>/dev/null; then
@@ -817,7 +817,7 @@ jobs:
             # HACK: A possible regression in Docker will make this step fail
             # when BuildKit is enabled, so disabling it for now. See
             # <https://github.com/rust-lang/rustup/issues/4720> for more info.
-            DOCKER_BUILDKIT=0 docker build -t "rustup/$DOCKER" -f "ci/docker/${DOCKER}/Dockerfile" .
+            DOCKER_BUILDKIT=0 docker build -t "rustover/$DOCKER" -f "ci/docker/${DOCKER}/Dockerfile" .
           fi
       - name: Run the build within the docker image
         env:
@@ -843,15 +843,15 @@ jobs:
             --volume "${PWD}":/checkout:ro \
             --volume "${PWD}"/target:/checkout/target \
             --workdir /checkout \
-            "rustup/$DOCKER" \
+            "rustover/$DOCKER" \
             -c 'PATH="${PATH}":/rustc-sysroot/bin bash ci/run.bash'
       - name: Upload the built artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.mode == 'release'
         with:
-          name: rustup-init-${{ matrix.target }}
+          name: rustover-init-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustup-init
+            target/${{ matrix.target }}/release/rustover-init
           retention-days: 7
       - name: Ensure that awscli is installed
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
@@ -876,7 +876,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::890664054962:role/ci--rust-lang--rustup
           aws-region: us-east-1
-      - name: Deploy build to rustup-builds bucket for release team
+      - name: Deploy build to rustover-builds bucket for release team
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
         run: |
           aws --debug s3 cp --recursive deploy/ s3://rustup-builds/${GH_SHA}
@@ -960,9 +960,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using ./rustup-init.sh
+      - name: Install the Rust compiler
         run: |
-          sh ./rustup-init.sh --default-toolchain=none --profile=minimal -y
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain=none --profile=minimal -y
       - name: Ensure Stable is up to date
         run: |
           if rustc +stable -vV >/dev/null 2>/dev/null; then
@@ -1009,7 +1009,7 @@ jobs:
             # HACK: A possible regression in Docker will make this step fail
             # when BuildKit is enabled, so disabling it for now. See
             # <https://github.com/rust-lang/rustup/issues/4720> for more info.
-            DOCKER_BUILDKIT=0 docker build -t "rustup/$DOCKER" -f "ci/docker/${DOCKER}/Dockerfile" .
+            DOCKER_BUILDKIT=0 docker build -t "rustover/$DOCKER" -f "ci/docker/${DOCKER}/Dockerfile" .
           fi
       - name: Run the build within the docker image
         env:
@@ -1035,15 +1035,15 @@ jobs:
             --volume "${PWD}":/checkout:ro \
             --volume "${PWD}"/target:/checkout/target \
             --workdir /checkout \
-            "rustup/$DOCKER" \
+            "rustover/$DOCKER" \
             -c 'PATH="${PATH}":/rustc-sysroot/bin bash ci/run.bash'
       - name: Upload the built artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.mode == 'release'
         with:
-          name: rustup-init-${{ matrix.target }}
+          name: rustover-init-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustup-init
+            target/${{ matrix.target }}/release/rustover-init
           retention-days: 7
       - name: Ensure that awscli is installed
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
@@ -1068,7 +1068,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::890664054962:role/ci--rust-lang--rustup
           aws-region: us-east-1
-      - name: Deploy build to rustup-builds bucket for release team
+      - name: Deploy build to rustover-builds bucket for release team
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
         run: |
           aws --debug s3 cp --recursive deploy/ s3://rustup-builds/${GH_SHA}
@@ -1182,9 +1182,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using ./rustup-init.sh
+      - name: Install the Rust compiler
         run: |
-          sh ./rustup-init.sh --default-toolchain=none --profile=minimal -y
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain=none --profile=minimal -y
       - name: Ensure Stable is up to date
         run: |
           if rustc +stable -vV >/dev/null 2>/dev/null; then
@@ -1231,7 +1231,7 @@ jobs:
             # HACK: A possible regression in Docker will make this step fail
             # when BuildKit is enabled, so disabling it for now. See
             # <https://github.com/rust-lang/rustup/issues/4720> for more info.
-            DOCKER_BUILDKIT=0 docker build -t "rustup/$DOCKER" -f "ci/docker/${DOCKER}/Dockerfile" .
+            DOCKER_BUILDKIT=0 docker build -t "rustover/$DOCKER" -f "ci/docker/${DOCKER}/Dockerfile" .
           fi
       - name: Run the build within the docker image
         env:
@@ -1257,15 +1257,15 @@ jobs:
             --volume "${PWD}":/checkout:ro \
             --volume "${PWD}"/target:/checkout/target \
             --workdir /checkout \
-            "rustup/$DOCKER" \
+            "rustover/$DOCKER" \
             -c 'PATH="${PATH}":/rustc-sysroot/bin bash ci/run.bash'
       - name: Upload the built artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.mode == 'release'
         with:
-          name: rustup-init-${{ matrix.target }}
+          name: rustover-init-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustup-init
+            target/${{ matrix.target }}/release/rustover-init
           retention-days: 7
       - name: Ensure that awscli is installed
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
@@ -1290,7 +1290,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::890664054962:role/ci--rust-lang--rustup
           aws-region: us-east-1
-      - name: Deploy build to rustup-builds bucket for release team
+      - name: Deploy build to rustover-builds bucket for release team
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
         run: |
           aws --debug s3 cp --recursive deploy/ s3://rustup-builds/${GH_SHA}
@@ -1354,9 +1354,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using ./rustup-init.sh
+      - name: Install the Rust compiler
         run: |
-          sh ./rustup-init.sh --default-toolchain=none --profile=minimal -y
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain=none --profile=minimal -y
       - name: Ensure Stable is up to date
         run: |
           if rustc +stable -vV >/dev/null 2>/dev/null; then
@@ -1396,8 +1396,8 @@ jobs:
       - name: Dump dynamic link targets
         if: matrix.mode == 'release'
         run: |
-          otool -L target/${TARGET}/release/rustup-init
-          if otool -L target/${TARGET}/release/rustup-init | grep -q -F /usr/local/; then
+          otool -L target/${TARGET}/release/rustover-init
+          if otool -L target/${TARGET}/release/rustover-init | grep -q -F /usr/local/; then
             echo >&2 "Unfortunately there are /usr/local things in the link. Fail."
             exit 1
           fi
@@ -1405,9 +1405,9 @@ jobs:
         if: matrix.mode == 'release'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rustup-init-${{ matrix.target }}
+          name: rustover-init-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustup-init
+            target/${{ matrix.target }}/release/rustover-init
           retention-days: 7
       - name: Ensure that awscli is installed
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
@@ -1434,7 +1434,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::890664054962:role/ci--rust-lang--rustup
           aws-region: us-east-1
-      - name: Deploy build to rustup-builds bucket for release team
+      - name: Deploy build to rustover-builds bucket for release team
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
         run: |
           aws --debug s3 cp --recursive deploy/ s3://rustup-builds/${GH_SHA}
@@ -1504,9 +1504,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using ./rustup-init.sh
+      - name: Install the Rust compiler
         run: |
-          sh ./rustup-init.sh --default-toolchain=none --profile=minimal -y
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain=none --profile=minimal -y
       - name: Ensure Stable is up to date
         run: |
           if rustc +stable -vV >/dev/null 2>/dev/null; then
@@ -1545,8 +1545,8 @@ jobs:
       - name: Dump dynamic link targets
         if: matrix.mode == 'release'
         run: |
-          otool -L target/${TARGET}/release/rustup-init
-          if otool -L target/${TARGET}/release/rustup-init | grep -q -F /usr/local/; then
+          otool -L target/${TARGET}/release/rustover-init
+          if otool -L target/${TARGET}/release/rustover-init | grep -q -F /usr/local/; then
             echo >&2 "Unfortunately there are /usr/local things in the link. Fail."
             exit 1
           fi
@@ -1554,9 +1554,9 @@ jobs:
         if: matrix.mode == 'release'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rustup-init-${{ matrix.target }}
+          name: rustover-init-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustup-init
+            target/${{ matrix.target }}/release/rustover-init
           retention-days: 7
       - name: Ensure that awscli is installed
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
@@ -1583,7 +1583,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::890664054962:role/ci--rust-lang--rustup
           aws-region: us-east-1
-      - name: Deploy build to rustup-builds bucket for release team
+      - name: Deploy build to rustover-builds bucket for release team
         if: github.event_name == 'push' && matrix.mode == 'release' && (github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/main')
         run: |
           aws --debug s3 cp --recursive deploy/ s3://rustup-builds/${GH_SHA}
@@ -1703,9 +1703,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-      - name: Install Rustup using ./rustup-init.sh
+      - name: Install the Rust compiler
         run: |
-          sh ./rustup-init.sh --default-toolchain=stable --profile=minimal -c=clippy -y
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- --default-toolchain=stable --profile=minimal -c=clippy -y
       - name: Compute cache key inputs
         id: cargo-target-cache
         env:
@@ -1740,7 +1740,7 @@ jobs:
             sh ./ci/raw_init.sh
       - name: Run shell checks
         run: |
-          shellcheck -x -s dash -- rustup-init.sh
+          shellcheck -x -s dash -- rustover-init.sh
           git ls-files -- '*.sh' | xargs shellcheck -x -s dash
           git ls-files -- '*.bash' | xargs shellcheck -x -s bash
       - name: Install external formatters
@@ -1766,7 +1766,7 @@ jobs:
   # Do not edit this file in .github/workflows
   #
   # This is an additional workflow to test building with all feature combinations.
-  # Unlike our main workflows, this doesn't self-test the rustup install scripts,
+  # Unlike our main workflows, this doesn't self-test the rustover install scripts,
   # nor run on the rust docker images. This permits a smaller workflow without the
   # templating and so on.
   build-all-features: # job-name
@@ -1786,16 +1786,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install rustup stable
+      - name: Install the Rust compiler
         run: rustup toolchain install stable --profile minimal
-      - name: Install OpenSSL
-        if: ${{ contains(matrix.os, 'windows') }}
-        run: |
-          Get-Command openssl
-          openssl version
-          echo "OPENSSL_LIB_DIR=C:/Program Files/OpenSSL/lib/VC/x64/MD" >> $env:GITHUB_ENV
-          echo "OPENSSL_DIR=C:/Program Files/OpenSSL/" >> $env:GITHUB_ENV
-          echo "OPENSSL_INCLUDE_DIR=C:/Program Files/OpenSSL/include" >> $env:GITHUB_ENV
       - name: Install NASM
         # Building `aws-lc-rs` for Windows MSVC depends on `NASM`.
         # See: https://aws.github.io/aws-lc-rs/requirements/windows.html

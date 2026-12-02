@@ -1,4 +1,4 @@
-# Example rust-analyzer config for rustup development.
+# Example rust-analyzer config for rustover development.
 # Copy and rename to rust-analyzer.toml for recommended linting and diagnostics.
 
 [check]

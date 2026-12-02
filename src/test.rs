@@ -23,11 +23,19 @@ use crate::{dist::TargetTuple, process::TestProcess};
 
 #[cfg(all(windows, any(test, feature = "test")))]
 pub(crate) fn test_id() -> String {
-    crate::utils::raw::random_string(8)
+    let file = tempfile::NamedTempFile::new().expect("temp file for a test id");
+    let name = file.path().file_name().expect("temp file name").to_string_lossy();
+    let id: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(16)
+        .collect();
+    assert!(!id.is_empty(), "temp file name had no id characters");
+    id
 }
 
 #[cfg(windows)]
-pub use crate::cli::self_update::{RUSTUP_REGISTRY_TEST_ID, RegistryValueId, USER_PATH, get_path};
+pub use crate::cli::self_update::{RUSTOVER_REGISTRY_TEST_ID, RegistryValueId, USER_PATH, get_path};
 
 mod clitools;
 pub use clitools::{
@@ -40,7 +48,7 @@ pub(super) mod mock;
 pub use mock::{MockComponentBuilder, MockFile, MockInstallerBuilder};
 
 pub fn checkpoint_path(test_root: &Path, name: &str) -> PathBuf {
-    test_root.join(format!("rustup-checkpoint-{name}"))
+    test_root.join(format!("rustover-checkpoint-{name}"))
 }
 
 // Things that can have environment variables applied to them.
@@ -209,103 +217,39 @@ macro_rules! for_host {
 }
 
 #[derive(Clone, Debug)]
-/// The smallest form of test isolation: an isolated RUSTUP_HOME, for codepaths
+/// The smallest form of test isolation: an isolated RUSTOVER_HOME, for codepaths
 /// that read and write config files but do not invoke processes, download data
 /// etc.
-pub struct RustupHome {
-    pub rustupdir: PathBuf,
+pub struct RustoverHome {
+    pub rustoverdir: PathBuf,
 }
 
-impl RustupHome {
+impl RustoverHome {
     pub(super) fn apply<E: Env>(&self, e: &mut E) {
-        e.env("RUSTUP_HOME", self.rustupdir.to_string_lossy().to_string())
+        e.env("RUSTOVER_HOME", self.rustoverdir.to_string_lossy().to_string())
     }
 
     pub fn has<P: AsRef<Path>>(&self, path: P) -> bool {
-        self.rustupdir.join(path).exists()
+        self.rustoverdir.join(path).exists()
     }
 
     pub fn join<P: AsRef<Path>>(&self, path: P) -> PathBuf {
-        self.rustupdir.join(path)
+        self.rustoverdir.join(path)
     }
 
     pub(super) fn new_in<P: AsRef<Path>>(path: P) -> io::Result<Self> {
-        let rustupdir = tempdir_in_with_prefix(path, "rustup")?;
-        Ok(Self { rustupdir })
+        let rustoverdir = tempdir_in_with_prefix(path, "rustover")?;
+        Ok(Self { rustoverdir })
     }
 
     pub fn remove(&self) -> io::Result<()> {
-        fs::remove_dir_all(&self.rustupdir)
+        fs::remove_dir_all(&self.rustoverdir)
     }
 }
 
-impl fmt::Display for RustupHome {
+impl fmt::Display for RustoverHome {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.rustupdir.display())
-    }
-}
-
-/// Create an isolated rustup home with no content, then call f with it, and
-/// delete it afterwards.
-#[cfg(test)]
-pub(super) fn with_rustup_home<F>(f: F) -> anyhow::Result<()>
-where
-    F: FnOnce(&RustupHome) -> anyhow::Result<()>,
-{
-    let test_dir = test_dir()?;
-    let rustup_home = RustupHome::new_in(test_dir)?;
-    f(&rustup_home)
-}
-
-pub mod topical_doc_data {
-    use std::{collections::HashSet, path::PathBuf};
-
-    // Paths are written as a string in the UNIX format to make it easy
-    // to maintain.
-    static TEST_CASES: &[(&[&str], &str)] = &[
-        (&["core"], "core/index.html"),
-        (&["core::arch"], "core/arch/index.html"),
-        (&["fn"], "std/keyword.fn.html"),
-        (&["keyword:fn"], "std/keyword.fn.html"),
-        (&["primitive:fn"], "std/primitive.fn.html"),
-        (&["macro:file!"], "std/macro.file!.html"),
-        (&["macro:file"], "std/macro.file.html"),
-        (&["std::fs"], "std/fs/index.html"),
-        (&["std::fs::read_dir"], "std/fs/fn.read_dir.html"),
-        (&["std::io::Bytes"], "std/io/struct.Bytes.html"),
-        (&["std::iter::Sum"], "std/iter/trait.Sum.html"),
-        (&["std::io::error::Result"], "std/io/error/type.Result.html"),
-        (&["usize"], "std/primitive.usize.html"),
-        (&["eprintln"], "std/macro.eprintln.html"),
-        (&["alloc::format"], "alloc/macro.format.html"),
-        (&["std::mem::MaybeUninit"], "std/mem/union.MaybeUninit.html"),
-        (&["--rustc", "lints"], "rustc/lints/index.html"),
-        (&["--rustdoc", "lints"], "rustdoc/lints.html"),
-        (
-            &["lints::broken_intra_doc_links", "--rustdoc"],
-            "rustdoc/lints.html",
-        ),
-    ];
-
-    fn repath(origin: &str) -> String {
-        // Add doc prefix and rewrite string paths for the current platform
-        let with_prefix = "share/doc/rust/html/".to_owned() + origin;
-        let split = with_prefix.split('/');
-        let repathed = split.fold(PathBuf::new(), |acc, e| acc.join(e));
-        repathed.into_os_string().into_string().unwrap()
-    }
-
-    pub fn test_cases<'a>() -> impl Iterator<Item = (&'a [&'a str], String)> {
-        TEST_CASES.iter().map(|(args, path)| (*args, repath(path)))
-    }
-
-    pub(super) fn unique_paths() -> impl Iterator<Item = String> {
-        // Hashset used to test uniqueness of values through insert method.
-        let mut unique_paths = HashSet::new();
-        TEST_CASES
-            .iter()
-            .filter(move |(_, p)| unique_paths.insert(p))
-            .map(|(_, p)| repath(p))
+        write!(f, "{}", self.rustoverdir.display())
     }
 }
 
@@ -314,7 +258,7 @@ pub fn calc_hash(src: &Path) -> String {
     File::open(src).unwrap().read_to_end(&mut buf).unwrap();
     let mut hasher = Sha256::new();
     hasher.update(buf);
-    faster_hex::hex_string(&hasher.finalize())
+    crate::utils::hex_encode(&hasher.finalize())
 }
 
 pub fn create_hash(src: &Path, dst: &Path) -> String {
@@ -334,4 +278,4 @@ pub static MULTI_ARCH1: &str = "i686-unknown-linux-gnu";
 #[cfg(not(target_pointer_width = "64"))]
 static MULTI_ARCH1: &str = "x86_64-unknown-linux-gnu";
 
-pub const CHECKPOINT_ENV: &str = "RUSTUP_TEST_CHECKPOINT";
+pub const CHECKPOINT_ENV: &str = "RUSTOVER_TEST_CHECKPOINT";

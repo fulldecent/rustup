@@ -6,7 +6,7 @@ use thiserror::Error as ThisError;
 pub enum CliError {
     #[error("couldn't determine self executable name")]
     NoExeName,
-    #[error("rustup is not installed at '{}'", .p.display())]
+    #[error("rustover is not installed at '{}'", .p.display())]
     NotSelfInstalled { p: PathBuf },
     #[error("failure reading directory {}", .p.display())]
     ReadDirError { p: PathBuf, source: io::Error },
